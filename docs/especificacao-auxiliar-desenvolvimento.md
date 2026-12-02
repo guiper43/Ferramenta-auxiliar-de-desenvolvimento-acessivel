@@ -1,0 +1,89 @@
+# Especificação do auxiliar de desenvolvimento acessível
+
+Especificação funcional e técnica da primeira versão
+
+Aplicativo nativo e portátil para Windows, operável com teclado e NVDA. A primeira versão reúne cadastro de repositórios, execução de build, sincronização do ContextPath e depuração Java local. A lista de repositórios é o ponto de partida para todas essas ações.
+
+## 1. Cadastro de repositórios
+
+- **Adicionar repositório.** O usuário seleciona a pasta local. O aplicativo valida que ela pertence a um repositório Git, identifica sua raiz e lê o nome original a partir do remoto origin. Mostra o nome antes de salvar. Se não houver origin ou o nome não puder ser extraído, solicita a confirmação do nome original.
+
+- **Nome do pacote.** O destino usa o padrão \<nome-original\>-ContextPath. Por exemplo, seguros-auto-simulacao gera seguros-auto-simulacao-ContextPath. Cada cadastro tem um identificador próprio. O aplicativo detecta cadastro repetido da mesma pasta e sinaliza se outro repositório já aponta para o mesmo destino.
+
+- **Repositórios salvos.** O cadastro aparece na tela principal logo após ser salvo. Com um repositório selecionado, o usuário pode acionar Sincronizar codebase, Executar build ou Depurar Java sem escolher a pasta novamente.
+
+## 2. Portabilidade e persistência
+
+O aplicativo é distribuído em uma pasta extraível. A proposta é publicar o WPF com o runtime .NET incluído, usando os executáveis de Git, PowerShell e JDK disponíveis conforme a ação. As operações usam as permissões da conta atual.
+
+O arquivo dados\repositorios.json fica ao lado do executável. Guarda versão do formato, identificador, nome original, caminho local, destino do ContextPath, comando de build opcional e configurações de debug. Caminhos internos à pasta portátil podem ser relativos. Credenciais ficam fora desse arquivo.
+
+A gravação usa um arquivo temporário no mesmo diretório e substituição do arquivo anterior após a validação, com uma cópia de recuperação. As gravações são serializadas e erros de leitura ou escrita são anunciados. Ao atualizar o app, preserva-se a pasta dados. Ao migrar de máquina, a ação Localizar repositório atualiza o caminho sem perder o cadastro.
+
+## 3. Build e sincronização
+
+- **Executar build.** Usa o comando configurado para o repositório. Pode executar um .bat por cmd.exe ou chamar a ferramenta de build diretamente. A pasta de trabalho é a raiz cadastrada. Para um .bat, o status depende de ele propagar o código de saída da ferramenta.
+
+- **Sincronizar codebase.** Inicia o PowerShell diretamente com o build-copilot-context.ps1 e os argumentos do cadastro, sem passar por um .bat. O adaptador usa o contrato real do script para informar origem e destino. A pasta de publicação do Context Pack é configurada na aplicação.
+
+- **Resultado da sincronização.** O status mostra o resultado reportado pelo script para a geração ou atualização do pacote. Se o destino for uma pasta sincronizada por um serviço externo, a confirmação desse serviço depende de uma integração própria.
+
+- **Resultado do build.** O código de saída determina o estado final. Quando a saída traz uma causa identificável, o aplicativo mostra o resumo e permite ir ao trecho correspondente. Caso contrário, exibe a mensagem final capturada e oferece acesso ao log completo.
+
+Build e sincronização têm status próprios por repositório. O aplicativo captura a saída padrão e a saída de erro sem bloquear a interface. Em execução, o usuário consulta o estado ou solicita cancelamento. No fim, pode reler a mensagem final e abrir a saída completa. Falha ao iniciar, erro de execução e cancelamento têm mensagens distintas.
+
+## 4. Fluxo de teclado e NVDA
+
+A tela inicial oferece uma lista com nome acessível e uma ordem de Tab previsível. As ações ficam próximas à lista. Cada painel oferece um comando para voltar ao repositório atual. Nenhuma informação necessária depende apenas de cor.
+
+O NVDA anuncia conclusão, falha ou breakpoint uma vez por evento. A mensagem fica disponível para consulta sob demanda. A atualização da saída em segundo plano preserva o foco, a seleção e a posição de leitura. Mudanças de foco ocorrem quando o usuário aciona um comando de navegação.
+
+A interface usa controles nativos WPF e expõe nomes, estados e notificações pela UI Automation. A leitura de código, o retorno ao ponto de parada e os anúncios de status devem ser validados no Windows com NVDA já na primeira versão.
+
+## 5. Depuração Java na primeira versão
+
+O usuário seleciona um repositório e conecta o app a uma JVM local, como uma aplicação Spring Boot já iniciada em modo debug. O endereço fica restrito ao loopback. A interface expõe conexão, execução, pausa e desconexão. Os atalhos de passo e inspeção ficam disponíveis nos estados em que a JVM aceita essas ações.
+
+Um processo auxiliar Java conecta à JVM via JDWP usando a JDI do JDK. O WPF recebe eventos de parada e envia comandos por um canal local. A JDI fornece controle da execução, pontos de parada, pilha e variáveis disponíveis na thread suspensa. [<u>Referência da JDI no JDK 21</u>](https://docs.oracle.com/en/java/javase/21/docs/api/jdk.jdi/module-summary.html)
+
+- **Sessão.** O usuário marca ou remove breakpoints, avança, entra ou sai de um método, continua a execução e encerra a conexão. A interface diferencia breakpoint ativo, pendente de carregamento da classe e indisponível na linha escolhida.
+
+- **Inspeção.** Os painéis Código, Variáveis e Pilha de chamadas são navegáveis pelo teclado. A seleção de um quadro atualiza as variáveis daquele ponto. Campos de objetos podem ser expandidos sob demanda. Ao continuar, os dados da pausa são retirados da visualização ativa.
+
+- **Localização.** O app anuncia arquivo, linha e método ao parar. Se o código local estiver ausente, ambíguo ou sem correspondência de linha, informa a condição e mantém a inspeção disponível quando a JVM fornecer os dados. A ação Ir ao ponto de parada abre o local resolvido e move o cursor para a linha.
+
+## 6. Visualizador de código integrado
+
+Arquivos locais do repositório abrem em modo somente leitura na aba Código. A margem exibe números de linha. O conteúdo mantém a navegação por caracteres e linhas do leitor de telas, com numeração falada sob demanda. O atalho de localização informa linha, coluna e estado do breakpoint.
+
+- **Ctrl+P.** Busca arquivos pelo nome ou caminho relativo no repositório selecionado.
+
+- **Ctrl+G.** Move o cursor até a linha informada.
+
+- **F9.** Marca ou remove o breakpoint da linha atual e anuncia a ação.
+
+O visualizador indica a linha pausada e preserva a posição de leitura quando a interface estiver em outro painel. O usuário pode retornar ao local suspenso com um comando dedicado, sem precisar encontrar de novo o arquivo.
+
+## 7. Arquitetura e injeção de dependência
+
+C# com WPF e MVVM para a interface. Microsoft.Extensions.DependencyInjection é a escolha proposta para registrar dependências no ponto de composição em App.xaml.cs. ViewModels e casos de uso recebem suas dependências pelo construtor. A lógica de aplicação mantém referências independentes de WPF, Git, PowerShell e JDI.
+
+- **Interface.** A janela e os ViewModels mantêm seleção, estado visual, comandos e foco. Um adaptador da interface anuncia mudanças via UI Automation.
+
+- **Aplicação.** Os casos de uso cadastram e localizam repositórios, iniciam build e sincronização e coordenam a sessão de debug. Eles trabalham com contratos como IRepositoryStore, IGitRepositoryInfo, IBuildRunner, IContextPathSynchronizer e IJavaDebugger.
+
+- **Infraestrutura.** Os adaptadores implementam esses contratos com JSON, Git, processos Windows, PowerShell e o processo Java auxiliar. Build e sincronização reutilizam o mesmo executor de processos para captura de saída, cancelamento e código de saída. O fluxo de debug mantém seu próprio canal de comandos e eventos.
+
+- **Ciclo de vida.** Persistência e serviços sem estado podem ser compartilhados pelo aplicativo. A janela principal mantém o ViewModel por toda sua vida útil. Cada execução tem cancelamento próprio, e cada sessão Java é criada por uma fábrica injetada e libera os recursos ao desconectar.
+
+Os casos de uso podem ser exercitados com substitutos em memória e resultados de processos simulados. Para substituir um script ou adicionar um novo fluxo de desenvolvimento, o ponto de composição registra os adaptadores necessários e a tela usa os casos de uso correspondentes.
+
+## 8. Critérios de aceite
+
+- **Cadastro portátil.** Cadastrar, fechar e reabrir. Copiar a pasta do app, relocalizar um repositório movido e conservar seu ContextPath.
+
+- **Build e ContextPath.** Executar casos de sucesso e falha, reler a mensagem final com NVDA e abrir o log. Confirmar que a sincronização chama diretamente o .ps1 com um repositório de teste.
+
+- **Debug acessível.** Conectar ao Spring Boot local, abrir código, marcar breakpoint, disparar a requisição, consultar variável e pilha, voltar à linha e continuar usando teclado e NVDA.
+
+Antes da implementação, conferir o caminho, a versão de PowerShell, os parâmetros e o código de saída do script atual com um repositório de teste. Validar também o anúncio de posição no controle de código com NVDA.
