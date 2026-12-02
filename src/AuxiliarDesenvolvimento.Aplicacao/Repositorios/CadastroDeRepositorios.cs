@@ -4,16 +4,12 @@ public sealed record PropostaDeCadastro(string Raiz, string? NomeDetectado, int 
 
 public sealed class CadastroDeRepositorios(
     IRepositorioStore repositorioStore,
-    IConfiguracoesStore configuracoesStore,
     IGitRepositoryInfo git,
     PublicacaoDoContextPath publicacao)
 {
     private List<Repositorio> repositorios = [];
-    private ConfiguracoesDaAplicacao configuracoes = ConfiguracoesDaAplicacao.Vazia;
 
     public IReadOnlyList<Repositorio> Repositorios => repositorios;
-
-    public string? CaminhoDoScriptDeSincronizacao => configuracoes.CaminhoDoScriptDeSincronizacao;
 
     public Repositorio? Buscar(Guid id) => repositorios.FirstOrDefault(repositorio => repositorio.Id == id);
 
@@ -32,23 +28,8 @@ public sealed class CadastroDeRepositorios(
             : $"Comando de build de {atual.NomeOriginal} definido como {comandoAjustado}.");
     }
 
-    public async Task<Resultado> AlterarScriptDeSincronizacaoAsync(string caminho, CancellationToken cancelamento = default)
-    {
-        var completo = Path.GetFullPath(caminho);
-        if (!File.Exists(completo) || !string.Equals(Path.GetExtension(completo), ".ps1", StringComparison.OrdinalIgnoreCase))
-        {
-            return Resultado.Falha("Escolha um arquivo .ps1 existente como script de sincronização.");
-        }
-
-        var novasConfiguracoes = configuracoes with { CaminhoDoScriptDeSincronizacao = completo };
-        await configuracoesStore.SalvarAsync(novasConfiguracoes, cancelamento);
-        configuracoes = novasConfiguracoes;
-        return Resultado.Ok($"Script de sincronização definido como {completo}.");
-    }
-
     public async Task<bool> CarregarAsync(CancellationToken cancelamento = default)
     {
-        configuracoes = await configuracoesStore.CarregarAsync(cancelamento);
         var carregado = await repositorioStore.CarregarAsync(cancelamento);
         repositorios = [.. carregado.Repositorios];
         return carregado.RecuperadoDaCopia;

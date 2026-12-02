@@ -9,11 +9,10 @@ namespace AuxiliarDesenvolvimento.App.ViewModels;
 
 public sealed partial class ExecucoesViewModel : ObservableObject
 {
-    private const string NaoDefinido = "Não definido";
-
     private readonly CentralDeExecucoes central;
     private readonly CadastroDeRepositorios cadastro;
     private readonly PublicacaoDoContextPath publicacao;
+    private readonly IScriptDeSincronizacao script;
     private readonly IDialogos dialogos;
     private readonly Notificador notificador;
     private Guid? idSelecionado;
@@ -25,18 +24,20 @@ public sealed partial class ExecucoesViewModel : ObservableObject
     private string situacaoDaSincronizacao = string.Empty;
 
     [ObservableProperty]
-    private string scriptDeSincronizacao = NaoDefinido;
+    private string scriptDeSincronizacao = string.Empty;
 
     public ExecucoesViewModel(
         CentralDeExecucoes central,
         CadastroDeRepositorios cadastro,
         PublicacaoDoContextPath publicacao,
+        IScriptDeSincronizacao script,
         IDialogos dialogos,
         Notificador notificador)
     {
         this.central = central;
         this.cadastro = cadastro;
         this.publicacao = publicacao;
+        this.script = script;
         this.dialogos = dialogos;
         this.notificador = notificador;
         central.ExecucaoIniciada += (_, execucao) =>
@@ -55,7 +56,7 @@ public sealed partial class ExecucoesViewModel : ObservableObject
 
     public void AtualizarSituacoes()
     {
-        ScriptDeSincronizacao = cadastro.CaminhoDoScriptDeSincronizacao ?? NaoDefinido;
+        ScriptDeSincronizacao = script.Descrever();
         if (idSelecionado is not { } id || cadastro.Buscar(id) is not { } repositorio)
         {
             SituacaoDoBuild = "Nenhum repositório selecionado.";
@@ -87,7 +88,7 @@ public sealed partial class ExecucoesViewModel : ObservableObject
             return;
         }
 
-        await InformarResultadoAsync(() => central.SincronizarAsync(repositorio, cadastro.CaminhoDoScriptDeSincronizacao));
+        await InformarResultadoAsync(() => central.SincronizarAsync(repositorio, script.Caminho));
     }
 
     [RelayCommand]
@@ -123,15 +124,15 @@ public sealed partial class ExecucoesViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private async Task AlterarScriptAsync()
+    private void InstalarNovaVersaoDoScript()
     {
-        if (dialogos.EscolherScript("Escolha o script de sincronização do ContextPath") is not { } caminho)
+        if (dialogos.EscolherScript("Escolha a nova versão do build-copilot-context.ps1") is not { } caminho)
         {
             notificador.Informar("Script de sincronização não alterado.");
             return;
         }
 
-        await ExecutarComTratamentoAsync(async () => notificador.Informar((await cadastro.AlterarScriptDeSincronizacaoAsync(caminho)).Mensagem));
+        notificador.Informar(script.InstalarNovaVersao(caminho).Mensagem);
         AtualizarSituacoes();
     }
 

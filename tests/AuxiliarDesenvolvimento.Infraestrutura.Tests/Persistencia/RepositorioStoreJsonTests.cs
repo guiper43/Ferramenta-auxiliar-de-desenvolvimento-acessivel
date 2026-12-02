@@ -81,18 +81,4 @@ public sealed class RepositorioStoreJsonTests : IDisposable
         Assert.Equal(ConfiguracaoDeDebug.Padrao, carregado.ConfiguracaoDeDebug);
         Assert.Null(carregado.ComandoDeBuild);
     }
-
-    [Fact]
-    public async Task ConfiguracoesConservamOScriptDeSincronizacao()
-    {
-        var aplicativo = pasta.Combinar("app");
-        var store = new ConfiguracoesStoreJson(Path.Combine(aplicativo, "dados"), new CaminhosPortateis(aplicativo));
-
-        var vazia = await store.CarregarAsync();
-        await store.SalvarAsync(new ConfiguracoesDaAplicacao(@"C:\scripts\build-copilot-context.ps1"));
-        var salva = await store.CarregarAsync();
-
-        Assert.Null(vazia.CaminhoDoScriptDeSincronizacao);
-        Assert.Equal(@"C:\scripts\build-copilot-context.ps1", salva.CaminhoDoScriptDeSincronizacao);
-    }
 }

@@ -38,9 +38,9 @@ public partial class App : Application
         var colecao = new ServiceCollection();
         colecao.AddSingleton(new CaminhosPortateis(pastaDoAplicativo));
         colecao.AddSingleton<IRepositorioStore>(provedor => new RepositorioStoreJson(pastaDeDados, provedor.GetRequiredService<CaminhosPortateis>()));
-        colecao.AddSingleton<IConfiguracoesStore>(provedor => new ConfiguracoesStoreJson(pastaDeDados, provedor.GetRequiredService<CaminhosPortateis>()));
         colecao.AddSingleton<IGitRepositoryInfo, GitCli>();
         colecao.AddSingleton(new PublicacaoDoContextPath(PastaDoOneDrive.Localizar()));
+        colecao.AddSingleton<IScriptDeSincronizacao>(new ScriptDeSincronizacaoNaPasta(pastaDoAplicativo));
         colecao.AddSingleton<CadastroDeRepositorios>();
         colecao.AddSingleton<ExecutorDeProcessos>();
         colecao.AddSingleton<IBuildRunner, BuildRunnerCmd>();

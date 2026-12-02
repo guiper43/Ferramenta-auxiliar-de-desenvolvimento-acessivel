@@ -23,19 +23,6 @@ internal sealed class RepositorioStoreEmMemoria : IRepositorioStore
     }
 }
 
-internal sealed class ConfiguracoesStoreEmMemoria : IConfiguracoesStore
-{
-    public ConfiguracoesDaAplicacao Salvas { get; set; } = ConfiguracoesDaAplicacao.Vazia;
-
-    public Task<ConfiguracoesDaAplicacao> CarregarAsync(CancellationToken cancelamento = default) => Task.FromResult(Salvas);
-
-    public Task SalvarAsync(ConfiguracoesDaAplicacao configuracoes, CancellationToken cancelamento = default)
-    {
-        Salvas = configuracoes;
-        return Task.CompletedTask;
-    }
-}
-
 internal sealed class GitSimulado : IGitRepositoryInfo
 {
     private readonly Dictionary<string, InformacoesDoGit> repositorios = new(StringComparer.OrdinalIgnoreCase);

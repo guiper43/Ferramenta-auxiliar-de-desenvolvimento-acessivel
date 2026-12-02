@@ -9,12 +9,11 @@ public class CadastroDeRepositoriosTests
     private const string Origin = "https://github.com/empresa/seguros-auto-simulacao.git";
 
     private readonly RepositorioStoreEmMemoria repositorioStore = new();
-    private readonly ConfiguracoesStoreEmMemoria configuracoesStore = new();
     private readonly GitSimulado git = new();
 
     private async Task<CadastroDeRepositorios> CriarAsync(string? pastaDoOneDrive = OneDrive)
     {
-        var cadastro = new CadastroDeRepositorios(repositorioStore, configuracoesStore, git, new PublicacaoDoContextPath(pastaDoOneDrive));
+        var cadastro = new CadastroDeRepositorios(repositorioStore, git, new PublicacaoDoContextPath(pastaDoOneDrive));
         await cadastro.CarregarAsync();
         return cadastro;
     }

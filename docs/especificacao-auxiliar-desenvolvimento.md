@@ -24,7 +24,7 @@ A gravação usa um arquivo temporário no mesmo diretório e substituição do 
 
 - **Executar build.** Usa o comando configurado para o repositório. Pode executar um .bat por cmd.exe ou chamar a ferramenta de build diretamente. A pasta de trabalho é a raiz cadastrada. Para um .bat, o status depende de ele propagar o código de saída da ferramenta.
 
-- **Sincronizar codebase.** Inicia o PowerShell diretamente com o build-copilot-context.ps1 e os argumentos do cadastro, sem passar por um .bat. O adaptador usa o contrato real do script para informar origem e destino. A pasta de publicação é o OneDrive do usuário atual, lido das variáveis OneDriveCommercial ou OneDrive, e não pode ser alterada pela interface. Sem OneDrive, a sincronização e o cadastro avisam e não prosseguem.
+- **Sincronizar codebase.** Inicia o PowerShell diretamente com o build-copilot-context.ps1 e os argumentos do cadastro, sem passar por um .bat. O adaptador usa o contrato real do script para informar origem e destino. O script é distribuído com o aplicativo, na pasta scripts ao lado do executável, e não precisa ser configurado. Para evoluí-lo, Instalar nova versão do script substitui o arquivo embutido por outro .ps1 que declare os parâmetros Repository e Output e guarda a versão anterior. A pasta de publicação é o OneDrive do usuário atual, lido das variáveis OneDriveCommercial ou OneDrive, e não pode ser alterada pela interface. Sem OneDrive, a sincronização e o cadastro avisam e não prosseguem.
 
 - **Resultado da sincronização.** O status mostra o resultado reportado pelo script para a geração ou atualização do pacote. Se o destino for uma pasta sincronizada por um serviço externo, a confirmação desse serviço depende de uma integração própria.
 
