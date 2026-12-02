@@ -1,0 +1,57 @@
+<Window x:Class="Visualizador.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:Visualizador"
+        Title="Protótipo do visualizador de código"
+        Width="1100"
+        Height="720"
+        PreviewKeyDown="TratarAtalho">
+    <DockPanel>
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="8">
+            <Button Content="Simular _conclusão do build" Padding="8,4" Margin="0,0,16,0" Click="SimularConclusaoDoBuild" />
+            <Label Content="Último _status:" Target="{Binding ElementName=CampoUltimoStatus}" VerticalAlignment="Center" />
+            <TextBox x:Name="CampoUltimoStatus"
+                     IsReadOnly="True"
+                     IsReadOnlyCaretVisible="True"
+                     Width="600"
+                     VerticalContentAlignment="Center"
+                     AutomationProperties.Name="Último status" />
+        </StackPanel>
+        <TabControl x:Name="Paineis" AutomationProperties.Name="Painéis">
+            <TabItem x:Name="AbaCodigo" Header="Có_digo">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="90" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <local:MargemDeLinhas x:Name="Margem" Grid.Column="0" />
+                    <TextBox x:Name="Editor"
+                             Grid.Column="1"
+                             IsReadOnly="True"
+                             IsReadOnlyCaretVisible="True"
+                             AcceptsReturn="True"
+                             AcceptsTab="False"
+                             TextWrapping="NoWrap"
+                             FontFamily="Consolas"
+                             FontSize="16"
+                             HorizontalScrollBarVisibility="Auto"
+                             VerticalScrollBarVisibility="Auto"
+                             AutomationProperties.Name="Código"
+                             AutomationProperties.HelpText="Ctrl+O abre arquivo. Ctrl+G vai para linha. Ctrl+L informa linha, coluna e breakpoint. F9 marca ou remove breakpoint. Ctrl+1 volta ao código. Ctrl+2 abre a saída." />
+                </Grid>
+            </TabItem>
+            <TabItem x:Name="AbaSaida" Header="_Saída">
+                <TextBox x:Name="Saida"
+                         IsReadOnly="True"
+                         IsReadOnlyCaretVisible="True"
+                         AcceptsReturn="True"
+                         TextWrapping="NoWrap"
+                         FontFamily="Consolas"
+                         FontSize="16"
+                         HorizontalScrollBarVisibility="Auto"
+                         VerticalScrollBarVisibility="Auto"
+                         AutomationProperties.Name="Saída do build" />
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</Window>

@@ -44,6 +44,70 @@ Branch: `feature/validacoes-iniciais`
 
 Critério de saída: os quatro resultados registrados neste documento. Se o `TextBox` falhar com NVDA, a decisão sobre o visualizador é revista antes da fase 3.
 
+### Resultados da fase 0
+
+| Item | Estado | Evidência |
+| --- | --- | --- |
+| 1. Visualizador com NVDA | Validado com NVDA | `prototipos/visualizador`, com SDK .NET 10.0.404. |
+| 2. Anúncio por notificação UIA | Validado com NVDA | Botão Simular conclusão do build, atalhos e abertura de arquivo. |
+
+**Escuta com NVDA.** Realizada pelo usuário em 2 de dezembro de 2026, seguindo o roteiro abaixo:
+
+| Passo | Resultado |
+| --- | --- |
+| 1. Abertura | O NVDA leu o nome do editor com o arquivo e os atalhos do texto de ajuda. O anúncio `aberto, N linhas` não foi falado. |
+| 2. Leitura por linha e caractere | Funcionou, sem leitura de números de linha. |
+| 3. Ctrl+G | Funcionou. |
+| 4. F9 e Ctrl+L | Funcionou. |
+| 5. Saída em segundo plano e retorno com Ctrl+1 | Funcionou, sem interrupção da leitura e com a posição preservada. |
+| 6. Simular conclusão do build e Último status | Funcionou, com um único anúncio. |
+| 7. Tab e Shift+Tab | Funcionou, sem prender o foco no editor e sem leitura de sublinhado. |
+
+A notificação funciona quando o foco já está estável, como no botão e nos atalhos. Na abertura, ela foi disparada junto com a ativação da janela e a mudança de foco, e o NVDA descartou a mensagem ao anunciar o foco. Regra para a fase 1: anúncios que acompanham uma mudança de foco são disparados depois que o foco se estabiliza.
+
+Na nova escuta, com o anúncio adiado para a prioridade `ApplicationIdle` do dispatcher, o NVDA falou `aberto, N linhas` ao iniciar o protótipo e depois do Ctrl+O. O texto de ajuda com os atalhos é lido quando o foco volta à janela, comportamento padrão do NVDA para a descrição do controle focado.
+| 3. Script de sincronização | Validado | Ver a execução de referência no contrato abaixo. |
+| 4. Prova de conceito da JDI | Validado com aplicação Java simples | `prototipos/jdi`, executado em 2 de dezembro de 2026 com Amazon Corretto 21.0.12. |
+
+**Protótipo do visualizador.** `TextBox` somente leitura com margem de números de linha desenhada fora da árvore de acessibilidade, Ctrl+O, Ctrl+G, Ctrl+L para linha, coluna e breakpoint, F9, Ctrl+1 e Ctrl+2 para alternar entre Código e Saída, saída acrescentada a cada 3 segundos e anúncios por `RaiseNotificationEvent`, repetidos no campo Último status.
+
+Verificação automatizada pela UI Automation em 2 de dezembro de 2026:
+
+- O editor aparece como Edit com o nome `Código: AplicacaoDeExemplo.java`, recebe o foco ao abrir, expõe `HelpText` com os atalhos e informa `IsReadOnly` verdadeiro.
+- O `TextPattern` navega por unidade de linha e de caractere: a linha 31 e o primeiro caractere vieram corretos, e o cursor aparece como intervalo de seleção.
+- A margem de linhas não aparece na árvore, então o NVDA não a lê nem a alcança pela navegação de objetos.
+- O campo Último status e o controle de abas vieram sem nome. O `Target` de um `Label` não preencheu o nome do campo, então os nomes passaram a ser definidos com `AutomationProperties.Name`. Na fase 1, todo campo precisa de nome explícito.
+- Os rótulos com tecla de acesso expõem um filho Text com o sublinhado literal, como `Último _status:`. A escuta com NVDA deve confirmar se o modo de navegação lê o sublinhado.
+
+O SDK .NET 10.0.404 está instalado para todos os usuários pelo `winget`, em `C:\Program Files\dotnet`, que já está no `PATH`. Para testar com duplo clique, `dotnet publish prototipos\visualizador -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o prototipos\visualizador\publicacao` gera um único `Visualizador.exe`, que abre `AplicacaoDeExemplo.java` quando não recebe arquivo. A distribuição final é self-contained e não depende dessa instalação.
+
+Roteiro de escuta com NVDA:
+
+1. Abrir o protótipo com `prototipos\jdi\aplicacao\AplicacaoDeExemplo.java` e confirmar que o NVDA anuncia o arquivo aberto uma única vez.
+2. Ler o código com setas para cima e para baixo, por linha, e com setas laterais, por caractere. Confirmar que nenhum número de linha é lido.
+3. Pressionar Ctrl+G, digitar 31 e confirmar. Verificar se o NVDA lê a linha 31 ao voltar ao editor.
+4. Pressionar F9 duas vezes e confirmar os anúncios de breakpoint marcado e removido. Marcar de novo e conferir o Ctrl+L.
+5. Pressionar Ctrl+2, aguardar novas linhas na saída e verificar se o NVDA não é interrompido e o cursor não se move. Voltar com Ctrl+1 e conferir com Ctrl+L se a posição foi preservada.
+6. Ir com Tab até Simular conclusão do build, acionar e confirmar um único anúncio. Ir ao Último status e reler a mensagem.
+7. Percorrer a janela com Tab e Shift+Tab e confirmar que o editor não prende o foco.
+
+**Prova de conceito da JDI.** O depurador conectou em 51 ms a uma aplicação iniciada com `-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=127.0.0.1:5005` e cumpriu o roteiro da especificação:
+
+- Recusou um host fora do loopback antes de tentar conectar.
+- Registrou dois breakpoints como pendentes porque a classe ainda não estava carregada. Na primeira requisição, ativou o da linha 31 e marcou o da linha 28 como indisponível, por não ter código executável.
+- Ao parar, informou arquivo, linha, método e thread, a pilha com dois quadros, as variáveis do quadro selecionado e os campos de um objeto expandidos sob demanda. A inspeção completa levou 28 ms.
+- Passou por cima de uma linha e mostrou a nova variável `premio`.
+- Desconectou com `dispose`, e a aplicação continuou atendendo requisições.
+
+Achados para as fases 4 e 5:
+
+- O breakpoint deve ser resolvido pelo nome do arquivo com `ClassPrepareRequest.addSourceNameFilter`, e não pelo nome da classe. Um arquivo `.java` pode declarar várias classes, como `Apolice` e `CalculadoraDePremio` no exemplo, e a JDI as entrega separadamente.
+- Só dá para declarar um breakpoint indisponível quando a classe que contém aquele trecho do arquivo é carregada. Até lá, ele permanece pendente.
+- As variáveis locais só aparecem quando o código é compilado com `-g`. Maven e Gradle fazem isso por padrão, mas o aplicativo deve avisar quando a JVM não fornecer essas informações.
+- Neste ambiente de execução do assistente, o `HttpServer` do JDK falhou ao criar o seletor NIO por uma restrição de sockets locais. Por isso, o exemplo usa `ServerSocket`. O teste com Spring Boot, que usa NIO, precisa ser feito na sessão normal do usuário.
+
+**Pendências do item 4.** Repetir o roteiro com um Spring Boot real, que exige Maven ou Gradle, ausentes nesta máquina.
+
 ## Contrato do build-copilot-context.ps1
 
 Levantado da versão 4.0.1 do script, com o comportamento do PowerShell verificado nesta máquina.
@@ -90,7 +154,7 @@ powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File <script>
 | Destinos de 120 a 155 caracteres em repositório de teste com commits, log de build e arquivos de caminho longo | 0 até 137, 1 a partir de 138 | A pasta do histórico Git é a primeira a passar de 200 caracteres. |
 | Arquivos de origem com caminho completo de 257 a 261 caracteres | 0 | Publicados até 259. Omitidos sem aviso a partir de 260. |
 
-Ainda falta testar um repositório com acentos no caminho.
+Com acentos no caminho do repositório, no destino, no nome do arquivo, no conteúdo e na mensagem do commit, a sincronização terminou com código 0 e preservou os acentos em todos os arquivos publicados. A saída padrão veio na página de código 850: lida como UTF-8, `validação` virou `valida��o`; decodificada como 850, ficou correta.
 
 **Cancelamento.** Encerrar o processo é seguro. O arquivo `published\PUBLICATION_IN_PROGRESS.txt` permanece, o bloqueio é liberado com o fim do processo e a execução seguinte reconstrói o pacote automaticamente.
 
