@@ -5,6 +5,7 @@ using AuxiliarDesenvolvimento.Aplicacao.Execucoes;
 using AuxiliarDesenvolvimento.Aplicacao.Repositorios;
 using AuxiliarDesenvolvimento.App.Servicos;
 using AuxiliarDesenvolvimento.App.ViewModels;
+using AuxiliarDesenvolvimento.Infraestrutura.Ambiente;
 using AuxiliarDesenvolvimento.Infraestrutura.Git;
 using AuxiliarDesenvolvimento.Infraestrutura.Persistencia;
 using AuxiliarDesenvolvimento.Infraestrutura.Processos;
@@ -39,6 +40,7 @@ public partial class App : Application
         colecao.AddSingleton<IRepositorioStore>(provedor => new RepositorioStoreJson(pastaDeDados, provedor.GetRequiredService<CaminhosPortateis>()));
         colecao.AddSingleton<IConfiguracoesStore>(provedor => new ConfiguracoesStoreJson(pastaDeDados, provedor.GetRequiredService<CaminhosPortateis>()));
         colecao.AddSingleton<IGitRepositoryInfo, GitCli>();
+        colecao.AddSingleton(new PublicacaoDoContextPath(PastaDoOneDrive.Localizar()));
         colecao.AddSingleton<CadastroDeRepositorios>();
         colecao.AddSingleton<ExecutorDeProcessos>();
         colecao.AddSingleton<IBuildRunner, BuildRunnerCmd>();

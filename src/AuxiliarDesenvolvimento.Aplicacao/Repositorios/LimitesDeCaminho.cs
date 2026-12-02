@@ -4,6 +4,7 @@ public static class LimitesDeCaminho
 {
     public const int MaximoDaOrigem = 259;
     public const int TamanhoDoHashSha1 = 40;
+    public const string SufixoDoDestino = "-context-path";
 
     private const int MaximoDaPastaGeradaPeloScript = 200;
     private const int SufixoDaPastaDoHistoricoGit = 23;
@@ -12,14 +13,14 @@ public static class LimitesDeCaminho
         MaximoDaPastaGeradaPeloScript - SufixoDaPastaDoHistoricoGit - tamanhoDoHash;
 
     public static string MontarDestino(string pastaDePublicacao, string nomeOriginal) =>
-        Path.Combine(Path.GetFullPath(pastaDePublicacao), $"{nomeOriginal}-ContextPath");
+        Path.Combine(Path.GetFullPath(pastaDePublicacao), nomeOriginal + SufixoDoDestino);
 
     public static string? ValidarDestino(string destino, int tamanhoDoHash)
     {
         var maximo = MaximoDoDestino(tamanhoDoHash);
         return destino.Length <= maximo
             ? null
-            : $"O destino do ContextPath tem {destino.Length} caracteres e o máximo é {maximo}. Escolha uma pasta de publicação mais curta.";
+            : $"O destino do ContextPath tem {destino.Length} caracteres e o máximo é {maximo}. Use um nome original mais curto.";
     }
 
     public static VerificacaoDaOrigem VerificarOrigem(string raiz, IEnumerable<string> arquivosRelativos)

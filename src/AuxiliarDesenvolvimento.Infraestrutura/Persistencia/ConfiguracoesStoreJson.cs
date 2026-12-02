@@ -16,14 +16,13 @@ public sealed class ConfiguracoesStoreJson(string pastaDeDados, CaminhosPortatei
             return ConfiguracoesDaAplicacao.Vazia;
         }
 
-        return new ConfiguracoesDaAplicacao(DoArquivo(dados.PastaDePublicacao), DoArquivo(dados.CaminhoDoScriptDeSincronizacao));
+        return new ConfiguracoesDaAplicacao(DoArquivo(dados.CaminhoDoScriptDeSincronizacao));
     }
 
     public Task SalvarAsync(ConfiguracoesDaAplicacao configuracoes, CancellationToken cancelamento = default) =>
         arquivo.GravarAsync(
             new ArquivoDeConfiguracoes(
                 VersaoDoFormato,
-                ParaArquivo(configuracoes.PastaDePublicacao),
                 ParaArquivo(configuracoes.CaminhoDoScriptDeSincronizacao)),
             cancelamento);
 
@@ -31,5 +30,5 @@ public sealed class ConfiguracoesStoreJson(string pastaDeDados, CaminhosPortatei
 
     private string? ParaArquivo(string? caminho) => caminho is null ? null : caminhosPortateis.ParaArquivo(caminho);
 
-    public sealed record ArquivoDeConfiguracoes(int Versao, string? PastaDePublicacao, string? CaminhoDoScriptDeSincronizacao);
+    public sealed record ArquivoDeConfiguracoes(int Versao, string? CaminhoDoScriptDeSincronizacao);
 }

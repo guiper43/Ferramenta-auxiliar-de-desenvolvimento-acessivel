@@ -110,8 +110,7 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
             <Label Grid.Row="0" Grid.Column="0" Content="Pasta de publicação:" Target="{Binding ElementName=CampoPastaDePublicacao}" VerticalAlignment="Center" />
-            <TextBox x:Name="CampoPastaDePublicacao" Grid.Row="0" Grid.Column="1" Text="{Binding PastaDePublicacao, Mode=OneWay}" Style="{StaticResource CampoSomenteLeitura}" AutomationProperties.Name="Pasta de publicação" />
-            <Button Grid.Row="0" Grid.Column="2" Content="Alterar _pasta de publicação" Command="{Binding AlterarPastaDePublicacaoCommand}" Padding="10,6" Margin="12,0,0,0" />
+            <TextBox x:Name="CampoPastaDePublicacao" Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding PastaDePublicacao, Mode=OneWay}" Style="{StaticResource CampoSomenteLeitura}" AutomationProperties.Name="Pasta de publicação" AutomationProperties.HelpText="OneDrive do usuário atual. Cada repositório publica em nome-original-context-path." />
 
             <Label Grid.Row="1" Grid.Column="0" Content="Script de sincronização:" Target="{Binding ElementName=CampoScript}" VerticalAlignment="Center" Margin="0,8,0,0" />
             <TextBox x:Name="CampoScript" Grid.Row="1" Grid.Column="1" Margin="0,8,0,0" Text="{Binding Execucoes.ScriptDeSincronizacao, Mode=OneWay}" Style="{StaticResource CampoSomenteLeitura}" AutomationProperties.Name="Script de sincronização" />

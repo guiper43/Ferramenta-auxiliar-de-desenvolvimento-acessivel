@@ -4,7 +4,7 @@ namespace AuxiliarDesenvolvimento.Aplicacao.Tests.Repositorios;
 
 public class CadastroDeRepositoriosTests
 {
-    private const string PastaDePublicacao = @"C:\ctx";
+    private const string OneDrive = @"C:\ctx";
     private const string Raiz = @"C:\repos\seguros-auto-simulacao";
     private const string Origin = "https://github.com/empresa/seguros-auto-simulacao.git";
 
@@ -12,10 +12,9 @@ public class CadastroDeRepositoriosTests
     private readonly ConfiguracoesStoreEmMemoria configuracoesStore = new();
     private readonly GitSimulado git = new();
 
-    private async Task<CadastroDeRepositorios> CriarAsync(string? pastaDePublicacao = PastaDePublicacao)
+    private async Task<CadastroDeRepositorios> CriarAsync(string? pastaDoOneDrive = OneDrive)
     {
-        configuracoesStore.Salvas = new ConfiguracoesDaAplicacao(pastaDePublicacao);
-        var cadastro = new CadastroDeRepositorios(repositorioStore, configuracoesStore, git);
+        var cadastro = new CadastroDeRepositorios(repositorioStore, configuracoesStore, git, new PublicacaoDoContextPath(pastaDoOneDrive));
         await cadastro.CarregarAsync();
         return cadastro;
     }
@@ -29,14 +28,27 @@ public class CadastroDeRepositoriosTests
     }
 
     [Fact]
-    public async Task ExigePastaDePublicacaoAntesDeAnalisar()
+    public async Task CalculaODestinoNoOneDriveDoUsuario()
     {
-        var cadastro = await CriarAsync(pastaDePublicacao: null);
+        var cadastro = await CriarAsync(@"C:\Users\ana\OneDrive");
+        git.Adicionar(Raiz, Raiz, Origin);
+        var proposta = await cadastro.AnalisarPastaAsync(Raiz);
+
+        var destino = cadastro.CalcularDestino(proposta.Valor!, "seguros-auto-simulacao");
+
+        Assert.True(destino.Sucesso);
+        Assert.Equal(@"C:\Users\ana\OneDrive\seguros-auto-simulacao-context-path", destino.Valor);
+    }
+
+    [Fact]
+    public async Task ExigeOneDriveAntesDeAnalisar()
+    {
+        var cadastro = await CriarAsync(pastaDoOneDrive: null);
 
         var resultado = await cadastro.AnalisarPastaAsync(Raiz);
 
         Assert.False(resultado.Sucesso);
-        Assert.Contains("pasta de publicação", resultado.Mensagem);
+        Assert.Contains("OneDrive", resultado.Mensagem);
     }
 
     [Fact]
@@ -77,13 +89,12 @@ public class CadastroDeRepositoriosTests
     }
 
     [Fact]
-    public async Task CadastraComDestinoNaPastaDePublicacaoEPersiste()
+    public async Task CadastraEPersiste()
     {
         var cadastro = await CriarAsync();
 
         var repositorio = await CadastrarAsync(cadastro);
 
-        Assert.Equal(@"C:\ctx\seguros-auto-simulacao-ContextPath", repositorio.DestinoContextPath);
         Assert.Equal(Raiz, repositorio.CaminhoLocal);
         Assert.Equal(ConfiguracaoDeDebug.Padrao, repositorio.ConfiguracaoDeDebug);
         Assert.Single(repositorioStore.Salvos);
@@ -131,7 +142,7 @@ public class CadastroDeRepositoriosTests
         var adicionado = await cadastro.AdicionarAsync(proposta.Valor!, "seguros-auto-simulacao");
 
         Assert.False(destino.Sucesso);
-        Assert.EndsWith("seguros-auto-simulacao-ContextPath", destino.Valor);
+        Assert.EndsWith("seguros-auto-simulacao-context-path", destino.Valor);
         Assert.Contains("o máximo é 137", destino.Mensagem);
         Assert.False(adicionado.Sucesso);
         Assert.Empty(repositorioStore.Salvos);
@@ -205,7 +216,7 @@ public class CadastroDeRepositoriosTests
     }
 
     [Fact]
-    public async Task LocalizaRepositorioMovidoPreservandoIdentificadorEDestino()
+    public async Task LocalizaRepositorioMovidoPreservandoIdentificador()
     {
         var cadastro = await CriarAsync();
         var original = await CadastrarAsync(cadastro);
@@ -245,43 +256,5 @@ public class CadastroDeRepositoriosTests
 
         Assert.False(resultado.Sucesso);
         Assert.Contains("já está cadastrada como outro-servico", resultado.Mensagem);
-    }
-
-    [Fact]
-    public async Task AlteraPastaDePublicacaoERecalculaOsDestinos()
-    {
-        var cadastro = await CriarAsync();
-        await CadastrarAsync(cadastro);
-
-        var resultado = await cadastro.AlterarPastaDePublicacaoAsync(@"E:\publicacao");
-
-        Assert.True(resultado.Sucesso);
-        Assert.Equal(@"E:\publicacao", configuracoesStore.Salvas.PastaDePublicacao);
-        Assert.Equal(@"E:\publicacao\seguros-auto-simulacao-ContextPath", repositorioStore.Salvos.Single().DestinoContextPath);
-    }
-
-    [Fact]
-    public async Task RecusaPastaDePublicacaoQueDeixaUmDestinoAcimaDoLimite()
-    {
-        var cadastro = await CriarAsync();
-        await CadastrarAsync(cadastro);
-
-        var resultado = await cadastro.AlterarPastaDePublicacaoAsync(@"E:\" + new string('p', 120));
-
-        Assert.False(resultado.Sucesso);
-        Assert.Contains("seguros-auto-simulacao:", resultado.Mensagem);
-        Assert.Equal(PastaDePublicacao, configuracoesStore.Salvas.PastaDePublicacao);
-        Assert.Equal(@"C:\ctx\seguros-auto-simulacao-ContextPath", repositorioStore.Salvos.Single().DestinoContextPath);
-    }
-
-    [Fact]
-    public async Task DefinePrimeiraPastaDePublicacaoSemRepositorios()
-    {
-        var cadastro = await CriarAsync(pastaDePublicacao: null);
-
-        var resultado = await cadastro.AlterarPastaDePublicacaoAsync(@"C:\ctx");
-
-        Assert.True(resultado.Sucesso);
-        Assert.Equal(@"C:\ctx", cadastro.PastaDePublicacao);
     }
 }

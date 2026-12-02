@@ -23,10 +23,10 @@ public class LimitesDeCaminhoTests
     }
 
     [Fact]
-    public void MontaDestinoComSufixoContextPath()
+    public void MontaDestinoComSufixoContextPathDoFluxoAtual()
     {
         Assert.Equal(
-            @"C:\ctx\seguros-auto-simulacao-ContextPath",
+            @"C:\ctx\seguros-auto-simulacao-context-path",
             LimitesDeCaminho.MontarDestino(@"C:\ctx", "seguros-auto-simulacao"));
     }
 

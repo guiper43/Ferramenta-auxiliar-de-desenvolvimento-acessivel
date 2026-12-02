@@ -11,8 +11,6 @@ public sealed class RepositorioItemViewModel(Repositorio repositorio)
 
     public string CaminhoLocal => repositorio.CaminhoLocal;
 
-    public string DestinoContextPath => repositorio.DestinoContextPath;
-
     public bool PastaEncontrada { get; } = Directory.Exists(repositorio.CaminhoLocal);
 
     public string Situacao => PastaEncontrada ? string.Empty : "Pasta não encontrada. Use Localizar repositório.";

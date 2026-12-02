@@ -210,6 +210,11 @@ Implementada na branch `feature/cadastro-de-repositorios` em 2 de dezembro de 20
 - A troca da pasta de publicação grava primeiro os destinos e depois `configuracoes.json`. Uma falha entre as duas gravações deixa os destinos atualizados e a pasta antiga nas configurações. A tela anuncia a falha, e repetir a troca corrige o estado.
 - Localizar repositório pelo seletor de pastas não foi automatizado, porque o seletor do Windows se mostrou instável sob automação. O comportamento está coberto pelos testes de aplicação.
 
+**Destino fixo no OneDrive.** Branch `feature/publicacao-no-onedrive`, decidida com o usuário para seguir o fluxo atual dos .bat. O destino é sempre `<OneDrive do usuário atual>\<nome-original>-context-path`. O OneDrive vem da variável `OneDriveCommercial` e, na falta dela, de `OneDrive`. O destino é calculado a cada uso e deixou de ser gravado em `repositorios.json`, e a pasta de publicação saiu de `configuracoes.json` e da tela, que só a exibe. Uma cópia do aplicativo usada por outra pessoa publica no OneDrive dela. Sem OneDrive, cadastro e sincronização avisam e não prosseguem. Cadastros antigos com `destinoContextPath` continuam sendo lidos, e o campo é descartado na próxima gravação. Isso substitui a troca da pasta de publicação e o limite conhecido acima sobre ela.
+
+- O fluxo atual tem um repositório que publica numa subpasta especial do destino. A regra fixa não cobre essa exceção; se ela continuar necessária, será um destino próprio apenas nesse cadastro.
+- Hipótese a verificar: a sincronização do OneDrive pode prender arquivos durante a publicação do script, que grava muitos arquivos e mantém `sync.lock` aberto.
+
 ## Fase 2: executor de processos, build e sincronização
 
 Branch: `feature/build-e-sincronizacao`

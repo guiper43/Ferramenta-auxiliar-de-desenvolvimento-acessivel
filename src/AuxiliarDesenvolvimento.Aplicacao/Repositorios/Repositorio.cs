@@ -4,7 +4,6 @@ public sealed record Repositorio(
     Guid Id,
     string NomeOriginal,
     string CaminhoLocal,
-    string DestinoContextPath,
     string? ComandoDeBuild,
     ConfiguracaoDeDebug ConfiguracaoDeDebug);
 

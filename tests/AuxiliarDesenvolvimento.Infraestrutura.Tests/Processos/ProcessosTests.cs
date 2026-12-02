@@ -15,7 +15,7 @@ public sealed class ProcessosTests : IDisposable
     public void Dispose() => pasta.Dispose();
 
     private Repositorio CriarRepositorio(string raiz, string? comando = null) =>
-        new(Guid.NewGuid(), "servico", raiz, Path.Combine(pasta.Caminho, "ctx", "servico-ContextPath"), comando, ConfiguracaoDeDebug.Padrao);
+        new(Guid.NewGuid(), "servico", raiz, comando, ConfiguracaoDeDebug.Padrao);
 
     [Fact]
     public async Task CapturaAsDuasSaidasComAcentosECodigoDeSaida()
@@ -82,12 +82,13 @@ public sealed class ProcessosTests : IDisposable
             script,
             "param([string]$Repository, [string]$Output)\r\nWrite-Host \"repo=$Repository\"\r\nWrite-Host \"saida=$Output\"\r\nWrite-Host 'Published files: 1; source mirrors updated: 1; unchanged: 0'\r\n");
         var repositorio = CriarRepositorio(raiz);
+        var destino = pasta.Combinar("servico-context-path");
 
-        var resultado = await new ContextPathSynchronizerPowerShell(executor).SincronizarAsync(repositorio, script, saida, CancellationToken.None);
+        var resultado = await new ContextPathSynchronizerPowerShell(executor).SincronizarAsync(repositorio, script, destino, saida, CancellationToken.None);
 
         Assert.Equal(ResultadoDoProcesso.Encerrado(0), resultado);
         Assert.Contains(new LinhaDeSaida($"repo={raiz}", false), saida.Linhas);
-        Assert.Contains(new LinhaDeSaida($"saida={repositorio.DestinoContextPath}", false), saida.Linhas);
+        Assert.Contains(new LinhaDeSaida($"saida={destino}", false), saida.Linhas);
     }
 
     [Fact]
@@ -98,7 +99,7 @@ public sealed class ProcessosTests : IDisposable
         var script = pasta.Combinar("falha.ps1");
         await File.WriteAllTextAsync(script, "$ErrorActionPreference = 'Stop'\r\nthrow 'Output belongs to another repository.'\r\n");
 
-        var resultado = await new ContextPathSynchronizerPowerShell(executor).SincronizarAsync(CriarRepositorio(raiz), script, saida, CancellationToken.None);
+        var resultado = await new ContextPathSynchronizerPowerShell(executor).SincronizarAsync(CriarRepositorio(raiz), script, pasta.Combinar("ctx"), saida, CancellationToken.None);
 
         Assert.Equal(ResultadoDoProcesso.Encerrado(1), resultado);
         Assert.Contains(saida.Linhas, linha => linha.DaSaidaDeErro && linha.Texto.Contains("Output belongs to another repository."));

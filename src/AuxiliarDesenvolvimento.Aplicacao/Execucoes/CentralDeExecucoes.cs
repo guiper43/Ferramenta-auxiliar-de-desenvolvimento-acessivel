@@ -12,11 +12,16 @@ public interface IContextPathSynchronizer
     Task<ResultadoDoProcesso> SincronizarAsync(
         Repositorio repositorio,
         string caminhoDoScript,
+        string destino,
         IProgress<LinhaDeSaida> saida,
         CancellationToken cancelamento);
 }
 
-public sealed class CentralDeExecucoes(IBuildRunner buildRunner, IContextPathSynchronizer sincronizador, IGitRepositoryInfo git)
+public sealed class CentralDeExecucoes(
+    IBuildRunner buildRunner,
+    IContextPathSynchronizer sincronizador,
+    IGitRepositoryInfo git,
+    PublicacaoDoContextPath publicacao)
 {
     private readonly Dictionary<(Guid, TipoDeExecucao), Execucao> execucoes = [];
 
@@ -63,12 +68,17 @@ public sealed class CentralDeExecucoes(IBuildRunner buildRunner, IContextPathSyn
             return Resultado<Execucao>.Falha("Configure o script de sincronização antes de sincronizar.");
         }
 
+        if (publicacao.DestinoDe(repositorio.NomeOriginal) is not { Sucesso: true, Valor: { } destino })
+        {
+            return Resultado<Execucao>.Falha($"A sincronização não foi iniciada. {PublicacaoDoContextPath.OneDriveNaoEncontrado}");
+        }
+
         if (await git.ObterAsync(repositorio.CaminhoLocal) is not { } informacoes)
         {
             return Resultado<Execucao>.Falha(PastaNaoEncontrada(repositorio));
         }
 
-        if (LimitesDeCaminho.ValidarDestino(repositorio.DestinoContextPath, informacoes.TamanhoDoHash) is { } erroDoDestino)
+        if (LimitesDeCaminho.ValidarDestino(destino, informacoes.TamanhoDoHash) is { } erroDoDestino)
         {
             return Resultado<Execucao>.Falha($"A sincronização não foi iniciada. {erroDoDestino}");
         }
@@ -80,7 +90,7 @@ public sealed class CentralDeExecucoes(IBuildRunner buildRunner, IContextPathSyn
         }
 
         var execucao = Registrar(repositorio, TipoDeExecucao.Sincronizacao);
-        var resultado = await sincronizador.SincronizarAsync(repositorio, caminhoDoScript, execucao, execucao.TokenDeCancelamento);
+        var resultado = await sincronizador.SincronizarAsync(repositorio, caminhoDoScript, destino, execucao, execucao.TokenDeCancelamento);
         return Concluir(execucao, InterpretadorDeSincronizacao.Interpretar(repositorio.NomeOriginal, resultado, execucao.Linhas));
     }
 

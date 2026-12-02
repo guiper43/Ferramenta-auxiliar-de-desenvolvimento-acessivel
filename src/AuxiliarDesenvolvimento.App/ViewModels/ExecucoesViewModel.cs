@@ -13,6 +13,7 @@ public sealed partial class ExecucoesViewModel : ObservableObject
 
     private readonly CentralDeExecucoes central;
     private readonly CadastroDeRepositorios cadastro;
+    private readonly PublicacaoDoContextPath publicacao;
     private readonly IDialogos dialogos;
     private readonly Notificador notificador;
     private Guid? idSelecionado;
@@ -26,10 +27,16 @@ public sealed partial class ExecucoesViewModel : ObservableObject
     [ObservableProperty]
     private string scriptDeSincronizacao = NaoDefinido;
 
-    public ExecucoesViewModel(CentralDeExecucoes central, CadastroDeRepositorios cadastro, IDialogos dialogos, Notificador notificador)
+    public ExecucoesViewModel(
+        CentralDeExecucoes central,
+        CadastroDeRepositorios cadastro,
+        PublicacaoDoContextPath publicacao,
+        IDialogos dialogos,
+        Notificador notificador)
     {
         this.central = central;
         this.cadastro = cadastro;
+        this.publicacao = publicacao;
         this.dialogos = dialogos;
         this.notificador = notificador;
         central.ExecucaoIniciada += (_, execucao) =>
@@ -58,7 +65,7 @@ public sealed partial class ExecucoesViewModel : ObservableObject
 
         var comando = repositorio.ComandoDeBuild is null ? "comando não configurado" : $"comando {repositorio.ComandoDeBuild}";
         SituacaoDoBuild = $"{Descrever(central.Obter(id, TipoDeExecucao.Build), "Build não executado nesta sessão.")} Configuração: {comando}.";
-        SituacaoDaSincronizacao = $"{Descrever(central.Obter(id, TipoDeExecucao.Sincronizacao), "Sincronização não executada nesta sessão.")} Destino: {repositorio.DestinoContextPath}.";
+        SituacaoDaSincronizacao = $"{Descrever(central.Obter(id, TipoDeExecucao.Sincronizacao), "Sincronização não executada nesta sessão.")} Destino: {DescreverDestino(repositorio)}";
     }
 
     [RelayCommand(AllowConcurrentExecutions = true)]
@@ -178,6 +185,12 @@ public sealed partial class ExecucoesViewModel : ObservableObject
 
         notificador.Informar("Selecione um repositório na lista.");
         return null;
+    }
+
+    private string DescreverDestino(Repositorio repositorio)
+    {
+        var destino = publicacao.DestinoDe(repositorio.NomeOriginal);
+        return destino.Sucesso ? $"{destino.Valor}." : destino.Mensagem;
     }
 
     private static string Descrever(Execucao? execucao, string semExecucao) => execucao switch

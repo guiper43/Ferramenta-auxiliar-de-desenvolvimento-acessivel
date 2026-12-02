@@ -25,9 +25,9 @@ public interface IGitRepositoryInfo
 
 public sealed record CadastroCarregado(IReadOnlyList<Repositorio> Repositorios, bool RecuperadoDaCopia);
 
-public sealed record ConfiguracoesDaAplicacao(string? PastaDePublicacao, string? CaminhoDoScriptDeSincronizacao = null)
+public sealed record ConfiguracoesDaAplicacao(string? CaminhoDoScriptDeSincronizacao)
 {
-    public static ConfiguracoesDaAplicacao Vazia { get; } = new(null, null);
+    public static ConfiguracoesDaAplicacao Vazia { get; } = new(CaminhoDoScriptDeSincronizacao: null);
 }
 
 public sealed record InformacoesDoGit(string Raiz, string? UrlDoOrigin, int TamanhoDoHash);

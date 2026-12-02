@@ -34,7 +34,6 @@ public sealed class RepositorioStoreJson(string pastaDeDados, CaminhosPortateis 
         salvo.Id,
         salvo.NomeOriginal,
         caminhosPortateis.DoArquivo(salvo.CaminhoLocal),
-        caminhosPortateis.DoArquivo(salvo.DestinoContextPath),
         salvo.ComandoDeBuild,
         new ConfiguracaoDeDebug(salvo.ConfiguracaoDeDebug?.Porta ?? ConfiguracaoDeDebug.Padrao.Porta));
 
@@ -42,7 +41,6 @@ public sealed class RepositorioStoreJson(string pastaDeDados, CaminhosPortateis 
         repositorio.Id,
         repositorio.NomeOriginal,
         caminhosPortateis.ParaArquivo(repositorio.CaminhoLocal),
-        caminhosPortateis.ParaArquivo(repositorio.DestinoContextPath),
         repositorio.ComandoDeBuild,
         new ConfiguracaoDeDebugNoArquivo(repositorio.ConfiguracaoDeDebug.Porta));
 
@@ -52,7 +50,6 @@ public sealed class RepositorioStoreJson(string pastaDeDados, CaminhosPortateis 
         Guid Id,
         string NomeOriginal,
         string CaminhoLocal,
-        string DestinoContextPath,
         string? ComandoDeBuild,
         ConfiguracaoDeDebugNoArquivo? ConfiguracaoDeDebug);
 

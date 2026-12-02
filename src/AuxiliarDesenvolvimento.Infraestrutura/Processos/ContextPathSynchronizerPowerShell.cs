@@ -8,6 +8,7 @@ public sealed class ContextPathSynchronizerPowerShell(ExecutorDeProcessos execut
     public Task<ResultadoDoProcesso> SincronizarAsync(
         Repositorio repositorio,
         string caminhoDoScript,
+        string destino,
         IProgress<LinhaDeSaida> saida,
         CancellationToken cancelamento) =>
         executor.ExecutarAsync(
@@ -18,7 +19,7 @@ public sealed class ContextPathSynchronizerPowerShell(ExecutorDeProcessos execut
                 "-ExecutionPolicy", "Bypass",
                 "-File", caminhoDoScript,
                 "-Repository", repositorio.CaminhoLocal,
-                "-Output", repositorio.DestinoContextPath,
+                "-Output", destino,
             ],
             repositorio.CaminhoLocal,
             saida,

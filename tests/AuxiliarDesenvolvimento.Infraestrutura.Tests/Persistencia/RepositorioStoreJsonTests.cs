@@ -21,7 +21,6 @@ public sealed class RepositorioStoreJsonTests : IDisposable
             Guid.NewGuid(),
             "seguros-auto-simulacao",
             @"C:\repos\seguros-auto-simulacao",
-            @"C:\ctx\seguros-auto-simulacao-ContextPath",
             "gradlew.bat build",
             new ConfiguracaoDeDebug(5006));
 
@@ -40,7 +39,6 @@ public sealed class RepositorioStoreJsonTests : IDisposable
             Guid.NewGuid(),
             "interno",
             Path.Combine(aplicativo, "repos", "interno"),
-            Path.Combine(aplicativo, "ctx", "interno-ContextPath"),
             null,
             ConfiguracaoDeDebug.Padrao);
         await CriarStore(aplicativo).SalvarAsync([repositorio]);
@@ -55,7 +53,6 @@ public sealed class RepositorioStoreJsonTests : IDisposable
         Assert.Contains(@"repos\\interno", conteudo);
         Assert.DoesNotContain(aplicativo.Replace(@"\", @"\\"), conteudo);
         Assert.Equal(Path.Combine(copia, "repos", "interno"), carregado.CaminhoLocal);
-        Assert.Equal(Path.Combine(copia, "ctx", "interno-ContextPath"), carregado.DestinoContextPath);
     }
 
     [Fact]
@@ -71,7 +68,7 @@ public sealed class RepositorioStoreJsonTests : IDisposable
     }
 
     [Fact]
-    public async Task UsaDebugPadraoQuandoOCampoEstaAusente()
+    public async Task CarregaCadastroAntigoComDestinoGravadoEUsaDebugPadrao()
     {
         var aplicativo = pasta.Combinar("app");
         Directory.CreateDirectory(Path.Combine(aplicativo, "dados"));
@@ -86,16 +83,16 @@ public sealed class RepositorioStoreJsonTests : IDisposable
     }
 
     [Fact]
-    public async Task ConfiguracoesConservamAPastaDePublicacao()
+    public async Task ConfiguracoesConservamOScriptDeSincronizacao()
     {
         var aplicativo = pasta.Combinar("app");
         var store = new ConfiguracoesStoreJson(Path.Combine(aplicativo, "dados"), new CaminhosPortateis(aplicativo));
 
         var vazia = await store.CarregarAsync();
-        await store.SalvarAsync(new ConfiguracoesDaAplicacao(@"C:\ctx"));
+        await store.SalvarAsync(new ConfiguracoesDaAplicacao(@"C:\scripts\build-copilot-context.ps1"));
         var salva = await store.CarregarAsync();
 
-        Assert.Null(vazia.PastaDePublicacao);
-        Assert.Equal(@"C:\ctx", salva.PastaDePublicacao);
+        Assert.Null(vazia.CaminhoDoScriptDeSincronizacao);
+        Assert.Equal(@"C:\scripts\build-copilot-context.ps1", salva.CaminhoDoScriptDeSincronizacao);
     }
 }

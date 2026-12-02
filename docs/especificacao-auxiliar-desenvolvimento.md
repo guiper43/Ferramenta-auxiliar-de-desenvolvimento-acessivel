@@ -8,7 +8,7 @@ Aplicativo nativo e portátil para Windows, operável com teclado e NVDA. A prim
 
 - **Adicionar repositório.** O usuário seleciona a pasta local. O aplicativo valida que ela pertence a um repositório Git, identifica sua raiz e lê o nome original a partir do remoto origin. Mostra o nome antes de salvar. Se não houver origin ou o nome não puder ser extraído, solicita a confirmação do nome original.
 
-- **Nome do pacote.** O destino usa o padrão \<nome-original\>-ContextPath. Por exemplo, seguros-auto-simulacao gera seguros-auto-simulacao-ContextPath. Cada cadastro tem um identificador próprio. O aplicativo detecta cadastro repetido da mesma pasta e sinaliza se outro repositório já aponta para o mesmo destino.
+- **Nome do pacote.** O destino é fixo: `<OneDrive do usuário atual>\<nome-original>-context-path`, o mesmo padrão do fluxo atual com os .bat. Por exemplo, seguros-auto-simulacao gera seguros-auto-simulacao-context-path no OneDrive de quem está usando o aplicativo. O destino é calculado a cada uso e não é gravado no cadastro. Cada cadastro tem um identificador próprio. O aplicativo detecta cadastro repetido da mesma pasta e sinaliza se outro repositório já usa o mesmo nome original, e portanto o mesmo destino.
 
 - **Repositórios salvos.** O cadastro aparece na tela principal logo após ser salvo. Com um repositório selecionado, o usuário pode acionar Sincronizar codebase, Executar build ou Depurar Java sem escolher a pasta novamente.
 
@@ -16,7 +16,7 @@ Aplicativo nativo e portátil para Windows, operável com teclado e NVDA. A prim
 
 O aplicativo é distribuído em uma pasta extraível. A proposta é publicar o WPF com o runtime .NET incluído, usando os executáveis de Git, PowerShell e JDK disponíveis conforme a ação. As operações usam as permissões da conta atual.
 
-O arquivo dados\repositorios.json fica ao lado do executável. Guarda versão do formato, identificador, nome original, caminho local, destino do ContextPath, comando de build opcional e configurações de debug. Caminhos internos à pasta portátil podem ser relativos. Credenciais ficam fora desse arquivo.
+O arquivo dados\repositorios.json fica ao lado do executável. Guarda versão do formato, identificador, nome original, caminho local, comando de build opcional e configurações de debug. Caminhos internos à pasta portátil podem ser relativos. Credenciais ficam fora desse arquivo.
 
 A gravação usa um arquivo temporário no mesmo diretório e substituição do arquivo anterior após a validação, com uma cópia de recuperação. As gravações são serializadas e erros de leitura ou escrita são anunciados. Ao atualizar o app, preserva-se a pasta dados. Ao migrar de máquina, a ação Localizar repositório atualiza o caminho sem perder o cadastro.
 
@@ -24,7 +24,7 @@ A gravação usa um arquivo temporário no mesmo diretório e substituição do 
 
 - **Executar build.** Usa o comando configurado para o repositório. Pode executar um .bat por cmd.exe ou chamar a ferramenta de build diretamente. A pasta de trabalho é a raiz cadastrada. Para um .bat, o status depende de ele propagar o código de saída da ferramenta.
 
-- **Sincronizar codebase.** Inicia o PowerShell diretamente com o build-copilot-context.ps1 e os argumentos do cadastro, sem passar por um .bat. O adaptador usa o contrato real do script para informar origem e destino. A pasta de publicação do Context Pack é configurada na aplicação.
+- **Sincronizar codebase.** Inicia o PowerShell diretamente com o build-copilot-context.ps1 e os argumentos do cadastro, sem passar por um .bat. O adaptador usa o contrato real do script para informar origem e destino. A pasta de publicação é o OneDrive do usuário atual, lido das variáveis OneDriveCommercial ou OneDrive, e não pode ser alterada pela interface. Sem OneDrive, a sincronização e o cadastro avisam e não prosseguem.
 
 - **Resultado da sincronização.** O status mostra o resultado reportado pelo script para a geração ou atualização do pacote. Se o destino for uma pasta sincronizada por um serviço externo, a confirmação desse serviço depende de uma integração própria.
 

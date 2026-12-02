@@ -18,13 +18,16 @@ public sealed class CentralDeExecucoesTests : IDisposable
     {
         File.WriteAllText(script, "Write-Host ok");
         git.Adicionar(Raiz, Raiz, "https://github.com/empresa/servico.git");
-        central = new CentralDeExecucoes(build, sincronizacao, git);
+        central = CriarCentral(@"C:\ctx");
     }
 
     public void Dispose() => File.Delete(script);
 
-    private static Repositorio Repositorio(string? comando = "gradlew.bat build", string destino = @"C:\ctx\servico-ContextPath") =>
-        new(Guid.NewGuid(), "servico", Raiz, destino, comando, ConfiguracaoDeDebug.Padrao);
+    private CentralDeExecucoes CriarCentral(string? pastaDoOneDrive) =>
+        new(build, sincronizacao, git, new PublicacaoDoContextPath(pastaDoOneDrive));
+
+    private static Repositorio Repositorio(string? comando = "gradlew.bat build") =>
+        new(Guid.NewGuid(), "servico", Raiz, comando, ConfiguracaoDeDebug.Padrao);
 
     [Fact]
     public async Task ExigeComandoDeBuild()
@@ -138,10 +141,30 @@ public sealed class CentralDeExecucoesTests : IDisposable
     [Fact]
     public async Task SincronizacaoNaoIniciaComDestinoAcimaDoLimite()
     {
-        var resultado = await central.SincronizarAsync(Repositorio(destino: @"C:\" + new string('d', 140)), script);
+        var resultado = await CriarCentral(@"C:\" + new string('d', 130)).SincronizarAsync(Repositorio(), script);
 
         Assert.False(resultado.Sucesso);
         Assert.Contains("o máximo é 137", resultado.Mensagem);
+    }
+
+    [Fact]
+    public async Task SincronizacaoNaoIniciaSemOneDrive()
+    {
+        var resultado = await CriarCentral(null).SincronizarAsync(Repositorio(), script);
+
+        Assert.False(resultado.Sucesso);
+        Assert.Contains("OneDrive", resultado.Mensagem);
+        Assert.Equal(0, sincronizacao.Chamadas);
+    }
+
+    [Fact]
+    public async Task SincronizaNoDestinoDoOneDrive()
+    {
+        var tarefa = central.SincronizarAsync(Repositorio(), script);
+        sincronizacao.Terminar(ResultadoDoProcesso.Encerrado(0));
+        await tarefa;
+
+        Assert.Equal(@"C:\ctx\servico-context-path", sincronizacao.UltimoDestino);
     }
 
     private sealed class ProcessoControlado : IBuildRunner, IContextPathSynchronizer
@@ -151,6 +174,8 @@ public sealed class CentralDeExecucoesTests : IDisposable
 
         public int Chamadas { get; private set; }
 
+        public string? UltimoDestino { get; private set; }
+
         public void Escrever(string texto) => saida!.Report(new LinhaDeSaida(texto, false));
 
         public void Terminar(ResultadoDoProcesso resultado) => termino.TrySetResult(resultado);
@@ -158,8 +183,11 @@ public sealed class CentralDeExecucoesTests : IDisposable
         public Task<ResultadoDoProcesso> ExecutarAsync(Repositorio repositorio, IProgress<LinhaDeSaida> saidaDoProcesso, CancellationToken cancelamento) =>
             Iniciar(saidaDoProcesso, cancelamento);
 
-        public Task<ResultadoDoProcesso> SincronizarAsync(Repositorio repositorio, string caminhoDoScript, IProgress<LinhaDeSaida> saidaDoProcesso, CancellationToken cancelamento) =>
-            Iniciar(saidaDoProcesso, cancelamento);
+        public Task<ResultadoDoProcesso> SincronizarAsync(Repositorio repositorio, string caminhoDoScript, string destino, IProgress<LinhaDeSaida> saidaDoProcesso, CancellationToken cancelamento)
+        {
+            UltimoDestino = destino;
+            return Iniciar(saidaDoProcesso, cancelamento);
+        }
 
         private Task<ResultadoDoProcesso> Iniciar(IProgress<LinhaDeSaida> saidaDoProcesso, CancellationToken cancelamento)
         {

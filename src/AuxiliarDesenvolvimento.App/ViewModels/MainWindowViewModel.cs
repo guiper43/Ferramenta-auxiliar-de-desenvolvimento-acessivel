@@ -9,17 +9,13 @@ namespace AuxiliarDesenvolvimento.App.ViewModels;
 
 public sealed partial class MainWindowViewModel(
     CadastroDeRepositorios cadastro,
+    PublicacaoDoContextPath publicacao,
     IDialogos dialogos,
     Notificador notificador,
     ExecucoesViewModel execucoes) : ObservableObject
 {
-    private const string PastaNaoDefinida = "Não definida";
-
     [ObservableProperty]
     private RepositorioItemViewModel? repositorioSelecionado;
-
-    [ObservableProperty]
-    private string pastaDePublicacao = PastaNaoDefinida;
 
     [ObservableProperty]
     private string descricaoDaLista = string.Empty;
@@ -27,6 +23,8 @@ public sealed partial class MainWindowViewModel(
     public event EventHandler<RepositorioItemViewModel?>? FocoNaListaSolicitado;
 
     public ObservableCollection<RepositorioItemViewModel> Repositorios { get; } = [];
+
+    public string PastaDePublicacao => publicacao.PastaDoOneDrive ?? "OneDrive não encontrado";
 
     public Notificador Notificador => notificador;
 
@@ -56,11 +54,6 @@ public sealed partial class MainWindowViewModel(
     {
         await ExecutarAsync(async () =>
         {
-            if (cadastro.PastaDePublicacao is null && !await EscolherPastaDePublicacaoAsync())
-            {
-                return;
-            }
-
             if (dialogos.EscolherPasta("Escolha a pasta do repositório Git") is not { } pasta)
             {
                 return;
@@ -142,28 +135,6 @@ public sealed partial class MainWindowViewModel(
         });
     }
 
-    [RelayCommand]
-    private async Task AlterarPastaDePublicacaoAsync()
-    {
-        await ExecutarAsync(EscolherPastaDePublicacaoAsync);
-    }
-
-    private async Task<bool> EscolherPastaDePublicacaoAsync()
-    {
-        if (dialogos.EscolherPasta("Escolha a pasta de publicação dos ContextPath") is not { } pasta)
-        {
-            Informar(cadastro.PastaDePublicacao is null
-                ? "A pasta de publicação continua não definida."
-                : "A pasta de publicação não foi alterada.");
-            return false;
-        }
-
-        var resultado = await cadastro.AlterarPastaDePublicacaoAsync(pasta);
-        Informar(resultado.Mensagem);
-        AtualizarTela(RepositorioSelecionado?.Id);
-        return resultado.Sucesso;
-    }
-
     private async Task ExecutarAsync(Func<Task> acao)
     {
         try
@@ -185,7 +156,6 @@ public sealed partial class MainWindowViewModel(
         }
 
         RepositorioSelecionado = Repositorios.FirstOrDefault(item => item.Id == idSelecionado) ?? Repositorios.FirstOrDefault();
-        PastaDePublicacao = cadastro.PastaDePublicacao ?? PastaNaoDefinida;
         execucoes.Selecionar(RepositorioSelecionado?.Id);
         DescricaoDaLista = Repositorios.Count == 0
             ? "Nenhum repositório cadastrado. Use Adicionar repositório."
