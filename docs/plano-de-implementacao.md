@@ -175,6 +175,41 @@ Branch: `feature/cadastro-de-repositorios`
 
 Critério de saída: cadastrar, fechar, reabrir e relocalizar um repositório movido usando apenas teclado e NVDA.
 
+### Resultados da fase 1
+
+Implementada na branch `feature/cadastro-de-repositorios` em 2 de dezembro de 2026.
+
+| Entrega | Especificação | Evidência |
+| --- | --- | --- |
+| Solução com `Aplicacao`, `Infraestrutura`, `App` e dois projetos de teste, com `Directory.Build.props` | Seção 7 | `AuxiliarDesenvolvimento.slnx`. Compila sem avisos com `TreatWarningsAsErrors`. |
+| Entidade `Repositorio` e regras de cadastro em `CadastroDeRepositorios` | Seção 1 | 45 testes em `AuxiliarDesenvolvimento.Aplicacao.Tests`. |
+| Nome original pelo remoto origin, com HTTPS, SSH, Azure DevOps e caminho local | Seção 1 | `NomeOriginalTests`. Sem origin, o diálogo pede o nome. |
+| Cadastro repetido da mesma pasta e destino já usado por outro repositório | Seção 1 | `CadastroDeRepositoriosTests`. |
+| `repositorios.json` e `configuracoes.json` com versão do formato, caminhos relativos dentro da pasta portátil, gravação atômica serializada e cópia `.bak` | Seção 2 | 16 testes em `AuxiliarDesenvolvimento.Infraestrutura.Tests`, incluindo recuperação da cópia e cópia da pasta do aplicativo. |
+| Localizar repositório movido, preservando identificador e destino | Seções 2 e 8 | `LocalizaRepositorioMovidoPreservandoIdentificadorEDestino`. Recusa pasta de outro repositório. |
+| Proteção contra caminhos longos | Contrato do script | Destino até 137 caracteres, ou 113 em SHA-256, no cadastro, na relocalização e na troca da pasta de publicação. Aviso para arquivos acima de 259 caracteres. |
+| Tela principal e diálogo de cadastro | Seção 4 | Verificados pela UI Automation, ver abaixo. |
+
+**Verificação pela UI Automation**, com uma cópia do aplicativo e dados de teste:
+
+- Ao abrir, o foco vai para o primeiro item da lista, e o status informa a quantidade de cadastros.
+- A lista se chama `Repositórios cadastrados`, tem texto de ajuda com o atalho Delete e cada item expõe `nome, caminho`. Um cadastro cuja pasta não existe expõe `nome, pasta não encontrada, caminho` e mostra o mesmo texto na tela, sem depender de cor.
+- Ordem de Tab: lista, Adicionar repositório, Localizar repositório, Remover cadastro, Pasta de publicação, Alterar pasta de publicação e Último status. Todos os campos têm nome acessível.
+- Adicionar este repositório pelo seletor de pastas do Windows abriu o diálogo de cadastro com o foco no nome detectado pelo origin, o destino calculado e a situação `Pronto para salvar.`. Um nome inválido mostrou o motivo na situação. Ao salvar, o status anunciou o cadastro, o foco voltou ao novo item e o arquivo foi gravado com a cópia `.bak`.
+- Remover pediu confirmação com o botão Não como padrão. Depois de confirmar, o status anunciou a remoção, o foco foi para o item seguinte e o arquivo foi atualizado.
+- A caixa de confirmação do Windows expõe os botões Sim e Não como painéis, sem o papel de botão. O NVDA pode não anunciá-los como botões.
+
+**Pendências que dependem do usuário:**
+
+1. Roteiro do critério de saída com NVDA: abrir o `src\AuxiliarDesenvolvimento.App\publicacao\AuxiliarDesenvolvimento.App.exe`, definir a pasta de publicação, adicionar um repositório, fechar, reabrir, mover a pasta do repositório e usar Localizar repositório.
+2. Confirmar como o NVDA lê a caixa de confirmação da remoção. Se não anunciar os botões, ela será trocada por um diálogo WPF próprio.
+3. Confirmar se o NVDA lê o texto de ajuda do campo de nome, que traz o aviso de caminhos longos quando houver.
+
+**Limites conhecidos:**
+
+- A troca da pasta de publicação grava primeiro os destinos e depois `configuracoes.json`. Uma falha entre as duas gravações deixa os destinos atualizados e a pasta antiga nas configurações. A tela anuncia a falha, e repetir a troca corrige o estado.
+- Localizar repositório pelo seletor de pastas não foi automatizado, porque o seletor do Windows se mostrou instável sob automação. O comportamento está coberto pelos testes de aplicação.
+
 ## Fase 2: executor de processos, build e sincronização
 
 Branch: `feature/build-e-sincronizacao`

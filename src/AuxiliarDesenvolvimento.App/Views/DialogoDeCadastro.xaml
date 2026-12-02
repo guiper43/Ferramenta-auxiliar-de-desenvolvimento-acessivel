@@ -1,0 +1,34 @@
+<Window x:Class="AuxiliarDesenvolvimento.App.Views.DialogoDeCadastro"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Adicionar repositório"
+        Width="760"
+        SizeToContent="Height"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner"
+        FocusManager.FocusedElement="{Binding ElementName=CampoNome}">
+    <StackPanel Margin="12">
+        <Label Content="Pasta do re_positório:" Target="{Binding ElementName=CampoRaiz}" Padding="0,0,0,4" />
+        <TextBox x:Name="CampoRaiz" IsReadOnly="True" IsReadOnlyCaretVisible="True" AutomationProperties.Name="Pasta do repositório" />
+
+        <Label x:Name="RotuloNome" Target="{Binding ElementName=CampoNome}" Padding="0,12,0,4" />
+        <TextBox x:Name="CampoNome" TextChanged="AtualizarDestino" />
+
+        <Label Content="_Destino do ContextPath:" Target="{Binding ElementName=CampoDestino}" Padding="0,12,0,4" />
+        <TextBox x:Name="CampoDestino" IsReadOnly="True" IsReadOnlyCaretVisible="True" AutomationProperties.Name="Destino do ContextPath" />
+
+        <Label Content="Si_tuação:" Target="{Binding ElementName=CampoSituacao}" Padding="0,12,0,4" />
+        <TextBox x:Name="CampoSituacao"
+                 IsReadOnly="True"
+                 IsReadOnlyCaretVisible="True"
+                 TextWrapping="Wrap"
+                 MinLines="2"
+                 AutomationProperties.Name="Situação do cadastro" />
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+            <Button Content="_Salvar" IsDefault="True" MinWidth="90" Padding="10,4" Margin="0,0,8,0" Click="Salvar" />
+            <Button Content="Cancelar" IsCancel="True" MinWidth="90" Padding="10,4" />
+        </StackPanel>
+    </StackPanel>
+</Window>

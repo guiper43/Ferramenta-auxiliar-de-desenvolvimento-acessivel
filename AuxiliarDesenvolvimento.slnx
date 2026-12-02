@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/AuxiliarDesenvolvimento.Aplicacao/AuxiliarDesenvolvimento.Aplicacao.csproj" />
+    <Project Path="src/AuxiliarDesenvolvimento.App/AuxiliarDesenvolvimento.App.csproj" />
+    <Project Path="src/AuxiliarDesenvolvimento.Infraestrutura/AuxiliarDesenvolvimento.Infraestrutura.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/AuxiliarDesenvolvimento.Aplicacao.Tests/AuxiliarDesenvolvimento.Aplicacao.Tests.csproj" />
+    <Project Path="tests/AuxiliarDesenvolvimento.Infraestrutura.Tests/AuxiliarDesenvolvimento.Infraestrutura.Tests.csproj" />
+  </Folder>
+</Solution>

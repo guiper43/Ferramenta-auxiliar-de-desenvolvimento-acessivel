@@ -1,0 +1,47 @@
+﻿using System.IO;
+using System.Windows;
+using AuxiliarDesenvolvimento.Aplicacao;
+using AuxiliarDesenvolvimento.Aplicacao.Repositorios;
+using AuxiliarDesenvolvimento.App.Servicos;
+using AuxiliarDesenvolvimento.App.ViewModels;
+using AuxiliarDesenvolvimento.Infraestrutura.Git;
+using AuxiliarDesenvolvimento.Infraestrutura.Persistencia;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace AuxiliarDesenvolvimento.App;
+
+public partial class App : Application
+{
+    private ServiceProvider? servicos;
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+        servicos = RegistrarServicos(AppContext.BaseDirectory).BuildServiceProvider();
+        var janela = servicos.GetRequiredService<MainWindow>();
+        MainWindow = janela;
+        janela.Show();
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        servicos?.Dispose();
+        base.OnExit(e);
+    }
+
+    private static ServiceCollection RegistrarServicos(string pastaDoAplicativo)
+    {
+        var pastaDeDados = Path.Combine(pastaDoAplicativo, "dados");
+        var colecao = new ServiceCollection();
+        colecao.AddSingleton(new CaminhosPortateis(pastaDoAplicativo));
+        colecao.AddSingleton<IRepositorioStore>(provedor => new RepositorioStoreJson(pastaDeDados, provedor.GetRequiredService<CaminhosPortateis>()));
+        colecao.AddSingleton<IConfiguracoesStore>(provedor => new ConfiguracoesStoreJson(pastaDeDados, provedor.GetRequiredService<CaminhosPortateis>()));
+        colecao.AddSingleton<IGitRepositoryInfo, GitCli>();
+        colecao.AddSingleton<CadastroDeRepositorios>();
+        colecao.AddSingleton<IAnunciador, AnunciadorUia>();
+        colecao.AddSingleton<IDialogos, DialogosWpf>();
+        colecao.AddSingleton<MainWindowViewModel>();
+        colecao.AddSingleton<MainWindow>();
+        return colecao;
+    }
+}

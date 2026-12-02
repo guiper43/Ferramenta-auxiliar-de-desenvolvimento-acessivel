@@ -1,0 +1,100 @@
+﻿<Window x:Class="AuxiliarDesenvolvimento.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:AuxiliarDesenvolvimento.App.ViewModels"
+        Title="Auxiliar de desenvolvimento acessível"
+        Width="1000"
+        Height="640"
+        MinWidth="640"
+        MinHeight="420">
+    <Grid Margin="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+
+        <Label Grid.Row="0" Grid.Column="0" Content="_Repositórios cadastrados" Target="{Binding ElementName=ListaDeRepositorios}" Padding="0,0,0,4" />
+        <ListBox x:Name="ListaDeRepositorios"
+                 Grid.Row="1"
+                 Grid.Column="0"
+                 ItemsSource="{Binding Repositorios}"
+                 SelectedItem="{Binding RepositorioSelecionado}"
+                 AutomationProperties.Name="Repositórios cadastrados"
+                 AutomationProperties.HelpText="{Binding DescricaoDaLista}"
+                 HorizontalContentAlignment="Stretch">
+            <ListBox.InputBindings>
+                <KeyBinding Key="Delete" Command="{Binding RemoverCommand}" />
+            </ListBox.InputBindings>
+            <ListBox.ItemContainerStyle>
+                <Style TargetType="ListBoxItem">
+                    <Setter Property="AutomationProperties.Name" Value="{Binding DescricaoAcessivel}" />
+                    <Setter Property="Padding" Value="6,4" />
+                </Style>
+            </ListBox.ItemContainerStyle>
+            <ListBox.ItemTemplate>
+                <DataTemplate DataType="{x:Type vm:RepositorioItemViewModel}">
+                    <StackPanel>
+                        <TextBlock Text="{Binding Nome}" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding CaminhoLocal}" />
+                        <TextBlock Text="{Binding Situacao}" FontWeight="SemiBold">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding PastaEncontrada}" Value="True">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </StackPanel>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+
+        <StackPanel Grid.Row="1" Grid.Column="1" Margin="12,0,0,0" MinWidth="220">
+            <Button Content="_Adicionar repositório" Command="{Binding AdicionarCommand}" Padding="10,6" Margin="0,0,0,8" />
+            <Button Content="_Localizar repositório" Command="{Binding LocalizarCommand}" Padding="10,6" Margin="0,0,0,8" />
+            <Button Content="Re_mover cadastro" Command="{Binding RemoverCommand}" Padding="10,6" />
+        </StackPanel>
+
+        <Grid Grid.Row="2" Grid.ColumnSpan="2" Margin="0,12,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Label Grid.Column="0" Content="Pasta de publicação:" Target="{Binding ElementName=CampoPastaDePublicacao}" VerticalAlignment="Center" />
+            <TextBox x:Name="CampoPastaDePublicacao"
+                     Grid.Column="1"
+                     Text="{Binding PastaDePublicacao, Mode=OneWay}"
+                     IsReadOnly="True"
+                     IsReadOnlyCaretVisible="True"
+                     VerticalContentAlignment="Center"
+                     AutomationProperties.Name="Pasta de publicação" />
+            <Button Grid.Column="2" Content="Alterar _pasta de publicação" Command="{Binding AlterarPastaDePublicacaoCommand}" Padding="10,6" Margin="12,0,0,0" />
+        </Grid>
+
+        <Grid Grid.Row="3" Grid.ColumnSpan="2" Margin="0,12,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Label Grid.Column="0" Content="Último _status:" Target="{Binding ElementName=CampoUltimoStatus}" VerticalAlignment="Center" />
+            <TextBox x:Name="CampoUltimoStatus"
+                     Grid.Column="1"
+                     Text="{Binding UltimoStatus, Mode=OneWay}"
+                     IsReadOnly="True"
+                     IsReadOnlyCaretVisible="True"
+                     TextWrapping="Wrap"
+                     VerticalContentAlignment="Center"
+                     AutomationProperties.Name="Último status" />
+        </Grid>
+    </Grid>
+</Window>
