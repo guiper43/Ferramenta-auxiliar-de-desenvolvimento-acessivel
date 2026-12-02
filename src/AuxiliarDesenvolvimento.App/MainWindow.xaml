@@ -3,10 +3,23 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:AuxiliarDesenvolvimento.App.ViewModels"
         Title="Auxiliar de desenvolvimento acessível"
-        Width="1000"
-        Height="640"
-        MinWidth="640"
-        MinHeight="420">
+        Width="1100"
+        Height="760"
+        MinWidth="720"
+        MinHeight="520">
+    <Window.Resources>
+        <Style x:Key="BotaoDeAcao" TargetType="Button">
+            <Setter Property="Padding" Value="10,6" />
+            <Setter Property="Margin" Value="0,0,0,8" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+        </Style>
+        <Style x:Key="CampoSomenteLeitura" TargetType="TextBox">
+            <Setter Property="IsReadOnly" Value="True" />
+            <Setter Property="IsReadOnlyCaretVisible" Value="True" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+    </Window.Resources>
     <Grid Margin="12">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -58,43 +71,54 @@
             </ListBox.ItemTemplate>
         </ListBox>
 
-        <StackPanel Grid.Row="1" Grid.Column="1" Margin="12,0,0,0" MinWidth="220">
-            <Button Content="_Adicionar repositório" Command="{Binding AdicionarCommand}" Padding="10,6" Margin="0,0,0,8" />
-            <Button Content="_Localizar repositório" Command="{Binding LocalizarCommand}" Padding="10,6" Margin="0,0,0,8" />
-            <Button Content="Re_mover cadastro" Command="{Binding RemoverCommand}" Padding="10,6" />
+        <StackPanel Grid.Row="1" Grid.Column="1" Margin="12,0,0,0" MinWidth="260">
+            <Button Content="Sincronizar _codebase" Command="{Binding Execucoes.SincronizarCommand}" Style="{StaticResource BotaoDeAcao}" />
+            <Button Content="Executar _build" Command="{Binding Execucoes.ExecutarBuildCommand}" Style="{StaticResource BotaoDeAcao}" />
+            <Button Content="Ca_ncelar execução" Command="{Binding Execucoes.CancelarCommand}" Style="{StaticResource BotaoDeAcao}" />
+            <Button Content="Ver lo_g do build" Command="{Binding Execucoes.VerLogDoBuildCommand}" Style="{StaticResource BotaoDeAcao}" />
+            <Button Content="Ver log da s_incronização" Command="{Binding Execucoes.VerLogDaSincronizacaoCommand}" Style="{StaticResource BotaoDeAcao}" />
+            <Button Content="Configurar comando de b_uild" Command="{Binding Execucoes.ConfigurarBuildCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,0,20" />
+            <Button Content="_Adicionar repositório" Command="{Binding AdicionarCommand}" Style="{StaticResource BotaoDeAcao}" />
+            <Button Content="_Localizar repositório" Command="{Binding LocalizarCommand}" Style="{StaticResource BotaoDeAcao}" />
+            <Button Content="Re_mover cadastro" Command="{Binding RemoverCommand}" Style="{StaticResource BotaoDeAcao}" />
         </StackPanel>
 
         <Grid Grid.Row="2" Grid.ColumnSpan="2" Margin="0,12,0,0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <Label Grid.Column="0" Content="Pasta de publicação:" Target="{Binding ElementName=CampoPastaDePublicacao}" VerticalAlignment="Center" />
-            <TextBox x:Name="CampoPastaDePublicacao"
-                     Grid.Column="1"
-                     Text="{Binding PastaDePublicacao, Mode=OneWay}"
-                     IsReadOnly="True"
-                     IsReadOnlyCaretVisible="True"
-                     VerticalContentAlignment="Center"
-                     AutomationProperties.Name="Pasta de publicação" />
-            <Button Grid.Column="2" Content="Alterar _pasta de publicação" Command="{Binding AlterarPastaDePublicacaoCommand}" Padding="10,6" Margin="12,0,0,0" />
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Label Grid.Row="0" Grid.Column="0" Content="Situação do build:" Target="{Binding ElementName=CampoSituacaoDoBuild}" />
+            <TextBox x:Name="CampoSituacaoDoBuild" Grid.Row="0" Grid.Column="1" Text="{Binding Execucoes.SituacaoDoBuild, Mode=OneWay}" Style="{StaticResource CampoSomenteLeitura}" AutomationProperties.Name="Situação do build" />
+            <Label Grid.Row="1" Grid.Column="0" Content="Situação da sincronização:" Target="{Binding ElementName=CampoSituacaoDaSincronizacao}" Margin="0,8,0,0" />
+            <TextBox x:Name="CampoSituacaoDaSincronizacao" Grid.Row="1" Grid.Column="1" Margin="0,8,0,0" Text="{Binding Execucoes.SituacaoDaSincronizacao, Mode=OneWay}" Style="{StaticResource CampoSomenteLeitura}" AutomationProperties.Name="Situação da sincronização" />
         </Grid>
 
         <Grid Grid.Row="3" Grid.ColumnSpan="2" Margin="0,12,0,0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <Label Grid.Column="0" Content="Último _status:" Target="{Binding ElementName=CampoUltimoStatus}" VerticalAlignment="Center" />
-            <TextBox x:Name="CampoUltimoStatus"
-                     Grid.Column="1"
-                     Text="{Binding UltimoStatus, Mode=OneWay}"
-                     IsReadOnly="True"
-                     IsReadOnlyCaretVisible="True"
-                     TextWrapping="Wrap"
-                     VerticalContentAlignment="Center"
-                     AutomationProperties.Name="Último status" />
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Label Grid.Row="0" Grid.Column="0" Content="Pasta de publicação:" Target="{Binding ElementName=CampoPastaDePublicacao}" VerticalAlignment="Center" />
+            <TextBox x:Name="CampoPastaDePublicacao" Grid.Row="0" Grid.Column="1" Text="{Binding PastaDePublicacao, Mode=OneWay}" Style="{StaticResource CampoSomenteLeitura}" AutomationProperties.Name="Pasta de publicação" />
+            <Button Grid.Row="0" Grid.Column="2" Content="Alterar _pasta de publicação" Command="{Binding AlterarPastaDePublicacaoCommand}" Padding="10,6" Margin="12,0,0,0" />
+
+            <Label Grid.Row="1" Grid.Column="0" Content="Script de sincronização:" Target="{Binding ElementName=CampoScript}" VerticalAlignment="Center" Margin="0,8,0,0" />
+            <TextBox x:Name="CampoScript" Grid.Row="1" Grid.Column="1" Margin="0,8,0,0" Text="{Binding Execucoes.ScriptDeSincronizacao, Mode=OneWay}" Style="{StaticResource CampoSomenteLeitura}" AutomationProperties.Name="Script de sincronização" />
+            <Button Grid.Row="1" Grid.Column="2" Content="Alterar scrip_t de sincronização" Command="{Binding Execucoes.AlterarScriptCommand}" Padding="10,6" Margin="12,8,0,0" />
+
+            <Label Grid.Row="2" Grid.Column="0" Content="Último _status:" Target="{Binding ElementName=CampoUltimoStatus}" VerticalAlignment="Center" Margin="0,8,0,0" />
+            <TextBox x:Name="CampoUltimoStatus" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,8,0,0" Text="{Binding Notificador.UltimoStatus, Mode=OneWay}" Style="{StaticResource CampoSomenteLeitura}" AutomationProperties.Name="Último status" />
         </Grid>
     </Grid>
 </Window>

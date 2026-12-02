@@ -10,7 +10,8 @@ namespace AuxiliarDesenvolvimento.App.ViewModels;
 public sealed partial class MainWindowViewModel(
     CadastroDeRepositorios cadastro,
     IDialogos dialogos,
-    IAnunciador anunciador) : ObservableObject
+    Notificador notificador,
+    ExecucoesViewModel execucoes) : ObservableObject
 {
     private const string PastaNaoDefinida = "Não definida";
 
@@ -21,14 +22,17 @@ public sealed partial class MainWindowViewModel(
     private string pastaDePublicacao = PastaNaoDefinida;
 
     [ObservableProperty]
-    private string ultimoStatus = string.Empty;
-
-    [ObservableProperty]
     private string descricaoDaLista = string.Empty;
 
     public event EventHandler<RepositorioItemViewModel?>? FocoNaListaSolicitado;
 
     public ObservableCollection<RepositorioItemViewModel> Repositorios { get; } = [];
+
+    public Notificador Notificador => notificador;
+
+    public ExecucoesViewModel Execucoes => execucoes;
+
+    partial void OnRepositorioSelecionadoChanged(RepositorioItemViewModel? value) => execucoes.Selecionar(value?.Id);
 
     [RelayCommand]
     private async Task CarregarAsync()
@@ -182,6 +186,7 @@ public sealed partial class MainWindowViewModel(
 
         RepositorioSelecionado = Repositorios.FirstOrDefault(item => item.Id == idSelecionado) ?? Repositorios.FirstOrDefault();
         PastaDePublicacao = cadastro.PastaDePublicacao ?? PastaNaoDefinida;
+        execucoes.Selecionar(RepositorioSelecionado?.Id);
         DescricaoDaLista = Repositorios.Count == 0
             ? "Nenhum repositório cadastrado. Use Adicionar repositório."
             : "Delete remove o cadastro selecionado.";
@@ -189,9 +194,5 @@ public sealed partial class MainWindowViewModel(
 
     private void SolicitarFocoNaLista() => FocoNaListaSolicitado?.Invoke(this, RepositorioSelecionado);
 
-    private void Informar(string mensagem)
-    {
-        UltimoStatus = mensagem;
-        anunciador.Anunciar(mensagem);
-    }
+    private void Informar(string mensagem) => notificador.Informar(mensagem);
 }

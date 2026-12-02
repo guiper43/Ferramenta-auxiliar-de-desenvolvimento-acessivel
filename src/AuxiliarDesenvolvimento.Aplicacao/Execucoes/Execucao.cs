@@ -1,0 +1,93 @@
+namespace AuxiliarDesenvolvimento.Aplicacao.Execucoes;
+
+public enum TipoDeExecucao
+{
+    Build,
+    Sincronizacao,
+}
+
+public enum SituacaoDaExecucao
+{
+    EmExecucao,
+    Concluida,
+    Falhou,
+    FalhaAoIniciar,
+    Cancelada,
+}
+
+public enum TerminoDoProcesso
+{
+    Encerrado,
+    FalhaAoIniciar,
+    Cancelado,
+}
+
+public sealed record LinhaDeSaida(string Texto, bool DaSaidaDeErro);
+
+public sealed record ResultadoDoProcesso(TerminoDoProcesso Termino, int? CodigoDeSaida, string? MotivoDaFalhaAoIniciar = null)
+{
+    public static ResultadoDoProcesso Encerrado(int codigoDeSaida) => new(TerminoDoProcesso.Encerrado, codigoDeSaida);
+
+    public static ResultadoDoProcesso Cancelado() => new(TerminoDoProcesso.Cancelado, null);
+
+    public static ResultadoDoProcesso NaoIniciado(string motivo) => new(TerminoDoProcesso.FalhaAoIniciar, null, motivo);
+}
+
+public sealed record ResumoDaExecucao(SituacaoDaExecucao Situacao, string MensagemFinal, int? LinhaDaCausa = null);
+
+public sealed class Execucao(Guid idDoRepositorio, string nomeDoRepositorio, TipoDeExecucao tipo) : IProgress<LinhaDeSaida>
+{
+    private readonly List<LinhaDeSaida> linhas = [];
+    private readonly CancellationTokenSource cancelamento = new();
+    private readonly Lock trava = new();
+
+    public event EventHandler<LinhaDeSaida>? LinhaRecebida;
+
+    public Guid IdDoRepositorio { get; } = idDoRepositorio;
+
+    public string NomeDoRepositorio { get; } = nomeDoRepositorio;
+
+    public TipoDeExecucao Tipo { get; } = tipo;
+
+    public string Descricao => Tipo == TipoDeExecucao.Build ? $"build de {NomeDoRepositorio}" : $"sincronização de {NomeDoRepositorio}";
+
+    public ResumoDaExecucao Resumo { get; private set; } = new(SituacaoDaExecucao.EmExecucao, "Em execução.");
+
+    public bool EmExecucao => Resumo.Situacao == SituacaoDaExecucao.EmExecucao;
+
+    public CancellationToken TokenDeCancelamento => cancelamento.Token;
+
+    public IReadOnlyList<LinhaDeSaida> Linhas
+    {
+        get
+        {
+            lock (trava)
+            {
+                return [.. linhas];
+            }
+        }
+    }
+
+    public void Report(LinhaDeSaida linha)
+    {
+        lock (trava)
+        {
+            linhas.Add(linha);
+        }
+
+        LinhaRecebida?.Invoke(this, linha);
+    }
+
+    public bool Cancelar()
+    {
+        if (!EmExecucao)
+        {
+            return false;
+        }
+
+        cancelamento.Cancel();
+        return true;
+    }
+
+    public void Concluir(ResumoDaExecucao resumo) => Resumo = resumo;
+}

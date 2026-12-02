@@ -1,11 +1,13 @@
 ﻿using System.IO;
 using System.Windows;
 using AuxiliarDesenvolvimento.Aplicacao;
+using AuxiliarDesenvolvimento.Aplicacao.Execucoes;
 using AuxiliarDesenvolvimento.Aplicacao.Repositorios;
 using AuxiliarDesenvolvimento.App.Servicos;
 using AuxiliarDesenvolvimento.App.ViewModels;
 using AuxiliarDesenvolvimento.Infraestrutura.Git;
 using AuxiliarDesenvolvimento.Infraestrutura.Persistencia;
+using AuxiliarDesenvolvimento.Infraestrutura.Processos;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace AuxiliarDesenvolvimento.App;
@@ -38,8 +40,14 @@ public partial class App : Application
         colecao.AddSingleton<IConfiguracoesStore>(provedor => new ConfiguracoesStoreJson(pastaDeDados, provedor.GetRequiredService<CaminhosPortateis>()));
         colecao.AddSingleton<IGitRepositoryInfo, GitCli>();
         colecao.AddSingleton<CadastroDeRepositorios>();
+        colecao.AddSingleton<ExecutorDeProcessos>();
+        colecao.AddSingleton<IBuildRunner, BuildRunnerCmd>();
+        colecao.AddSingleton<IContextPathSynchronizer, ContextPathSynchronizerPowerShell>();
+        colecao.AddSingleton<CentralDeExecucoes>();
         colecao.AddSingleton<IAnunciador, AnunciadorUia>();
+        colecao.AddSingleton<Notificador>();
         colecao.AddSingleton<IDialogos, DialogosWpf>();
+        colecao.AddSingleton<ExecucoesViewModel>();
         colecao.AddSingleton<MainWindowViewModel>();
         colecao.AddSingleton<MainWindow>();
         return colecao;

@@ -14,6 +14,39 @@ public sealed class CadastroDeRepositorios(
 
     public string? PastaDePublicacao => configuracoes.PastaDePublicacao;
 
+    public string? CaminhoDoScriptDeSincronizacao => configuracoes.CaminhoDoScriptDeSincronizacao;
+
+    public Repositorio? Buscar(Guid id) => repositorios.FirstOrDefault(repositorio => repositorio.Id == id);
+
+    public async Task<Resultado> AlterarComandoDeBuildAsync(Guid id, string? comando, CancellationToken cancelamento = default)
+    {
+        if (Buscar(id) is not { } atual)
+        {
+            return Resultado.Falha("O repositório não está mais cadastrado.");
+        }
+
+        var comandoAjustado = string.IsNullOrWhiteSpace(comando) ? null : comando.Trim();
+        var alterado = atual with { ComandoDeBuild = comandoAjustado };
+        await SalvarAsync([.. repositorios.Select(repositorio => repositorio.Id == id ? alterado : repositorio)], cancelamento);
+        return Resultado.Ok(comandoAjustado is null
+            ? $"Comando de build de {atual.NomeOriginal} removido."
+            : $"Comando de build de {atual.NomeOriginal} definido como {comandoAjustado}.");
+    }
+
+    public async Task<Resultado> AlterarScriptDeSincronizacaoAsync(string caminho, CancellationToken cancelamento = default)
+    {
+        var completo = Path.GetFullPath(caminho);
+        if (!File.Exists(completo) || !string.Equals(Path.GetExtension(completo), ".ps1", StringComparison.OrdinalIgnoreCase))
+        {
+            return Resultado.Falha("Escolha um arquivo .ps1 existente como script de sincronização.");
+        }
+
+        var novasConfiguracoes = configuracoes with { CaminhoDoScriptDeSincronizacao = completo };
+        await configuracoesStore.SalvarAsync(novasConfiguracoes, cancelamento);
+        configuracoes = novasConfiguracoes;
+        return Resultado.Ok($"Script de sincronização definido como {completo}.");
+    }
+
     public async Task<bool> CarregarAsync(CancellationToken cancelamento = default)
     {
         configuracoes = await configuracoesStore.CarregarAsync(cancelamento);
@@ -178,8 +211,6 @@ public sealed class CadastroDeRepositorios(
             ? $"Pasta de publicação definida como {pasta}."
             : $"Pasta de publicação alterada para {pasta}. Destinos atualizados: {atualizados.Count}.");
     }
-
-    private Repositorio? Buscar(Guid id) => repositorios.FirstOrDefault(repositorio => repositorio.Id == id);
 
     private Repositorio? BuscarPorCaminho(string caminho) =>
         repositorios.FirstOrDefault(repositorio => Caminhos.SaoIguais(repositorio.CaminhoLocal, caminho));

@@ -11,20 +11,25 @@ public sealed class ConfiguracoesStoreJson(string pastaDeDados, CaminhosPortatei
     public async Task<ConfiguracoesDaAplicacao> CarregarAsync(CancellationToken cancelamento = default)
     {
         var leitura = await arquivo.LerAsync(cancelamento);
-        if (leitura.Dados?.PastaDePublicacao is not { } pasta)
+        if (leitura.Dados is not { } dados)
         {
             return ConfiguracoesDaAplicacao.Vazia;
         }
 
-        return new ConfiguracoesDaAplicacao(caminhosPortateis.DoArquivo(pasta));
+        return new ConfiguracoesDaAplicacao(DoArquivo(dados.PastaDePublicacao), DoArquivo(dados.CaminhoDoScriptDeSincronizacao));
     }
 
     public Task SalvarAsync(ConfiguracoesDaAplicacao configuracoes, CancellationToken cancelamento = default) =>
         arquivo.GravarAsync(
             new ArquivoDeConfiguracoes(
                 VersaoDoFormato,
-                configuracoes.PastaDePublicacao is null ? null : caminhosPortateis.ParaArquivo(configuracoes.PastaDePublicacao)),
+                ParaArquivo(configuracoes.PastaDePublicacao),
+                ParaArquivo(configuracoes.CaminhoDoScriptDeSincronizacao)),
             cancelamento);
 
-    public sealed record ArquivoDeConfiguracoes(int Versao, string? PastaDePublicacao);
+    private string? DoArquivo(string? caminho) => caminho is null ? null : caminhosPortateis.DoArquivo(caminho);
+
+    private string? ParaArquivo(string? caminho) => caminho is null ? null : caminhosPortateis.ParaArquivo(caminho);
+
+    public sealed record ArquivoDeConfiguracoes(int Versao, string? PastaDePublicacao, string? CaminhoDoScriptDeSincronizacao);
 }

@@ -15,6 +15,9 @@ public partial class MainWindow : Window
         Loaded += async (_, _) => await viewModel.CarregarCommand.ExecuteAsync(null);
     }
 
+    public void FocarRepositorioSelecionado() =>
+        FocarNaLista(((MainWindowViewModel)DataContext).RepositorioSelecionado);
+
     private void FocarNaLista(RepositorioItemViewModel? item)
     {
         Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>

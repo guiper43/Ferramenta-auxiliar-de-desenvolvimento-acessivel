@@ -61,14 +61,7 @@ public sealed class ArquivoJsonAtomico<T>(string caminho) where T : class
             }
 
             await DesserializarAsync(temporario, cancelamento);
-            if (File.Exists(Caminho))
-            {
-                File.Replace(temporario, Caminho, CaminhoDaCopia);
-            }
-            else
-            {
-                File.Move(temporario, Caminho);
-            }
+            await SubstituirAsync(temporario, cancelamento);
         }
         catch (IOException excecao)
         {
@@ -86,6 +79,31 @@ public sealed class ArquivoJsonAtomico<T>(string caminho) where T : class
             }
 
             gravacao.Release();
+        }
+    }
+
+    private async Task SubstituirAsync(string temporario, CancellationToken cancelamento)
+    {
+        const int tentativas = 5;
+        for (var tentativa = 1; ; tentativa++)
+        {
+            try
+            {
+                if (File.Exists(Caminho))
+                {
+                    File.Replace(temporario, Caminho, CaminhoDaCopia);
+                }
+                else
+                {
+                    File.Move(temporario, Caminho);
+                }
+
+                return;
+            }
+            catch (IOException) when (tentativa < tentativas && File.Exists(temporario))
+            {
+                await Task.Delay(50 * tentativa, cancelamento);
+            }
         }
     }
 

@@ -223,6 +223,42 @@ Branch: `feature/build-e-sincronizacao`
 
 Critério de saída: build com sucesso e com falha, releitura da mensagem com NVDA, abertura do log e sincronização chamando o `.ps1` diretamente.
 
+### Resultados da fase 2
+
+Implementada na branch `feature/build-e-sincronizacao`, criada a partir da fase 1, em 2 de dezembro de 2026.
+
+| Entrega | Especificação | Evidência |
+| --- | --- | --- |
+| `ExecutorDeProcessos` com as duas saídas decodificadas na página OEM do sistema, código de saída, cancelamento da árvore de processos e falha ao iniciar | Seções 3 e 7 | `ProcessosTests`: acentos, código 3, executável inexistente e cancelamento de um `ping` em menos de 10 segundos. |
+| `BuildRunnerCmd`, que executa o comando configurado com `cmd.exe /d /s /c` na raiz do repositório | Seção 3 | `.bat` em pasta com espaço retornando código 2. O `cmd.exe` cobre `.bat`, `gradlew.bat` e `mvn`, que no Windows é `mvn.cmd`. |
+| `ContextPathSynchronizerPowerShell`, que chama o `.ps1` diretamente com `-Repository` e `-Output` | Seção 3 e contrato do script | Script de teste confirma os argumentos. Falha do script chega pela saída de erro com código 1. |
+| `CentralDeExecucoes` com estado próprio de build e de sincronização por repositório, bloqueio de execução simultânea do mesmo tipo e cancelamento | Seção 3 | `CentralDeExecucoesTests`. |
+| Verificações antes de sincronizar: script configurado, pasta encontrada, limite do destino e arquivos acima de 259 caracteres | Contrato do script | `SincronizacaoNaoIniciaComArquivoDeCaminhoLongo` e `SincronizacaoNaoIniciaComDestinoAcimaDoLimite`. |
+| `InterpretadorDeBuild`, com causa do Maven, do javac e do Gradle, e última mensagem como alternativa | Seção 3 | `InterpretadoresTests`. |
+| `InterpretadorDeSincronizacao`, com arquivos publicados, histórico pendente e arquivos ignorados | Contrato do script | `InterpretadoresTests`. |
+| Comando de build e script de sincronização configuráveis pela interface | Seção 2 | `configuracoes.json` ganhou `caminhoDoScriptDeSincronizacao`. |
+| Janela de log, com mensagem final, botão Ir para a causa, atualização sem mover o cursor e retorno ao repositório com Escape | Seções 3 e 4 | Verificada pela UI Automation. |
+
+**Verificação pela UI Automation**, com o script real e este repositório:
+
+- Ordem de Tab: lista, Sincronizar codebase, Executar build, Cancelar execução, Ver log do build, Ver log da sincronização, Configurar comando de build, Adicionar, Localizar, Remover, situação do build, situação da sincronização, pasta de publicação, script e último status.
+- Sincronizar codebase anunciou o início e, ao terminar, `16 arquivos publicados, 16 atualizados`. O pacote foi gerado em `published`.
+- Um build configurado para falhar com código 2 anunciou `falhou com código 2. Última mensagem: erro inesperado`. O log manteve os acentos de `módulo`.
+- O log abriu com o foco no texto. Voltar ao repositório fechou a janela e devolveu o foco ao item do repositório.
+
+**Correção feita durante a fase:** a gravação atômica falhava de forma intermitente com `Não foi possível remover o arquivo a ser substituído`, porque o antivírus ou o indexador do Windows prendiam o arquivo por alguns milissegundos. A substituição agora faz até 5 tentativas com espera crescente. Seis execuções seguidas da suíte passaram.
+
+**Pendências que dependem do usuário:**
+
+1. Roteiro do critério de saída com NVDA: configurar o script e um comando de build real, sincronizar, executar um build com sucesso e outro com falha, ouvir os anúncios de início e fim, reler a situação do build com Tab, abrir o log e usar Ir para a causa.
+2. Confirmar se o NVDA continua lendo o log sem interrupção enquanto um build longo acrescenta linhas.
+3. Testar com um projeto Maven ou Gradle real para conferir a causa extraída. Esta máquina não tem Maven nem Gradle.
+
+**Limites conhecidos:**
+
+- O cancelamento não foi verificado pela interface. Está coberto pelos testes do executor e da central.
+- Build e sincronização guardam estado apenas durante a sessão. Ao reabrir o aplicativo, a situação volta a `não executado nesta sessão`.
+
 ## Fase 3: visualizador de código
 
 Branch: `feature/visualizador-de-codigo`
