@@ -264,6 +264,16 @@ Implementada na branch `feature/build-e-sincronizacao`, criada a partir da fase 
 - O cancelamento não foi verificado pela interface. Está coberto pelos testes do executor e da central.
 - Build e sincronização guardam estado apenas durante a sessão. Ao reabrir o aplicativo, a situação volta a `não executado nesta sessão`.
 
+### Escuta com NVDA das fases 1 e 2 e abas por função
+
+**Escuta com NVDA.** Realizada pelo usuário em 2 de dezembro de 2026: cadastro, localização, remoção com confirmação, sincronização no OneDrive, build com sucesso e com falha, log, Ir para a causa e instalação de nova versão do script atendem ao esperado. Isso encerra as pendências 1 e 2 das fases 1 e 2 que dependiam do NVDA. Continuam pendentes o build com Maven ou Gradle real e o teste de debug com Spring Boot.
+
+**Abas por função.** Branch `feature/abas-por-funcao`, a pedido do usuário. A janela principal passou a ter as abas Repositórios, Build, Sincronização e Debug, com Ctrl+1 a Ctrl+4 levando o foco à aba escolhida, além de Ctrl+Tab. A caixa Repositório selecionado, acima das abas, vale para todas, e Último status fica abaixo delas. Cada aba mostra só os comandos da sua função. A aba Debug exibe apenas a situação até a fase 5. Ao fechar a janela de log, o foco volta ao botão que a abriu, e o botão da janela passou a se chamar Fechar log.
+
+Verificação pela UI Automation com uma cópia do aplicativo: foco inicial no repositório da lista; Ctrl+2, Ctrl+3, Ctrl+4 e Ctrl+1 focam a aba correspondente, e Tab vai ao primeiro comando; o build com falha anunciou a causa; Escape no log devolveu o foco a Ver log do build.
+
+- Pendente de escuta com NVDA: anúncio da aba ao usar Ctrl+1 a Ctrl+4 e leitura da caixa Repositório selecionado.
+
 ## Fase 3: visualizador de código
 
 Branch: `feature/visualizador-de-codigo`

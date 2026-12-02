@@ -6,7 +6,8 @@
         Width="1100"
         Height="760"
         MinWidth="720"
-        MinHeight="520">
+        MinHeight="520"
+        PreviewKeyDown="AoPressionarTecla">
     <Window.Resources>
         <Style x:Key="BotaoDeAcao" TargetType="Button">
             <Setter Property="Padding" Value="10,6" />
@@ -19,105 +20,166 @@
             <Setter Property="TextWrapping" Value="Wrap" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
         </Style>
+        <Style x:Key="ConteudoDaAba" TargetType="Grid">
+            <Setter Property="Margin" Value="12" />
+        </Style>
     </Window.Resources>
     <Grid Margin="12">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="*" />
             <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
-        <Label Grid.Row="0" Grid.Column="0" Content="_Repositórios cadastrados" Target="{Binding ElementName=ListaDeRepositorios}" Padding="0,0,0,4" />
-        <ListBox x:Name="ListaDeRepositorios"
-                 Grid.Row="1"
-                 Grid.Column="0"
-                 ItemsSource="{Binding Repositorios}"
-                 SelectedItem="{Binding RepositorioSelecionado}"
-                 AutomationProperties.Name="Repositórios cadastrados"
-                 AutomationProperties.HelpText="{Binding DescricaoDaLista}"
-                 HorizontalContentAlignment="Stretch">
-            <ListBox.InputBindings>
-                <KeyBinding Key="Delete" Command="{Binding RemoverCommand}" />
-            </ListBox.InputBindings>
-            <ListBox.ItemContainerStyle>
-                <Style TargetType="ListBoxItem">
-                    <Setter Property="AutomationProperties.Name" Value="{Binding DescricaoAcessivel}" />
-                    <Setter Property="Padding" Value="6,4" />
+        <Label Grid.Row="0" Grid.Column="0" Content="Re_positório:" Target="{Binding ElementName=SeletorDeRepositorio}" VerticalAlignment="Center" />
+        <ComboBox x:Name="SeletorDeRepositorio"
+                  Grid.Row="0"
+                  Grid.Column="1"
+                  ItemsSource="{Binding Repositorios}"
+                  SelectedItem="{Binding RepositorioSelecionado}"
+                  DisplayMemberPath="Nome"
+                  AutomationProperties.Name="Repositório selecionado"
+                  AutomationProperties.HelpText="Vale para as abas Build, Sincronização e Debug. Ctrl+1 a Ctrl+4 trocam de aba.">
+            <ComboBox.ItemContainerStyle>
+                <Style TargetType="ComboBoxItem">
+                    <Setter Property="AutomationProperties.Name" Value="{Binding Nome}" />
                 </Style>
-            </ListBox.ItemContainerStyle>
-            <ListBox.ItemTemplate>
-                <DataTemplate DataType="{x:Type vm:RepositorioItemViewModel}">
-                    <StackPanel>
-                        <TextBlock Text="{Binding Nome}" FontWeight="SemiBold" />
-                        <TextBlock Text="{Binding CaminhoLocal}" />
-                        <TextBlock Text="{Binding Situacao}" FontWeight="SemiBold">
-                            <TextBlock.Style>
-                                <Style TargetType="TextBlock">
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding PastaEncontrada}" Value="True">
-                                            <Setter Property="Visibility" Value="Collapsed" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </TextBlock.Style>
-                        </TextBlock>
+            </ComboBox.ItemContainerStyle>
+        </ComboBox>
+
+        <TabControl x:Name="Abas" Grid.Row="1" Grid.ColumnSpan="2" Margin="0,12,0,0">
+            <TabItem x:Name="AbaRepositorios" Header="Repositórios" AutomationProperties.HelpText="Ctrl+1">
+                <Grid Style="{StaticResource ConteudoDaAba}">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <Label Grid.Row="0" Grid.Column="0" Content="_Repositórios cadastrados" Target="{Binding ElementName=ListaDeRepositorios}" Padding="0,0,0,4" />
+                    <ListBox x:Name="ListaDeRepositorios"
+                             Grid.Row="1"
+                             Grid.Column="0"
+                             ItemsSource="{Binding Repositorios}"
+                             SelectedItem="{Binding RepositorioSelecionado}"
+                             AutomationProperties.Name="Repositórios cadastrados"
+                             AutomationProperties.HelpText="{Binding DescricaoDaLista}"
+                             HorizontalContentAlignment="Stretch">
+                        <ListBox.InputBindings>
+                            <KeyBinding Key="Delete" Command="{Binding RemoverCommand}" />
+                        </ListBox.InputBindings>
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="AutomationProperties.Name" Value="{Binding DescricaoAcessivel}" />
+                                <Setter Property="Padding" Value="6,4" />
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:RepositorioItemViewModel}">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Nome}" FontWeight="SemiBold" />
+                                    <TextBlock Text="{Binding CaminhoLocal}" />
+                                    <TextBlock Text="{Binding Situacao}" FontWeight="SemiBold">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding PastaEncontrada}" Value="True">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <StackPanel Grid.Row="1" Grid.Column="1" Margin="12,0,0,0" MinWidth="240">
+                        <Button Content="_Adicionar repositório" Command="{Binding AdicionarCommand}" Style="{StaticResource BotaoDeAcao}" />
+                        <Button Content="_Localizar repositório" Command="{Binding LocalizarCommand}" Style="{StaticResource BotaoDeAcao}" />
+                        <Button Content="Re_mover cadastro" Command="{Binding RemoverCommand}" Style="{StaticResource BotaoDeAcao}" />
                     </StackPanel>
-                </DataTemplate>
-            </ListBox.ItemTemplate>
-        </ListBox>
+                </Grid>
+            </TabItem>
 
-        <StackPanel Grid.Row="1" Grid.Column="1" Margin="12,0,0,0" MinWidth="260">
-            <Button Content="Sincronizar _codebase" Command="{Binding Execucoes.SincronizarCommand}" Style="{StaticResource BotaoDeAcao}" />
-            <Button Content="Executar _build" Command="{Binding Execucoes.ExecutarBuildCommand}" Style="{StaticResource BotaoDeAcao}" />
-            <Button Content="Ca_ncelar execução" Command="{Binding Execucoes.CancelarCommand}" Style="{StaticResource BotaoDeAcao}" />
-            <Button Content="Ver lo_g do build" Command="{Binding Execucoes.VerLogDoBuildCommand}" Style="{StaticResource BotaoDeAcao}" />
-            <Button Content="Ver log da s_incronização" Command="{Binding Execucoes.VerLogDaSincronizacaoCommand}" Style="{StaticResource BotaoDeAcao}" />
-            <Button Content="Configurar comando de b_uild" Command="{Binding Execucoes.ConfigurarBuildCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,0,20" />
-            <Button Content="_Adicionar repositório" Command="{Binding AdicionarCommand}" Style="{StaticResource BotaoDeAcao}" />
-            <Button Content="_Localizar repositório" Command="{Binding LocalizarCommand}" Style="{StaticResource BotaoDeAcao}" />
-            <Button Content="Re_mover cadastro" Command="{Binding RemoverCommand}" Style="{StaticResource BotaoDeAcao}" />
-        </StackPanel>
+            <TabItem x:Name="AbaBuild" Header="Build" AutomationProperties.HelpText="Ctrl+2">
+                <Grid Style="{StaticResource ConteudoDaAba}">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
 
-        <Grid Grid.Row="2" Grid.ColumnSpan="2" Margin="0,12,0,0">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-            </Grid.RowDefinitions>
-            <Label Grid.Row="0" Grid.Column="0" Content="Situação do build:" Target="{Binding ElementName=CampoSituacaoDoBuild}" />
-            <TextBox x:Name="CampoSituacaoDoBuild" Grid.Row="0" Grid.Column="1" Text="{Binding Execucoes.SituacaoDoBuild, Mode=OneWay}" Style="{StaticResource CampoSomenteLeitura}" AutomationProperties.Name="Situação do build" />
-            <Label Grid.Row="1" Grid.Column="0" Content="Situação da sincronização:" Target="{Binding ElementName=CampoSituacaoDaSincronizacao}" Margin="0,8,0,0" />
-            <TextBox x:Name="CampoSituacaoDaSincronizacao" Grid.Row="1" Grid.Column="1" Margin="0,8,0,0" Text="{Binding Execucoes.SituacaoDaSincronizacao, Mode=OneWay}" Style="{StaticResource CampoSomenteLeitura}" AutomationProperties.Name="Situação da sincronização" />
-        </Grid>
+                    <WrapPanel Grid.Row="0" Grid.ColumnSpan="2">
+                        <Button Content="Executar _build" Command="{Binding Execucoes.ExecutarBuildCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" />
+                        <Button Content="Ca_ncelar execução" Command="{Binding Execucoes.CancelarCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" />
+                        <Button Content="Ver lo_g do build" Command="{Binding Execucoes.VerLogDoBuildCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" />
+                        <Button Content="Configurar comando de b_uild" Command="{Binding Execucoes.ConfigurarBuildCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" />
+                    </WrapPanel>
 
-        <Grid Grid.Row="3" Grid.ColumnSpan="2" Margin="0,12,0,0">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-            </Grid.RowDefinitions>
-            <Label Grid.Row="0" Grid.Column="0" Content="Pasta de publicação:" Target="{Binding ElementName=CampoPastaDePublicacao}" VerticalAlignment="Center" />
-            <TextBox x:Name="CampoPastaDePublicacao" Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding PastaDePublicacao, Mode=OneWay}" Style="{StaticResource CampoSomenteLeitura}" AutomationProperties.Name="Pasta de publicação" AutomationProperties.HelpText="OneDrive do usuário atual. Cada repositório publica em nome-original-context-path." />
+                    <Label Grid.Row="1" Grid.Column="0" Content="Situação do build:" Target="{Binding ElementName=CampoSituacaoDoBuild}" />
+                    <TextBox x:Name="CampoSituacaoDoBuild" Grid.Row="1" Grid.Column="1" Text="{Binding Execucoes.SituacaoDoBuild, Mode=OneWay}" Style="{StaticResource CampoSomenteLeitura}" AutomationProperties.Name="Situação do build" />
+                </Grid>
+            </TabItem>
 
-            <Label Grid.Row="1" Grid.Column="0" Content="Script de sincronização:" Target="{Binding ElementName=CampoScript}" VerticalAlignment="Center" Margin="0,8,0,0" />
-            <TextBox x:Name="CampoScript" Grid.Row="1" Grid.Column="1" Margin="0,8,0,0" Text="{Binding Execucoes.ScriptDeSincronizacao, Mode=OneWay}" Style="{StaticResource CampoSomenteLeitura}" AutomationProperties.Name="Script de sincronização" />
-            <Button Grid.Row="1" Grid.Column="2" Content="Instalar nova versão do scrip_t" Command="{Binding Execucoes.InstalarNovaVersaoDoScriptCommand}" Padding="10,6" Margin="12,8,0,0" />
+            <TabItem x:Name="AbaSincronizacao" Header="Sincronização" AutomationProperties.HelpText="Ctrl+3">
+                <Grid Style="{StaticResource ConteudoDaAba}">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
 
-            <Label Grid.Row="2" Grid.Column="0" Content="Último _status:" Target="{Binding ElementName=CampoUltimoStatus}" VerticalAlignment="Center" Margin="0,8,0,0" />
-            <TextBox x:Name="CampoUltimoStatus" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,8,0,0" Text="{Binding Notificador.UltimoStatus, Mode=OneWay}" Style="{StaticResource CampoSomenteLeitura}" AutomationProperties.Name="Último status" />
-        </Grid>
+                    <WrapPanel Grid.Row="0" Grid.ColumnSpan="3">
+                        <Button Content="Sincronizar _codebase" Command="{Binding Execucoes.SincronizarCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" />
+                        <Button Content="Ca_ncelar execução" Command="{Binding Execucoes.CancelarCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" />
+                        <Button Content="Ver log da s_incronização" Command="{Binding Execucoes.VerLogDaSincronizacaoCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" />
+                    </WrapPanel>
+
+                    <Label Grid.Row="1" Grid.Column="0" Content="Situação da sincronização:" Target="{Binding ElementName=CampoSituacaoDaSincronizacao}" />
+                    <TextBox x:Name="CampoSituacaoDaSincronizacao" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding Execucoes.SituacaoDaSincronizacao, Mode=OneWay}" Style="{StaticResource CampoSomenteLeitura}" AutomationProperties.Name="Situação da sincronização" />
+
+                    <Label Grid.Row="2" Grid.Column="0" Content="Pasta de publicação:" Target="{Binding ElementName=CampoPastaDePublicacao}" VerticalAlignment="Center" Margin="0,8,0,0" />
+                    <TextBox x:Name="CampoPastaDePublicacao" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,8,0,0" Text="{Binding PastaDePublicacao, Mode=OneWay}" Style="{StaticResource CampoSomenteLeitura}" AutomationProperties.Name="Pasta de publicação" AutomationProperties.HelpText="OneDrive do usuário atual. Cada repositório publica em nome-original-context-path." />
+
+                    <Label Grid.Row="3" Grid.Column="0" Content="Script de sincronização:" Target="{Binding ElementName=CampoScript}" VerticalAlignment="Center" Margin="0,8,0,0" />
+                    <TextBox x:Name="CampoScript" Grid.Row="3" Grid.Column="1" Margin="0,8,0,0" Text="{Binding Execucoes.ScriptDeSincronizacao, Mode=OneWay}" Style="{StaticResource CampoSomenteLeitura}" AutomationProperties.Name="Script de sincronização" />
+                    <Button Grid.Row="3" Grid.Column="2" Content="Instalar nova versão do scrip_t" Command="{Binding Execucoes.InstalarNovaVersaoDoScriptCommand}" Padding="10,6" Margin="12,8,0,0" />
+                </Grid>
+            </TabItem>
+
+            <TabItem x:Name="AbaDebug" Header="Debug" AutomationProperties.HelpText="Ctrl+4">
+                <Grid Style="{StaticResource ConteudoDaAba}">
+                    <TextBox x:Name="CampoSituacaoDoDebug"
+                             VerticalAlignment="Top"
+                             Text="A depuração Java ainda não foi implementada. Esta aba vai reunir conexão à aplicação, breakpoints, pilha e variáveis."
+                             Style="{StaticResource CampoSomenteLeitura}"
+                             AutomationProperties.Name="Situação do debug" />
+                </Grid>
+            </TabItem>
+        </TabControl>
+
+        <Label Grid.Row="2" Grid.Column="0" Content="Último _status:" Target="{Binding ElementName=CampoUltimoStatus}" VerticalAlignment="Center" Margin="0,8,0,0" />
+        <TextBox x:Name="CampoUltimoStatus" Grid.Row="2" Grid.Column="1" Margin="0,8,0,0" Text="{Binding Notificador.UltimoStatus, Mode=OneWay}" Style="{StaticResource CampoSomenteLeitura}" AutomationProperties.Name="Último status" />
     </Grid>
 </Window>

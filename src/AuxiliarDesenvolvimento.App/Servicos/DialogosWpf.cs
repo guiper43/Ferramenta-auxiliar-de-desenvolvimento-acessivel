@@ -75,11 +75,7 @@ public sealed class DialogosWpf : IDialogos
 
         var janela = new JanelaDeLog(execucao) { Owner = Application.Current.MainWindow };
         logsAbertos[execucao] = janela;
-        janela.Closed += (_, _) =>
-        {
-            logsAbertos.Remove(execucao);
-            (Application.Current.MainWindow as MainWindow)?.FocarRepositorioSelecionado();
-        };
+        janela.Closed += (_, _) => logsAbertos.Remove(execucao);
         janela.Show();
     }
 

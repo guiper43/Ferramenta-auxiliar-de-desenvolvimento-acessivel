@@ -33,7 +33,7 @@ public partial class JanelaDeLog : Window
             CampoLog.AppendText(CampoLog.Text.Length == 0 ? linha.Texto : Environment.NewLine + linha.Texto));
     }
 
-    private void Voltar(object sender, RoutedEventArgs e) => Close();
+    private void Fechar(object sender, RoutedEventArgs e) => Close();
 
     private void IrParaCausa(object sender, RoutedEventArgs e)
     {
