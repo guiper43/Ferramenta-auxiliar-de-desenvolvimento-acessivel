@@ -24,6 +24,12 @@ public partial class MainWindow : Window
         }
 
         e.Handled = true;
+        if (aba == AbaRepositorios)
+        {
+            ((MainWindowViewModel)DataContext).VoltarAoRepositorio();
+            return;
+        }
+
         Abas.SelectedItem = aba;
         Dispatcher.BeginInvoke(DispatcherPriority.Input, () => aba.Focus());
     }

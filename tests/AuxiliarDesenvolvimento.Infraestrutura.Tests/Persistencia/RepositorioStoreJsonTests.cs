@@ -1,4 +1,5 @@
 using AuxiliarDesenvolvimento.Aplicacao;
+using AuxiliarDesenvolvimento.Aplicacao.Builds;
 using AuxiliarDesenvolvimento.Aplicacao.Repositorios;
 using AuxiliarDesenvolvimento.Infraestrutura.Persistencia;
 
@@ -21,7 +22,7 @@ public sealed class RepositorioStoreJsonTests : IDisposable
             Guid.NewGuid(),
             "seguros-auto-simulacao",
             @"C:\repos\seguros-auto-simulacao",
-            "gradlew.bat build",
+            FerramentaDeBuild.Gradle,
             new ConfiguracaoDeDebug(5006));
 
         await CriarStore(aplicativo).SalvarAsync([repositorio]);
@@ -65,20 +66,22 @@ public sealed class RepositorioStoreJsonTests : IDisposable
         var falha = await Assert.ThrowsAsync<FalhaDeOperacaoException>(() => CriarStore(aplicativo).CarregarAsync());
 
         Assert.Contains("versão 2", falha.Message);
+        await Assert.ThrowsAsync<FalhaDeOperacaoException>(() => CriarStore(aplicativo).SalvarAsync([]));
+        Assert.Contains("\"versao\": 2", await File.ReadAllTextAsync(Path.Combine(aplicativo, "dados", "repositorios.json")));
     }
 
     [Fact]
-    public async Task CarregaCadastroAntigoComDestinoGravadoEUsaDebugPadrao()
+    public async Task CarregaCadastroAntigoIgnorandoCamposRemovidos()
     {
         var aplicativo = pasta.Combinar("app");
         Directory.CreateDirectory(Path.Combine(aplicativo, "dados"));
         await File.WriteAllTextAsync(
             Path.Combine(aplicativo, "dados", "repositorios.json"),
-            """{ "versao": 1, "repositorios": [ { "id": "6f1c3a52-6a7e-4d0e-9d7b-1c2d3e4f5a6b", "nomeOriginal": "x", "caminhoLocal": "C:\\r\\x", "destinoContextPath": "C:\\c\\x-ContextPath" } ] }""");
+            """{ "versao": 1, "repositorios": [ { "id": "6f1c3a52-6a7e-4d0e-9d7b-1c2d3e4f5a6b", "nomeOriginal": "x", "caminhoLocal": "C:\\r\\x", "destinoContextPath": "C:\\c\\x-ContextPath", "comandoDeBuild": "mvn package" } ] }""");
 
         var carregado = (await CriarStore(aplicativo).CarregarAsync()).Repositorios.Single();
 
         Assert.Equal(ConfiguracaoDeDebug.Padrao, carregado.ConfiguracaoDeDebug);
-        Assert.Null(carregado.ComandoDeBuild);
+        Assert.Null(carregado.FerramentaDeBuild);
     }
 }

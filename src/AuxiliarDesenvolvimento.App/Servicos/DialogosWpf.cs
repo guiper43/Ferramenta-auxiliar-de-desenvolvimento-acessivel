@@ -1,5 +1,6 @@
 using System.Windows;
 using AuxiliarDesenvolvimento.Aplicacao;
+using AuxiliarDesenvolvimento.Aplicacao.Builds;
 using AuxiliarDesenvolvimento.Aplicacao.Execucoes;
 using AuxiliarDesenvolvimento.Aplicacao.Repositorios;
 using AuxiliarDesenvolvimento.App.Views;
@@ -15,7 +16,7 @@ public interface IDialogos
 
     string? ConfirmarCadastro(PropostaDeCadastro proposta, Func<string, Resultado<string>> calcularDestino);
 
-    string? PedirTexto(string titulo, string rotulo, string? valorInicial, string ajuda);
+    ClasseDeTeste? EscolherClasseDeTeste(string nomeDoRepositorio, IReadOnlyList<ClasseDeTeste> classes);
 
     bool Confirmar(string titulo, string mensagem);
 
@@ -55,10 +56,10 @@ public sealed class DialogosWpf : IDialogos
         return dialogo.ShowDialog() == true ? dialogo.NomeEscolhido : null;
     }
 
-    public string? PedirTexto(string titulo, string rotulo, string? valorInicial, string ajuda)
+    public ClasseDeTeste? EscolherClasseDeTeste(string nomeDoRepositorio, IReadOnlyList<ClasseDeTeste> classes)
     {
-        var dialogo = new DialogoDeTexto(titulo, rotulo, valorInicial, ajuda) { Owner = JanelaAtiva() };
-        return dialogo.ShowDialog() == true ? dialogo.Texto : null;
+        var dialogo = new DialogoDeClasseDeTeste(nomeDoRepositorio, classes) { Owner = JanelaAtiva() };
+        return dialogo.ShowDialog() == true ? dialogo.ClasseEscolhida : null;
     }
 
     public bool Confirmar(string titulo, string mensagem) =>

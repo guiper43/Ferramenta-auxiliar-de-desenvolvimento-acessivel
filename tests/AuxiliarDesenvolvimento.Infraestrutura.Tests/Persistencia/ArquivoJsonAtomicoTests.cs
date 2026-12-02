@@ -61,6 +61,20 @@ public sealed class ArquivoJsonAtomicoTests : IDisposable
     }
 
     [Fact]
+    public async Task GravarAposRecuperacaoPreservaACopiaValida()
+    {
+        var arquivo = CriarArquivo();
+        await arquivo.GravarAsync(new Exemplo("copia valida"), CancellationToken.None);
+        await arquivo.GravarAsync(new Exemplo("atual"), CancellationToken.None);
+        await File.WriteAllTextAsync(arquivo.Caminho, "{ corrompido");
+
+        await arquivo.GravarAsync(new Exemplo("recuperado"), CancellationToken.None);
+
+        Assert.Contains("copia valida", await File.ReadAllTextAsync(arquivo.CaminhoDaCopia));
+        Assert.Equal("recuperado", (await arquivo.LerAsync(CancellationToken.None)).Dados!.Valor);
+    }
+
+    [Fact]
     public async Task InformaFalhaQuandoNaoHaCopiaParaRecuperar()
     {
         var arquivo = CriarArquivo();

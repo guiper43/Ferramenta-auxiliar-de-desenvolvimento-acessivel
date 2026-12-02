@@ -46,8 +46,9 @@ public sealed partial class MainWindowViewModel(
                 ? $"O cadastro foi recuperado da cópia de segurança porque o arquivo principal estava corrompido. {resumo}"
                 : resumo);
         });
-        SolicitarFocoNaLista();
     }
+
+    public void VoltarAoRepositorio() => SolicitarFocoNaLista();
 
     [RelayCommand]
     private async Task AdicionarAsync()

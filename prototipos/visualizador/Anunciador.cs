@@ -19,8 +19,8 @@ public sealed class Anunciador(UIElement origem, TextBox campoUltimoStatus)
             "visualizador-status");
     }
 
-    public void AnunciarAposEstabilizarFoco(string mensagem)
+    public void AnunciarAposEstabilizarFoco(Func<string> obterMensagem)
     {
-        origem.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () => Anunciar(mensagem));
+        origem.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () => Anunciar(obterMensagem()));
     }
 }

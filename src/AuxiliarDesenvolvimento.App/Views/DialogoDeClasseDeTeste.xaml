@@ -1,0 +1,41 @@
+<Window x:Class="AuxiliarDesenvolvimento.App.Views.DialogoDeClasseDeTeste"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Width="720"
+        Height="520"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner"
+        FocusManager.FocusedElement="{Binding ElementName=CampoFiltro}">
+    <Grid Margin="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <Label Grid.Row="0" Content="_Filtrar por nome:" Target="{Binding ElementName=CampoFiltro}" Padding="0,0,0,4" />
+        <TextBox x:Name="CampoFiltro"
+                 Grid.Row="1"
+                 AutomationProperties.Name="Filtrar classes de teste por nome"
+                 AutomationProperties.HelpText="Seta para baixo vai para a lista. Enter testa a classe selecionada."
+                 TextChanged="Filtrar"
+                 PreviewKeyDown="AoPressionarTeclaNoFiltro" />
+        <Label Grid.Row="2" Content="_Classes de teste:" Target="{Binding ElementName=ListaDeClasses}" Padding="0,12,0,4" />
+        <ListBox x:Name="ListaDeClasses"
+                 Grid.Row="3"
+                 DisplayMemberPath="Descricao"
+                 AutomationProperties.Name="Classes de teste">
+            <ListBox.ItemContainerStyle>
+                <Style TargetType="ListBoxItem">
+                    <Setter Property="AutomationProperties.Name" Value="{Binding Descricao}" />
+                    <EventSetter Event="MouseDoubleClick" Handler="Testar" />
+                </Style>
+            </ListBox.ItemContainerStyle>
+        </ListBox>
+        <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+            <Button Content="_Testar" IsDefault="True" MinWidth="90" Padding="10,4" Margin="0,0,8,0" Click="Testar" />
+            <Button Content="Cancelar" IsCancel="True" MinWidth="90" Padding="10,4" />
+        </StackPanel>
+    </Grid>
+</Window>

@@ -2,12 +2,14 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:AuxiliarDesenvolvimento.App.ViewModels"
+        xmlns:builds="clr-namespace:AuxiliarDesenvolvimento.Aplicacao.Builds;assembly=AuxiliarDesenvolvimento.Aplicacao"
         Title="Auxiliar de desenvolvimento acessível"
         Width="1100"
         Height="760"
         MinWidth="720"
         MinHeight="520"
-        PreviewKeyDown="AoPressionarTecla">
+        PreviewKeyDown="AoPressionarTecla"
+        FocusManager.FocusedElement="{Binding ElementName=ListaDeRepositorios}">
     <Window.Resources>
         <Style x:Key="BotaoDeAcao" TargetType="Button">
             <Setter Property="Padding" Value="10,6" />
@@ -51,7 +53,7 @@
             </ComboBox.ItemContainerStyle>
         </ComboBox>
 
-        <TabControl x:Name="Abas" Grid.Row="1" Grid.ColumnSpan="2" Margin="0,12,0,0">
+        <TabControl x:Name="Abas" Grid.Row="1" Grid.ColumnSpan="2" Margin="0,12,0,0" AutomationProperties.Name="Funções do aplicativo">
             <TabItem x:Name="AbaRepositorios" Header="Repositórios" AutomationProperties.HelpText="Ctrl+1">
                 <Grid Style="{StaticResource ConteudoDaAba}">
                     <Grid.RowDefinitions>
@@ -116,6 +118,7 @@
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
                     <Grid.ColumnDefinitions>
@@ -123,15 +126,26 @@
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
 
-                    <WrapPanel Grid.Row="0" Grid.ColumnSpan="2">
-                        <Button Content="Executar _build" Command="{Binding Execucoes.ExecutarBuildCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" />
-                        <Button Content="Ca_ncelar execução" Command="{Binding Execucoes.CancelarCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" />
+                    <GroupBox Grid.Row="0" Grid.ColumnSpan="2" Header="Ferramenta de build" Padding="8" Margin="0,0,0,12">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton Content="_Maven, com mvnw.cmd" GroupName="FerramentaDeBuild" IsChecked="{Binding Execucoes.UsaMaven}" Margin="0,0,24,0" />
+                            <RadioButton Content="G_radle, com gradlew.bat" GroupName="FerramentaDeBuild" IsChecked="{Binding Execucoes.UsaGradle}" />
+                        </StackPanel>
+                    </GroupBox>
+
+                    <WrapPanel Grid.Row="1" Grid.ColumnSpan="2">
+                        <Button Content="_Clean install" Command="{Binding Execucoes.ExecutarBuildCommand}" CommandParameter="{x:Static builds:AcaoDeBuild.CleanInstall}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Maven: clean install. Gradle: clean build." />
+                        <Button Content="_Install" Command="{Binding Execucoes.ExecutarBuildCommand}" CommandParameter="{x:Static builds:AcaoDeBuild.Install}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Maven: install. Gradle: build." />
+                        <Button Content="Build _detalhado" Command="{Binding Execucoes.ExecutarBuildCommand}" CommandParameter="{x:Static builds:AcaoDeBuild.BuildDetalhado}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Maven: install com -e -X. Gradle: build com --info --stacktrace." />
+                        <Button Content="_Testes" Command="{Binding Execucoes.ExecutarBuildCommand}" CommandParameter="{x:Static builds:AcaoDeBuild.Testes}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Maven e Gradle: test." />
+                        <Button Content="Testes deta_lhados" Command="{Binding Execucoes.ExecutarBuildCommand}" CommandParameter="{x:Static builds:AcaoDeBuild.TestesDetalhados}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Maven: test com pilhas completas. Gradle: test com --info --stacktrace." />
+                        <Button Content="Testar uma cl_asse" Command="{Binding Execucoes.TestarClasseCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Abre a lista de classes de teste do repositório para executar só a escolhida." />
+                        <Button Content="Ca_ncelar build" Command="{Binding Execucoes.CancelarBuildCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" />
                         <Button Content="Ver lo_g do build" Command="{Binding Execucoes.VerLogDoBuildCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" />
-                        <Button Content="Configurar comando de b_uild" Command="{Binding Execucoes.ConfigurarBuildCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" />
                     </WrapPanel>
 
-                    <Label Grid.Row="1" Grid.Column="0" Content="Situação do build:" Target="{Binding ElementName=CampoSituacaoDoBuild}" />
-                    <TextBox x:Name="CampoSituacaoDoBuild" Grid.Row="1" Grid.Column="1" Text="{Binding Execucoes.SituacaoDoBuild, Mode=OneWay}" Style="{StaticResource CampoSomenteLeitura}" AutomationProperties.Name="Situação do build" />
+                    <Label Grid.Row="2" Grid.Column="0" Content="Situação do build:" Target="{Binding ElementName=CampoSituacaoDoBuild}" />
+                    <TextBox x:Name="CampoSituacaoDoBuild" Grid.Row="2" Grid.Column="1" Text="{Binding Execucoes.SituacaoDoBuild, Mode=OneWay}" Style="{StaticResource CampoSomenteLeitura}" AutomationProperties.Name="Situação do build" />
                 </Grid>
             </TabItem>
 
@@ -152,7 +166,7 @@
 
                     <WrapPanel Grid.Row="0" Grid.ColumnSpan="3">
                         <Button Content="Sincronizar _codebase" Command="{Binding Execucoes.SincronizarCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" />
-                        <Button Content="Ca_ncelar execução" Command="{Binding Execucoes.CancelarCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" />
+                        <Button Content="Ca_ncelar sincronização" Command="{Binding Execucoes.CancelarSincronizacaoCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" />
                         <Button Content="Ver log da s_incronização" Command="{Binding Execucoes.VerLogDaSincronizacaoCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" />
                     </WrapPanel>
 

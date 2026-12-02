@@ -5,9 +5,13 @@ namespace AuxiliarDesenvolvimento.Infraestrutura.Persistencia;
 
 public sealed record LeituraDeArquivo<T>(T? Dados, bool RecuperadoDaCopia);
 
-public sealed class ArquivoJsonAtomico<T>(string caminho) where T : class
+public sealed class ArquivoJsonAtomico<T>(string caminho, Action<T>? validar = null) where T : class
 {
-    private static readonly JsonSerializerOptions Opcoes = new(JsonSerializerDefaults.Web) { WriteIndented = true };
+    private static readonly JsonSerializerOptions Opcoes = new(JsonSerializerDefaults.Web)
+    {
+        WriteIndented = true,
+        RespectNullableAnnotations = true,
+    };
 
     private readonly SemaphoreSlim gravacao = new(1, 1);
 
@@ -50,7 +54,7 @@ public sealed class ArquivoJsonAtomico<T>(string caminho) where T : class
     public async Task GravarAsync(T dados, CancellationToken cancelamento)
     {
         var nome = Path.GetFileName(Caminho);
-        var temporario = Caminho + ".tmp";
+        var temporario = $"{Caminho}.{Guid.NewGuid():N}.tmp";
         await gravacao.WaitAsync(cancelamento);
         try
         {
@@ -73,12 +77,17 @@ public sealed class ArquivoJsonAtomico<T>(string caminho) where T : class
         }
         finally
         {
-            if (File.Exists(temporario))
+            try
             {
                 File.Delete(temporario);
             }
-
-            gravacao.Release();
+            catch (Exception excecao) when (excecao is IOException or UnauthorizedAccessException)
+            {
+            }
+            finally
+            {
+                gravacao.Release();
+            }
         }
     }
 
@@ -91,7 +100,8 @@ public sealed class ArquivoJsonAtomico<T>(string caminho) where T : class
             {
                 if (File.Exists(Caminho))
                 {
-                    File.Replace(temporario, Caminho, CaminhoDaCopia);
+                    var atual = await LerAsync(cancelamento);
+                    File.Replace(temporario, Caminho, atual.RecuperadoDaCopia ? null : CaminhoDaCopia);
                 }
                 else
                 {
@@ -117,12 +127,23 @@ public sealed class ArquivoJsonAtomico<T>(string caminho) where T : class
         {
             throw new FalhaDeOperacaoException($"O arquivo {nome} e a cópia de recuperação estão corrompidos.", excecao);
         }
+        catch (IOException excecao)
+        {
+            throw new FalhaDeOperacaoException($"Não foi possível ler a cópia de recuperação de {nome}: {excecao.Message}", excecao);
+        }
+        catch (UnauthorizedAccessException excecao)
+        {
+            throw new FalhaDeOperacaoException($"Sem permissão para ler a cópia de recuperação de {nome}.", excecao);
+        }
     }
 
-    private static async Task<T> DesserializarAsync(string caminhoDoArquivo, CancellationToken cancelamento)
+    private async Task<T> DesserializarAsync(string caminhoDoArquivo, CancellationToken cancelamento)
     {
-        await using var fluxo = File.OpenRead(caminhoDoArquivo);
-        return await JsonSerializer.DeserializeAsync<T>(fluxo, Opcoes, cancelamento)
+        await using var fluxo = new FileStream(
+            caminhoDoArquivo, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, 4096, FileOptions.Asynchronous);
+        var dados = await JsonSerializer.DeserializeAsync<T>(fluxo, Opcoes, cancelamento)
             ?? throw new JsonException("Conteúdo vazio.");
+        validar?.Invoke(dados);
+        return dados;
     }
 }

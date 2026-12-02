@@ -35,11 +35,12 @@ public sealed record ResultadoDoProcesso(TerminoDoProcesso Termino, int? CodigoD
 
 public sealed record ResumoDaExecucao(SituacaoDaExecucao Situacao, string MensagemFinal, int? LinhaDaCausa = null);
 
-public sealed class Execucao(Guid idDoRepositorio, string nomeDoRepositorio, TipoDeExecucao tipo) : IProgress<LinhaDeSaida>
+public sealed class Execucao(Guid idDoRepositorio, string nomeDoRepositorio, TipoDeExecucao tipo, string descricao, string? comando = null) : IProgress<LinhaDeSaida>
 {
     private readonly List<LinhaDeSaida> linhas = [];
     private readonly CancellationTokenSource cancelamento = new();
     private readonly Lock trava = new();
+    private volatile ResumoDaExecucao resumo = new(SituacaoDaExecucao.EmExecucao, "Em execução.");
 
     public event EventHandler<LinhaDeSaida>? LinhaRecebida;
 
@@ -49,22 +50,23 @@ public sealed class Execucao(Guid idDoRepositorio, string nomeDoRepositorio, Tip
 
     public TipoDeExecucao Tipo { get; } = tipo;
 
-    public string Descricao => Tipo == TipoDeExecucao.Build ? $"build de {NomeDoRepositorio}" : $"sincronização de {NomeDoRepositorio}";
+    public string Descricao { get; } = descricao;
 
-    public ResumoDaExecucao Resumo { get; private set; } = new(SituacaoDaExecucao.EmExecucao, "Em execução.");
+    public string? Comando { get; } = comando;
+
+    public ResumoDaExecucao Resumo => resumo;
 
     public bool EmExecucao => Resumo.Situacao == SituacaoDaExecucao.EmExecucao;
 
     public CancellationToken TokenDeCancelamento => cancelamento.Token;
 
-    public IReadOnlyList<LinhaDeSaida> Linhas
+    public IReadOnlyList<LinhaDeSaida> Linhas => LerLinhasAPartirDe(0);
+
+    public IReadOnlyList<LinhaDeSaida> LerLinhasAPartirDe(int indice)
     {
-        get
+        lock (trava)
         {
-            lock (trava)
-            {
-                return [.. linhas];
-            }
+            return indice < linhas.Count ? linhas.GetRange(indice, linhas.Count - indice) : [];
         }
     }
 
@@ -89,5 +91,5 @@ public sealed class Execucao(Guid idDoRepositorio, string nomeDoRepositorio, Tip
         return true;
     }
 
-    public void Concluir(ResumoDaExecucao resumo) => Resumo = resumo;
+    public void Concluir(ResumoDaExecucao final) => resumo = final;
 }

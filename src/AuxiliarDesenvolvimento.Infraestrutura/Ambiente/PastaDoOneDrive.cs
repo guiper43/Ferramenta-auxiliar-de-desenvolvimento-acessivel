@@ -9,5 +9,7 @@ public static class PastaDoOneDrive
     public static string? Localizar(Func<string, string?> lerVariavel) =>
         VariaveisEmOrdemDePreferencia
             .Select(lerVariavel)
-            .FirstOrDefault(pasta => !string.IsNullOrWhiteSpace(pasta) && Directory.Exists(pasta));
+            .FirstOrDefault(pasta => !string.IsNullOrWhiteSpace(pasta) &&
+                Path.IsPathFullyQualified(pasta) &&
+                Directory.Exists(pasta));
 }

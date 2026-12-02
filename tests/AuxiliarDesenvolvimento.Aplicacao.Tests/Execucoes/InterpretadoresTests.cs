@@ -9,10 +9,10 @@ public class InterpretadoresTests
     [Fact]
     public void BuildComCodigoZeroEhSucesso()
     {
-        var resumo = InterpretadorDeBuild.Interpretar("servico", ResultadoDoProcesso.Encerrado(0), Saida("BUILD SUCCESS"));
+        var resumo = InterpretadorDeBuild.Interpretar("clean install de servico", ResultadoDoProcesso.Encerrado(0), Saida("BUILD SUCCESS"));
 
         Assert.Equal(SituacaoDaExecucao.Concluida, resumo.Situacao);
-        Assert.Equal("Build de servico concluído com sucesso.", resumo.MensagemFinal);
+        Assert.Equal("Sucesso: clean install de servico.", resumo.MensagemFinal);
     }
 
     [Fact]
@@ -24,7 +24,7 @@ public class InterpretadoresTests
             "[ERROR] /repo/src/main/java/Calc.java:[12,5] cannot find symbol",
             "[ERROR] -> [Help 1]");
 
-        var resumo = InterpretadorDeBuild.Interpretar("servico", ResultadoDoProcesso.Encerrado(1), linhas);
+        var resumo = InterpretadorDeBuild.Interpretar("clean install de servico", ResultadoDoProcesso.Encerrado(1), linhas);
 
         Assert.Equal(SituacaoDaExecucao.Falhou, resumo.Situacao);
         Assert.Equal(2, resumo.LinhaDaCausa);
@@ -42,7 +42,7 @@ public class InterpretadoresTests
             "* What went wrong:",
             "Execution failed for task ':compileJava'.");
 
-        var resumo = InterpretadorDeBuild.Interpretar("servico", ResultadoDoProcesso.Encerrado(1), linhas);
+        var resumo = InterpretadorDeBuild.Interpretar("clean install de servico", ResultadoDoProcesso.Encerrado(1), linhas);
 
         Assert.Equal(2, resumo.LinhaDaCausa);
         Assert.Contains("Calc.java:12: error", resumo.MensagemFinal);
@@ -53,7 +53,7 @@ public class InterpretadoresTests
     {
         var linhas = Saida("FAILURE: Build failed with an exception.", "", "* What went wrong:", "Could not resolve all dependencies.");
 
-        var resumo = InterpretadorDeBuild.Interpretar("servico", ResultadoDoProcesso.Encerrado(1), linhas);
+        var resumo = InterpretadorDeBuild.Interpretar("clean install de servico", ResultadoDoProcesso.Encerrado(1), linhas);
 
         Assert.Equal(4, resumo.LinhaDaCausa);
         Assert.EndsWith("Could not resolve all dependencies.", resumo.MensagemFinal);
@@ -62,7 +62,7 @@ public class InterpretadoresTests
     [Fact]
     public void SemCausaIdentificavelUsaAUltimaMensagem()
     {
-        var resumo = InterpretadorDeBuild.Interpretar("servico", ResultadoDoProcesso.Encerrado(3), Saida("iniciando", "algo deu errado", ""));
+        var resumo = InterpretadorDeBuild.Interpretar("clean install de servico", ResultadoDoProcesso.Encerrado(3), Saida("iniciando", "algo deu errado", ""));
 
         Assert.Null(resumo.LinhaDaCausa);
         Assert.EndsWith("Última mensagem: algo deu errado", resumo.MensagemFinal);
@@ -71,13 +71,13 @@ public class InterpretadoresTests
     [Fact]
     public void DistingueFalhaAoIniciarECancelamento()
     {
-        var naoIniciado = InterpretadorDeBuild.Interpretar("servico", ResultadoDoProcesso.NaoIniciado("cmd.exe: não encontrado"), []);
-        var cancelado = InterpretadorDeBuild.Interpretar("servico", ResultadoDoProcesso.Cancelado(), []);
+        var naoIniciado = InterpretadorDeBuild.Interpretar("clean install de servico", ResultadoDoProcesso.NaoIniciado("cmd.exe: não encontrado"), []);
+        var cancelado = InterpretadorDeBuild.Interpretar("clean install de servico", ResultadoDoProcesso.Cancelado(), []);
 
         Assert.Equal(SituacaoDaExecucao.FalhaAoIniciar, naoIniciado.Situacao);
         Assert.Contains("Não foi possível iniciar", naoIniciado.MensagemFinal);
         Assert.Equal(SituacaoDaExecucao.Cancelada, cancelado.Situacao);
-        Assert.Equal("Build de servico cancelado.", cancelado.MensagemFinal);
+        Assert.Equal("Cancelado: clean install de servico.", cancelado.MensagemFinal);
     }
 
     [Fact]

@@ -14,22 +14,22 @@ public static partial class InterpretadorDeBuild
         "mvn <args> -rf",
     ];
 
-    public static ResumoDaExecucao Interpretar(string nomeDoRepositorio, ResultadoDoProcesso resultado, IReadOnlyList<LinhaDeSaida> linhas)
+    public static ResumoDaExecucao Interpretar(string descricao, ResultadoDoProcesso resultado, IReadOnlyList<LinhaDeSaida> linhas)
     {
         switch (resultado.Termino)
         {
             case TerminoDoProcesso.FalhaAoIniciar:
-                return new ResumoDaExecucao(SituacaoDaExecucao.FalhaAoIniciar, $"Não foi possível iniciar o build de {nomeDoRepositorio}: {resultado.MotivoDaFalhaAoIniciar}");
+                return new ResumoDaExecucao(SituacaoDaExecucao.FalhaAoIniciar, $"Não foi possível iniciar {descricao}: {resultado.MotivoDaFalhaAoIniciar}");
             case TerminoDoProcesso.Cancelado:
-                return new ResumoDaExecucao(SituacaoDaExecucao.Cancelada, $"Build de {nomeDoRepositorio} cancelado.");
+                return new ResumoDaExecucao(SituacaoDaExecucao.Cancelada, $"Cancelado: {descricao}.");
         }
 
         if (resultado.CodigoDeSaida == 0)
         {
-            return new ResumoDaExecucao(SituacaoDaExecucao.Concluida, $"Build de {nomeDoRepositorio} concluído com sucesso.");
+            return new ResumoDaExecucao(SituacaoDaExecucao.Concluida, $"Sucesso: {descricao}.");
         }
 
-        var inicio = $"Build de {nomeDoRepositorio} falhou com código {resultado.CodigoDeSaida}.";
+        var inicio = $"Falha: {descricao}, código {resultado.CodigoDeSaida}.";
         if (LocalizarCausa(linhas) is { } indice)
         {
             return new ResumoDaExecucao(
@@ -41,7 +41,7 @@ public static partial class InterpretadorDeBuild
         var ultima = linhas.LastOrDefault(linha => !string.IsNullOrWhiteSpace(linha.Texto));
         return new ResumoDaExecucao(
             SituacaoDaExecucao.Falhou,
-            ultima is null ? $"{inicio} O build não produziu saída." : $"{inicio} Última mensagem: {ultima.Texto.Trim()}");
+            ultima is null ? $"{inicio} O processo não produziu saída." : $"{inicio} Última mensagem: {ultima.Texto.Trim()}");
     }
 
     private static int? LocalizarCausa(IReadOnlyList<LinhaDeSaida> linhas)

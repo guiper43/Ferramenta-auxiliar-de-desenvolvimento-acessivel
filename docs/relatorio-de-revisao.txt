@@ -1,0 +1,75 @@
+﻿Relatório de revisão do auxiliar de desenvolvimento acessível
+2 de dezembro de 2026
+
+Resultado
+
+Revisei as oito branches originais em ordem de dependência. A cópia portátil em fix/revisao-menu-de-build reúne as correções que se aplicam à versão mais recente. Ela inclui o trabalho local preexistente do menu de build, copiado do diretório original. As alterações da revisão estão sem commit. A branch original e seu índice foram preservados. A integração fica aguardando a validação do usuário.
+
+A compilação final em Release terminou com zero erros e zero avisos. Passaram 128 testes automatizados, sendo 87 de aplicação e 41 de infraestrutura. O build portátil win-x64 foi conferido e inclui o script da cópia final. Também passaram as verificações WPF, JDI, Maven, Gradle e PowerShell descritas abaixo.
+
+1. main — bb656cc
+
+Revisei a especificação, o plano, o README e as instruções. Essa revisão foi documental porque a branch não contém código executável. Não encontrei achado que exigisse ajuste nessa branch.
+
+2. feature/validacoes-iniciais — f6dc4c0
+
+Médio — Um arquivo ilegível derrubava a abertura no visualizador, e a contagem podia ser obtida antes da atualização do layout. A falha agora é informada no status, o arquivo aberto é preservado e a contagem é obtida depois da atualização da interface. Referência na cópia final — prototipos/visualizador/MainWindow.xaml.cs, linha 45.
+
+Médio — O protótipo JDI podia perder eventos de carregamento durante a conexão, interromper a inspeção quando faltavam variáveis e deixar a desconexão sem tratamento em caso de falha. A inscrição ocorre antes da leitura inicial de classes, o endereço usado é o loopback já validado e a sessão é descartada mesmo quando uma operação falha. Referência — prototipos/jdi/depurador/ProvaDeConceitoJdi.java, linhas 59 e 214.
+
+Compilação WPF sem avisos. Verificação da contagem de linhas, tratamento de arquivo ausente e preservação da seleção com atualização ao fundo. JDI validada com a aplicação de exemplo, também compilada sem tabela de variáveis locais. Em Spring Boot 3.5.10 com Java 21 e loopback, validei breakpoint, variável local, pilha, passo e desconexão. Uma segunda requisição respondeu depois de desconectar. Ajustei o plano para refletir as evidências e o conteúdo real da publicação do protótipo.
+
+3. feature/cadastro-de-repositorios — 081e6bc
+
+Alto — Depois de recuperar o cadastro, a próxima gravação podia substituir a cópia válida por um arquivo corrompido. A gravação agora preserva a cópia válida e recusa sobrescrever uma versão futura do formato. JSON estruturalmente incompleto aciona a recuperação. Referências — src/AuxiliarDesenvolvimento.Infraestrutura/Persistencia/ArquivoJsonAtomico.cs, linha 104, e RepositorioStoreJson.cs, linha 31.
+
+Alto — Duas operações simultâneas podiam partir da mesma lista antiga e perder um cadastro. As operações de leitura e alteração do cadastro passaram a ser serializadas. Na branch histórica que permitia escolher a pasta de publicação, pasta e destinos passaram a ser gravados atomicamente no mesmo arquivo, com leitura dos dados legados. Essa parte específica perdeu a aplicação quando o destino passou a ser calculado pelo OneDrive.
+
+A branch passou em 65 testes, incluindo concorrência, falha de gravação e recuperação. Ajustei o foco inicial para que a leitura dos cadastros não tome o foco de quem já começou a navegar.
+
+4. feature/build-e-sincronizacao — a995e78
+
+Alto — Duas validações assíncronas podiam iniciar dois processos do mesmo tipo para o mesmo cadastro. O registro agora é atômico, uma falha tratada encerra o estado da execução e o executor respeita cancelamento prévio. O build e a sincronização também conferem se a pasta cadastrada continua sendo a raiz Git. Referência — src/AuxiliarDesenvolvimento.Aplicacao/Execucoes/CentralDeExecucoes.cs, linha 188.
+
+Médio — A janela de log podia perder ou reordenar linhas na abertura. A janela consome a sequência já registrada e atualiza em lotes. Referência — src/AuxiliarDesenvolvimento.App/Views/JanelaDeLog.xaml.cs, linha 45.
+
+A branch passou em 89 testes. Uma verificação WPF com 302 linhas confirmou a ordem capturada, a preservação da seleção e a disponibilidade da causa ao terminar.
+
+5. feature/publicacao-no-onedrive — 4281620
+
+Alto — Origem e destino podiam coincidir ou se sobrepor, e uma variável OneDrive relativa podia ser interpretada a partir da pasta de trabalho. O cadastro e a sincronização passaram a validar o destino, e a descoberta agora exige um caminho absoluto. Referência — src/AuxiliarDesenvolvimento.Aplicacao/Repositorios/PublicacaoDoContextPath.cs, linha 22.
+
+A branch passou em 94 testes. Os cenários usaram diretórios descartáveis. A confirmação de sincronização no serviço OneDrive permanece para o aceite.
+
+6. feature/script-embutido — 51318cc
+
+Alto — O instalador aceitava um arquivo com os nomes dos parâmetros apenas em texto ou dentro de uma função. Agora o parser do PowerShell verifica a sintaxe e os parâmetros no nível superior sem executar o candidato. A instalação fica indisponível durante uma sincronização ativa. Referência — src/AuxiliarDesenvolvimento.Infraestrutura/Processos/ScriptDeSincronizacaoNaPasta.cs, linha 20.
+
+Alto — O gerador podia reconciliar arquivos em uma pasta ocupada sem vínculo com o repositório e seguir diretórios redirecionados na origem ou no destino. Agora valida o vínculo do destino, recusa links e junções na árvore de saída, preserva arquivos que não são espelhos gerados e exclui caminhos da origem que atravessam uma junção. A cópia do log de build é conferida antes de ser publicada. Referência — src/AuxiliarDesenvolvimento.App/scripts/build-copilot-context.ps1, linhas 319 e 420.
+
+A branch passou em 99 testes. Em repositórios descartáveis, conferi a primeira publicação e a repetição, a tentativa com outro repositório, a pasta ocupada, a limpeza restrita aos espelhos e o descarte de um log que estava fora da origem. A publicação win-x64 incluiu a versão correta do script.
+
+7. feature/abas-por-funcao — 810d4a3
+
+Médio — O cancelamento na aba Build podia cancelar a sincronização, e vice-versa. Os comandos agora são separados por tipo. As três abas de ação têm retorno ao repositório selecionado, e o grupo de abas tem nome acessível. Referências — src/AuxiliarDesenvolvimento.Aplicacao/Execucoes/CentralDeExecucoes.cs, linha 175, e src/AuxiliarDesenvolvimento.App/MainWindow.xaml, linhas 145, 172 e 194.
+
+A branch passou em 96 testes. Conferi em WPF o mapeamento dos quatro atalhos e o retorno nas três abas. O teste automatizado verificou os controles e o comportamento do aplicativo. O anúncio falado ainda depende de escuta com NVDA.
+
+8. feature/menu-de-build — 810d4a3 e alterações locais
+
+Alto — A configuração Maven permitia terminar com código zero sem executar a classe selecionada. O comando passou a selecionar o módulo e a exigir a execução da classe pedida. Referência — src/AuxiliarDesenvolvimento.Aplicacao/Builds/ComandosDeBuild.cs, linha 90.
+
+Alto — O comando lançado pelo cmd.exe misturava o caminho da pasta e argumentos derivados dos arquivos com a sintaxe do interpretador. O wrapper agora é chamado por nome fixo na pasta de trabalho, e seus argumentos são validados. Referência — src/AuxiliarDesenvolvimento.Infraestrutura/Processos/BuildRunnerCmd.cs, linha 97.
+
+Médio — A seleção Gradle assumia que o nome do projeto era igual ao nome da pasta. Agora resolve o projeto pelo diretório registrado no Gradle. O seletor de classes ignora arquivos ausentes e filtra também pelo módulo para distinguir classes homônimas. Referências — src/AuxiliarDesenvolvimento.Infraestrutura/Processos/BuildRunnerCmd.cs, linha 9, e src/AuxiliarDesenvolvimento.App/Views/DialogoDeClasseDeTeste.xaml.cs, linha 26.
+
+A versão consolidada passou em 128 testes. Usei Maven 3.9.12 e Gradle 8.14.3 em um projeto descartável com dois módulos e um teste que falharia se o módulo vizinho fosse executado. Em ambos, o XML confirmou um teste bem-sucedido no módulo alvo e uma classe ausente retornou erro. O Gradle confirmou a tarefa do módulo remapeado. Em WPF, duas classes com o mesmo nome foram distinguidas pelo filtro de módulo.
+
+Validação manual antes da integração
+
+1. Abra AuxiliarDesenvolvimento.App.exe mantendo a pasta portatil completa. Use um repositório de teste para a sincronização, pois o aplicativo calcula o destino no OneDrive da conta atual.
+2. Com NVDA, percorra Ctrl+1 a Ctrl+4, confira o anúncio das abas e o nome da caixa Repositório selecionado. Em cada aba de ação, use Voltar ao repositório e confirme o foco na lista.
+3. Na aba Build, escolha Maven ou Gradle, abra Testar uma classe, filtre pelo módulo e use Seta para baixo e Enter. Confira a fala ao concluir e, em uma falha, abra o log e acione Ir para a causa. Se houver build e sincronização em curso, confirme que o botão de cancelamento atua somente na aba atual.
+4. Sincronize um repositório descartável e confirme o resultado local e a chegada do pacote ao OneDrive, caso esse aceite seja necessário.
+
+A depuração Java nesta revisão foi validada no protótipo. A aba Debug da aplicação ainda indica que a integração está pendente.

@@ -32,6 +32,14 @@ public class PastaDoOneDriveTests
     }
 
     [Fact]
+    public void IgnoraCaminhoRelativoMesmoQuandoExiste()
+    {
+        var variaveis = new Dictionary<string, string?> { ["OneDriveCommercial"] = ".", ["OneDrive"] = pessoal };
+
+        Assert.Equal(pessoal, PastaDoOneDrive.Localizar(variaveis.GetValueOrDefault));
+    }
+
+    [Fact]
     public void RetornaNuloSemOneDrive()
     {
         Assert.Null(PastaDoOneDrive.Localizar(_ => null));

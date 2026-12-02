@@ -50,6 +50,8 @@ Critério de saída: os quatro resultados registrados neste documento. Se o `Tex
 | --- | --- | --- |
 | 1. Visualizador com NVDA | Validado com NVDA | `prototipos/visualizador`, com SDK .NET 10.0.404. |
 | 2. Anúncio por notificação UIA | Validado com NVDA | Botão Simular conclusão do build, atalhos e abertura de arquivo. |
+| 3. Script de sincronização | Validado | Ver a execução de referência no contrato abaixo. |
+| 4. Prova de conceito da JDI | Validado com aplicação Java simples e Spring Boot | `prototipos/jdi`; depuração local com Corretto 21.0.12 e Spring Boot 3.5.10. |
 
 **Escuta com NVDA.** Realizada pelo usuário em 2 de dezembro de 2026, seguindo o roteiro abaixo:
 
@@ -66,8 +68,6 @@ Critério de saída: os quatro resultados registrados neste documento. Se o `Tex
 A notificação funciona quando o foco já está estável, como no botão e nos atalhos. Na abertura, ela foi disparada junto com a ativação da janela e a mudança de foco, e o NVDA descartou a mensagem ao anunciar o foco. Regra para a fase 1: anúncios que acompanham uma mudança de foco são disparados depois que o foco se estabiliza.
 
 Na nova escuta, com o anúncio adiado para a prioridade `ApplicationIdle` do dispatcher, o NVDA falou `aberto, N linhas` ao iniciar o protótipo e depois do Ctrl+O. O texto de ajuda com os atalhos é lido quando o foco volta à janela, comportamento padrão do NVDA para a descrição do controle focado.
-| 3. Script de sincronização | Validado | Ver a execução de referência no contrato abaixo. |
-| 4. Prova de conceito da JDI | Validado com aplicação Java simples | `prototipos/jdi`, executado em 2 de dezembro de 2026 com Amazon Corretto 21.0.12. |
 
 **Protótipo do visualizador.** `TextBox` somente leitura com margem de números de linha desenhada fora da árvore de acessibilidade, Ctrl+O, Ctrl+G, Ctrl+L para linha, coluna e breakpoint, F9, Ctrl+1 e Ctrl+2 para alternar entre Código e Saída, saída acrescentada a cada 3 segundos e anúncios por `RaiseNotificationEvent`, repetidos no campo Último status.
 
@@ -79,7 +79,7 @@ Verificação automatizada pela UI Automation em 2 de dezembro de 2026:
 - O campo Último status e o controle de abas vieram sem nome. O `Target` de um `Label` não preencheu o nome do campo, então os nomes passaram a ser definidos com `AutomationProperties.Name`. Na fase 1, todo campo precisa de nome explícito.
 - Os rótulos com tecla de acesso expõem um filho Text com o sublinhado literal, como `Último _status:`. A escuta com NVDA deve confirmar se o modo de navegação lê o sublinhado.
 
-O SDK .NET 10.0.404 está instalado para todos os usuários pelo `winget`, em `C:\Program Files\dotnet`, que já está no `PATH`. Para testar com duplo clique, `dotnet publish prototipos\visualizador -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o prototipos\visualizador\publicacao` gera um único `Visualizador.exe`, que abre `AplicacaoDeExemplo.java` quando não recebe arquivo. A distribuição final é self-contained e não depende dessa instalação.
+O SDK .NET 10.0.404 está instalado para todos os usuários pelo `winget`, em `C:\Program Files\dotnet`, que já está no `PATH`. Para testar com duplo clique, `dotnet publish prototipos\visualizador -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o prototipos\visualizador\publicacao` gera `Visualizador.exe` e coloca `AplicacaoDeExemplo.java` e o PDB na mesma pasta. Sem argumento de linha de comando, o executável abre o exemplo dessa pasta. A distribuição final é self-contained e não depende dessa instalação.
 
 Roteiro de escuta com NVDA:
 
@@ -106,7 +106,7 @@ Achados para as fases 4 e 5:
 - As variáveis locais só aparecem quando o código é compilado com `-g`. Maven e Gradle fazem isso por padrão, mas o aplicativo deve avisar quando a JVM não fornecer essas informações.
 - Neste ambiente de execução do assistente, o `HttpServer` do JDK falhou ao criar o seletor NIO por uma restrição de sockets locais. Por isso, o exemplo usa `ServerSocket`. O teste com Spring Boot, que usa NIO, precisa ser feito na sessão normal do usuário.
 
-**Pendências do item 4.** Repetir o roteiro com um Spring Boot real, que exige Maven ou Gradle, ausentes nesta máquina.
+**Repetição com Spring Boot.** Foi usado um endpoint HTTP em Spring Boot 3.5.10, com Java 21 e portas HTTP e JDWP restritas ao loopback. A requisição parou no breakpoint do endpoint. O depurador exibiu a pilha e a variável local, avançou uma linha e se desconectou. A requisição em andamento e uma segunda requisição terminaram com a resposta esperada. Em execução separada, a aplicação Java de exemplo foi compilada sem a tabela de variáveis locais. O depurador informou a ausência dos dados e completou os passos de navegação e desconexão.
 
 ## Contrato do build-copilot-context.ps1
 
@@ -274,6 +274,43 @@ Verificação pela UI Automation com uma cópia do aplicativo: foco inicial no r
 
 - Pendente de escuta com NVDA: anúncio da aba ao usar Ctrl+1 a Ctrl+4 e leitura da caixa Repositório selecionado.
 
+### Menu de build com Maven e Gradle
+
+Branch `feature/menu-de-build`, a pedido do usuário. O comando de build livre deu lugar a ações fixas, executadas pelo wrapper do repositório:
+
+| Ação | Maven, `mvnw.cmd` | Gradle, `gradlew.bat` |
+| --- | --- | --- |
+| Clean install | `-B clean install` | `--console=plain clean build` |
+| Install | `-B install` | `--console=plain build` |
+| Build detalhado | `-B -e -X install` | `--console=plain --info --stacktrace build` |
+| Testes | `-B test` | `--console=plain test` |
+| Testes detalhados | `-B -e -DtrimStackTrace=false -Dsurefire.useFile=false test` | `--console=plain --info --stacktrace test` |
+| Testar uma classe | `-B [-pl ./<módulo>] -Dtest=<classe> -Dsurefire.failIfNoSpecifiedTests=true test` | `--console=plain :<projeto registrado>:test --tests <classe>` |
+
+- A ferramenta é detectada pelo `mvnw.cmd` ou `gradlew.bat` na raiz, com o Maven tendo prioridade quando os dois existem. Os botões Maven e Gradle da aba gravam a escolha no cadastro, no campo `ferramentaDeBuild`. Cadastros antigos com `comandoDeBuild` continuam sendo lidos, e o campo é ignorado.
+- As classes de teste vêm de `git ls-files`, em `src/test/java` e `src/test/kotlin`, com nome terminado em `Test`, `Tests`, `IT` ou `TestCase`. O diálogo filtra por nome, Seta para baixo leva à lista e Enter testa a escolhida. No Maven, a ação seleciona o módulo com `-pl` quando necessário e exige que Surefire encontre a classe. No Gradle, um script de inicialização temporário consulta o diretório de cada projeto registrado nos settings e seleciona somente a tarefa `test` do projeto que contém a classe.
+- As mensagens começam pelo resultado, como `Sucesso: clean install de servico.` e `Falha: testes de servico, código 1.`, e a situação do build mostra o último comando e a ferramenta.
+- Não há mais `mvn` ou `gradle` do PATH como alternativa: sem o wrapper da ferramenta escolhida, o build avisa e não inicia.
+
+Verificação pela UI Automation com um repositório de teste e wrappers que só ecoam os argumentos: Maven detectado e marcado; clean install com sucesso; testes com falha e causa anunciada; diálogo com foco no filtro, filtro por `regra`, seta para a lista e Enter executando `-Dtest=br.demo.RegraIT`; foco de volta a Testar uma classe; escolha do Gradle anunciada, gravada no cadastro e usada no install seguinte.
+
+**Correção feita durante a verificação:** o aplicativo fechava ao abrir a aba Build, porque o CommunityToolkit lança exceção quando um comando com parâmetro de tipo valor recebe `null` antes de o `CommandParameter` ser aplicado. O parâmetro da ação passou a ser anulável.
+
+- Pendente com o usuário: escuta com NVDA da aba Build e do diálogo de classe de teste, e um build real com Maven e com Gradle.
+- No teste de classe, o Gradle exige um projeto inequívoco para o diretório encontrado. O seletor usa os projetos registrados no build principal.
+- No Maven, o teste de uma classe usa `-pl` sem `-am`. Quando o módulo depende de outros módulos do projeto, rode Install antes, para que as dependências estejam atualizadas no repositório local. O comando pede que o Surefire encontre a classe, mas não garante a execução se o projeto configurar `skipTests`.
+
+### Revisão independente integrada
+
+O relatório `docs/relatorio-de-revisao.txt` revisou as branches da fase 0 ao menu de build. As correções da cópia consolidada foram trazidas para `feature/menu-de-build`, com estes ajustes combinados com o usuário:
+
+- **Script 4.0.2.** As proteções novas mudaram o conteúdo do script, então a versão passou a 4.0.2 para identificar o script distribuído. A validação da raiz Git passou para antes da criação da pasta de saída e da gravação do `owner.json`, para que uma execução manual apontando para uma subpasta falhe sem associar o destino à origem errada. O `owner.json` fica na raiz do destino no OneDrive, fora de `published`, a pasta usada pelo Copilot. A mesma alteração precisa chegar à cópia oficial do script.
+- **Navegação.** Os botões Voltar ao repositório sugeridos pela revisão não foram adotados. Ctrl+1 passou a levar o foco ao repositório selecionado, ou à lista quando ela estiver vazia, em vez do cabeçalho da aba. Alt+P continua focando a caixa Repositório selecionado.
+- **Cópia de segurança.** Gravidade média: depois de uma recuperação, a gravação seguinte substituía a cópia válida `.bak` pelo arquivo corrompido. Os dados recuperados ficavam no arquivo principal, mas a redundância se perdia. A gravação agora preserva a cópia válida.
+- **Depuração.** O teste com Spring Boot encerra a pendência do protótipo JDI. A depuração integrada ao aplicativo ainda precisa de aceite próprio.
+
+- Pendente de escuta com NVDA: Ctrl+1 a Ctrl+4, com Ctrl+1 levando ao repositório selecionado.
+
 ## Fase 3: visualizador de código
 
 Branch: `feature/visualizador-de-codigo`
@@ -290,7 +327,7 @@ Branch: `feature/depurador-java`
 
 1. Projeto Maven com `AttachingConnector` em socket restrito a `127.0.0.1`.
 2. Protocolo JSON por linha. Comandos: `conectar`, `definirBreakpoint`, `removerBreakpoint`, `continuar`, `pausar`, `passarPor`, `entrar`, `sair`, `obterPilha`, `obterVariaveis`, `expandirObjeto` e `desconectar`. Eventos: `conectado`, `breakpointAtivo`, `breakpointPendente`, `breakpointIndisponivel`, `parado`, `retomado` e `desconectado`.
-3. Breakpoints pendentes com `ClassPrepareRequest`, convertendo o arquivo para o nome da classe a partir da declaração `package` e incluindo classes internas.
+3. Breakpoints pendentes com `ClassPrepareRequest.addSourceNameFilter`. Use o nome do arquivo no filtro e confirme o caminho do fonte para distinguir arquivos homônimos. Considere as classes internas e as demais classes declaradas no mesmo arquivo.
 4. Variáveis de objetos expandidas sob demanda por identificador de objeto, sem enviar a árvore inteira.
 5. Testes JUnit com uma aplicação Java de exemplo iniciada em modo debug.
 

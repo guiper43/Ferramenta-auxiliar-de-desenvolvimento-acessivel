@@ -1,4 +1,5 @@
 using AuxiliarDesenvolvimento.Aplicacao;
+using AuxiliarDesenvolvimento.Aplicacao.Builds;
 using AuxiliarDesenvolvimento.Aplicacao.Execucoes;
 using AuxiliarDesenvolvimento.Aplicacao.Repositorios;
 using AuxiliarDesenvolvimento.App.Servicos;
@@ -16,6 +17,13 @@ public sealed partial class ExecucoesViewModel : ObservableObject
     private readonly IDialogos dialogos;
     private readonly Notificador notificador;
     private Guid? idSelecionado;
+    private bool atualizandoFerramenta;
+
+    [ObservableProperty]
+    private bool usaMaven;
+
+    [ObservableProperty]
+    private bool usaGradle;
 
     [ObservableProperty]
     private string situacaoDoBuild = string.Empty;
@@ -59,25 +67,29 @@ public sealed partial class ExecucoesViewModel : ObservableObject
         ScriptDeSincronizacao = script.Descrever();
         if (idSelecionado is not { } id || cadastro.Buscar(id) is not { } repositorio)
         {
+            MostrarFerramenta(null);
             SituacaoDoBuild = "Nenhum repositório selecionado.";
             SituacaoDaSincronizacao = "Nenhum repositório selecionado.";
             return;
         }
 
-        var comando = repositorio.ComandoDeBuild is null ? "comando não configurado" : $"comando {repositorio.ComandoDeBuild}";
-        SituacaoDoBuild = $"{Descrever(central.Obter(id, TipoDeExecucao.Build), "Build não executado nesta sessão.")} Configuração: {comando}.";
+        var ferramenta = CentralDeExecucoes.FerramentaDe(repositorio);
+        MostrarFerramenta(ferramenta);
+        var build = central.Obter(id, TipoDeExecucao.Build);
+        var ultimoComando = build?.Comando is { } comando ? $" Comando: {comando}." : string.Empty;
+        SituacaoDoBuild = $"{Descrever(build, "Nenhum build executado nesta sessão.")}{ultimoComando} Ferramenta: {DescreverFerramenta(repositorio, ferramenta)}";
         SituacaoDaSincronizacao = $"{Descrever(central.Obter(id, TipoDeExecucao.Sincronizacao), "Sincronização não executada nesta sessão.")} Destino: {DescreverDestino(repositorio)}";
     }
 
     [RelayCommand(AllowConcurrentExecutions = true)]
-    private async Task ExecutarBuildAsync()
+    private async Task ExecutarBuildAsync(AcaoDeBuild? acao)
     {
-        if (Selecionado() is not { } repositorio)
+        if (acao is null || Selecionado() is not { } repositorio)
         {
             return;
         }
 
-        await InformarResultadoAsync(() => central.ExecutarBuildAsync(repositorio));
+        await InformarResultadoAsync(() => central.ExecutarBuildAsync(repositorio, acao.Value));
     }
 
     [RelayCommand(AllowConcurrentExecutions = true)]
@@ -92,34 +104,63 @@ public sealed partial class ExecucoesViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void Cancelar()
+    private void CancelarBuild() => Cancelar(TipoDeExecucao.Build);
+
+    [RelayCommand]
+    private void CancelarSincronizacao() => Cancelar(TipoDeExecucao.Sincronizacao);
+
+    private void Cancelar(TipoDeExecucao tipo)
     {
         if (Selecionado() is { } repositorio)
         {
-            notificador.Informar(central.Cancelar(repositorio.Id).Mensagem);
+            notificador.Informar(central.Cancelar(repositorio.Id, tipo).Mensagem);
         }
     }
 
-    [RelayCommand]
-    private async Task ConfigurarBuildAsync()
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private async Task TestarClasseAsync()
     {
         if (Selecionado() is not { } repositorio)
         {
             return;
         }
 
-        var comando = dialogos.PedirTexto(
-            $"Comando de build de {repositorio.NomeOriginal}",
-            "_Comando de build:",
-            repositorio.ComandoDeBuild,
-            "Executado pelo cmd.exe na raiz do repositório, por exemplo gradlew.bat build ou mvn -B package. Deixe vazio para remover.");
-        if (comando is null)
+        ClasseDeTeste? classe = null;
+        await ExecutarComTratamentoAsync(async () =>
         {
-            notificador.Informar("Comando de build não alterado.");
+            var classes = await central.ListarClassesDeTesteAsync(repositorio);
+            if (classes.Count == 0)
+            {
+                notificador.Informar($"Nenhuma classe de teste foi encontrada em src/test/java ou src/test/kotlin de {repositorio.NomeOriginal}.");
+                return;
+            }
+
+            if (idSelecionado != repositorio.Id)
+            {
+                return;
+            }
+
+            classe = dialogos.EscolherClasseDeTeste(repositorio.NomeOriginal, classes);
+            if (classe is null)
+            {
+                notificador.Informar("Teste de classe cancelado.");
+            }
+        });
+
+        if (classe is not null)
+        {
+            await InformarResultadoAsync(() => central.ExecutarBuildAsync(repositorio, AcaoDeBuild.TesteDeClasse, classe));
+        }
+    }
+
+    private async Task EscolherFerramentaAsync(FerramentaDeBuild ferramenta)
+    {
+        if (atualizandoFerramenta || Selecionado() is not { } repositorio || repositorio.FerramentaDeBuild == ferramenta)
+        {
             return;
         }
 
-        await ExecutarComTratamentoAsync(async () => notificador.Informar((await cadastro.AlterarComandoDeBuildAsync(repositorio.Id, comando)).Mensagem));
+        await ExecutarComTratamentoAsync(async () => notificador.Informar((await cadastro.AlterarFerramentaDeBuildAsync(repositorio.Id, ferramenta)).Mensagem));
         AtualizarSituacoes();
     }
 
@@ -129,6 +170,12 @@ public sealed partial class ExecucoesViewModel : ObservableObject
         if (dialogos.EscolherScript("Escolha a nova versão do build-copilot-context.ps1") is not { } caminho)
         {
             notificador.Informar("Script de sincronização não alterado.");
+            return;
+        }
+
+        if (central.HaSincronizacaoEmAndamento)
+        {
+            notificador.Informar("Aguarde o fim da sincronização antes de instalar outra versão do script.");
             return;
         }
 
@@ -188,9 +235,40 @@ public sealed partial class ExecucoesViewModel : ObservableObject
         return null;
     }
 
+    partial void OnUsaMavenChanged(bool value)
+    {
+        if (value)
+        {
+            _ = EscolherFerramentaAsync(FerramentaDeBuild.Maven);
+        }
+    }
+
+    partial void OnUsaGradleChanged(bool value)
+    {
+        if (value)
+        {
+            _ = EscolherFerramentaAsync(FerramentaDeBuild.Gradle);
+        }
+    }
+
+    private void MostrarFerramenta(FerramentaDeBuild? ferramenta)
+    {
+        atualizandoFerramenta = true;
+        UsaMaven = ferramenta == FerramentaDeBuild.Maven;
+        UsaGradle = ferramenta == FerramentaDeBuild.Gradle;
+        atualizandoFerramenta = false;
+    }
+
+    private static string DescreverFerramenta(Repositorio repositorio, FerramentaDeBuild? ferramenta) => ferramenta switch
+    {
+        null => "nenhum mvnw.cmd ou gradlew.bat na raiz. Escolha Maven ou Gradle.",
+        _ when repositorio.FerramentaDeBuild is null => $"{ferramenta}, detectado pelo {ComandosDeBuild.Wrapper(ferramenta.Value)}.",
+        _ => $"{ferramenta}, com o {ComandosDeBuild.Wrapper(ferramenta.Value)}.",
+    };
+
     private string DescreverDestino(Repositorio repositorio)
     {
-        var destino = publicacao.DestinoDe(repositorio.NomeOriginal);
+        var destino = publicacao.DestinoDe(repositorio.NomeOriginal, repositorio.CaminhoLocal);
         return destino.Sucesso ? $"{destino.Valor}." : destino.Mensagem;
     }
 

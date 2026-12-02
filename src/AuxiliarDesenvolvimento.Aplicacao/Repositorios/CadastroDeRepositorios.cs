@@ -1,3 +1,5 @@
+using AuxiliarDesenvolvimento.Aplicacao.Builds;
+
 namespace AuxiliarDesenvolvimento.Aplicacao.Repositorios;
 
 public sealed record PropostaDeCadastro(string Raiz, string? NomeDetectado, int TamanhoDoHash, VerificacaoDaOrigem Origem);
@@ -7,33 +9,33 @@ public sealed class CadastroDeRepositorios(
     IGitRepositoryInfo git,
     PublicacaoDoContextPath publicacao)
 {
+    private readonly SemaphoreSlim acesso = new(1, 1);
     private List<Repositorio> repositorios = [];
 
     public IReadOnlyList<Repositorio> Repositorios => repositorios;
 
     public Repositorio? Buscar(Guid id) => repositorios.FirstOrDefault(repositorio => repositorio.Id == id);
 
-    public async Task<Resultado> AlterarComandoDeBuildAsync(Guid id, string? comando, CancellationToken cancelamento = default)
-    {
-        if (Buscar(id) is not { } atual)
+    public Task<Resultado> AlterarFerramentaDeBuildAsync(Guid id, FerramentaDeBuild ferramenta, CancellationToken cancelamento = default) =>
+        ComAcessoExclusivoAsync(async () =>
         {
-            return Resultado.Falha("O repositório não está mais cadastrado.");
-        }
+            if (Buscar(id) is not { } atual)
+            {
+                return Resultado.Falha("O repositório não está mais cadastrado.");
+            }
 
-        var comandoAjustado = string.IsNullOrWhiteSpace(comando) ? null : comando.Trim();
-        var alterado = atual with { ComandoDeBuild = comandoAjustado };
-        await SalvarAsync([.. repositorios.Select(repositorio => repositorio.Id == id ? alterado : repositorio)], cancelamento);
-        return Resultado.Ok(comandoAjustado is null
-            ? $"Comando de build de {atual.NomeOriginal} removido."
-            : $"Comando de build de {atual.NomeOriginal} definido como {comandoAjustado}.");
-    }
+            var alterado = atual with { FerramentaDeBuild = ferramenta };
+            await SalvarAsync([.. repositorios.Select(repositorio => repositorio.Id == id ? alterado : repositorio)], cancelamento);
+            return Resultado.Ok($"{atual.NomeOriginal} vai usar {ferramenta}, com o {ComandosDeBuild.Wrapper(ferramenta)}.");
+        }, cancelamento);
 
-    public async Task<bool> CarregarAsync(CancellationToken cancelamento = default)
-    {
-        var carregado = await repositorioStore.CarregarAsync(cancelamento);
-        repositorios = [.. carregado.Repositorios];
-        return carregado.RecuperadoDaCopia;
-    }
+    public Task<bool> CarregarAsync(CancellationToken cancelamento = default) =>
+        ComAcessoExclusivoAsync(async () =>
+        {
+            var carregado = await repositorioStore.CarregarAsync(cancelamento);
+            repositorios = [.. carregado.Repositorios];
+            return carregado.RecuperadoDaCopia;
+        }, cancelamento);
 
     public async Task<Resultado<PropostaDeCadastro>> AnalisarPastaAsync(string pasta, CancellationToken cancelamento = default)
     {
@@ -65,15 +67,13 @@ public sealed class CadastroDeRepositorios(
 
     public Resultado<string> CalcularDestino(PropostaDeCadastro proposta, string nomeOriginal)
     {
-        if (!NomeOriginal.EhValido(nomeOriginal))
+        var calculado = publicacao.DestinoDe(nomeOriginal, proposta.Raiz);
+        if (!calculado.Sucesso)
         {
-            return Resultado<string>.Falha("Digite um nome original que possa ser usado como nome de pasta.");
+            return calculado;
         }
 
-        if (publicacao.DestinoDe(nomeOriginal) is not { Sucesso: true, Valor: { } destino })
-        {
-            return Resultado<string>.Falha(PublicacaoDoContextPath.OneDriveNaoEncontrado);
-        }
+        var destino = calculado.Valor!;
 
         if (LimitesDeCaminho.ValidarDestino(destino, proposta.TamanhoDoHash) is { } erro)
         {
@@ -88,71 +88,74 @@ public sealed class CadastroDeRepositorios(
         return Resultado<string>.Ok(destino, destino);
     }
 
-    public async Task<Resultado<Repositorio>> AdicionarAsync(
+    public Task<Resultado<Repositorio>> AdicionarAsync(
         PropostaDeCadastro proposta,
         string nomeOriginal,
-        CancellationToken cancelamento = default)
-    {
-        if (BuscarPorCaminho(proposta.Raiz) is { } existente)
+        CancellationToken cancelamento = default) =>
+        ComAcessoExclusivoAsync(async () =>
         {
-            return Resultado<Repositorio>.Falha($"Este repositório já está cadastrado como {existente.NomeOriginal}.");
-        }
+            if (BuscarPorCaminho(proposta.Raiz) is { } existente)
+            {
+                return Resultado<Repositorio>.Falha($"Este repositório já está cadastrado como {existente.NomeOriginal}.");
+            }
 
-        var destino = CalcularDestino(proposta, nomeOriginal);
-        if (!destino.Sucesso)
+            var destino = CalcularDestino(proposta, nomeOriginal);
+            if (!destino.Sucesso)
+            {
+                return Resultado<Repositorio>.Falha(destino.Mensagem);
+            }
+
+            var repositorio = new Repositorio(Guid.NewGuid(), nomeOriginal, proposta.Raiz, null, ConfiguracaoDeDebug.Padrao);
+            await SalvarAsync([.. repositorios, repositorio], cancelamento);
+            return Resultado<Repositorio>.Ok(
+                repositorio,
+                Juntar($"Repositório {nomeOriginal} cadastrado.", proposta.Origem.DescreverAviso()));
+        }, cancelamento);
+
+    public Task<Resultado> RemoverAsync(Guid id, CancellationToken cancelamento = default) =>
+        ComAcessoExclusivoAsync(async () =>
         {
-            return Resultado<Repositorio>.Falha(destino.Mensagem);
-        }
+            if (Buscar(id) is not { } repositorio)
+            {
+                return Resultado.Falha("O repositório não está mais cadastrado.");
+            }
 
-        var repositorio = new Repositorio(Guid.NewGuid(), nomeOriginal, proposta.Raiz, null, ConfiguracaoDeDebug.Padrao);
-        await SalvarAsync([.. repositorios, repositorio], cancelamento);
-        return Resultado<Repositorio>.Ok(
-            repositorio,
-            Juntar($"Repositório {nomeOriginal} cadastrado.", proposta.Origem.DescreverAviso()));
-    }
+            await SalvarAsync([.. repositorios.Where(candidato => candidato.Id != id)], cancelamento);
+            return Resultado.Ok($"Cadastro de {repositorio.NomeOriginal} removido. Nenhum arquivo foi apagado.");
+        }, cancelamento);
 
-    public async Task<Resultado> RemoverAsync(Guid id, CancellationToken cancelamento = default)
-    {
-        if (Buscar(id) is not { } repositorio)
+    public Task<Resultado<Repositorio>> LocalizarAsync(Guid id, string pasta, CancellationToken cancelamento = default) =>
+        ComAcessoExclusivoAsync(async () =>
         {
-            return Resultado.Falha("O repositório não está mais cadastrado.");
-        }
+            if (Buscar(id) is not { } atual)
+            {
+                return Resultado<Repositorio>.Falha("O repositório não está mais cadastrado.");
+            }
 
-        await SalvarAsync([.. repositorios.Where(candidato => candidato.Id != id)], cancelamento);
-        return Resultado.Ok($"Cadastro de {repositorio.NomeOriginal} removido. Nenhum arquivo foi apagado.");
-    }
+            var informacoes = await git.ObterAsync(pasta, cancelamento);
+            if (informacoes is null)
+            {
+                return Resultado<Repositorio>.Falha($"A pasta {pasta} não pertence a um repositório Git.");
+            }
 
-    public async Task<Resultado<Repositorio>> LocalizarAsync(Guid id, string pasta, CancellationToken cancelamento = default)
-    {
-        if (Buscar(id) is not { } atual)
-        {
-            return Resultado<Repositorio>.Falha("O repositório não está mais cadastrado.");
-        }
+            if (BuscarPorCaminho(informacoes.Raiz) is { } outro && outro.Id != id)
+            {
+                return Resultado<Repositorio>.Falha($"Esta pasta já está cadastrada como {outro.NomeOriginal}.");
+            }
 
-        var informacoes = await git.ObterAsync(pasta, cancelamento);
-        if (informacoes is null)
-        {
-            return Resultado<Repositorio>.Falha($"A pasta {pasta} não pertence a um repositório Git.");
-        }
+            var nomeDoRemoto = NomeOriginal.ExtrairDoRemoto(informacoes.UrlDoOrigin);
+            if (nomeDoRemoto is not null && !string.Equals(nomeDoRemoto, atual.NomeOriginal, StringComparison.OrdinalIgnoreCase))
+            {
+                return Resultado<Repositorio>.Falha($"A pasta escolhida é do repositório {nomeDoRemoto}, e não de {atual.NomeOriginal}.");
+            }
 
-        if (BuscarPorCaminho(informacoes.Raiz) is { } outro && outro.Id != id)
-        {
-            return Resultado<Repositorio>.Falha($"Esta pasta já está cadastrada como {outro.NomeOriginal}.");
-        }
-
-        var nomeDoRemoto = NomeOriginal.ExtrairDoRemoto(informacoes.UrlDoOrigin);
-        if (nomeDoRemoto is not null && !string.Equals(nomeDoRemoto, atual.NomeOriginal, StringComparison.OrdinalIgnoreCase))
-        {
-            return Resultado<Repositorio>.Falha($"A pasta escolhida é do repositório {nomeDoRemoto}, e não de {atual.NomeOriginal}.");
-        }
-
-        var origem = LimitesDeCaminho.VerificarOrigem(informacoes.Raiz, await git.ListarArquivosAsync(informacoes.Raiz, cancelamento));
-        var localizado = atual with { CaminhoLocal = informacoes.Raiz };
-        await SalvarAsync([.. repositorios.Select(repositorio => repositorio.Id == id ? localizado : repositorio)], cancelamento);
-        return Resultado<Repositorio>.Ok(
-            localizado,
-            Juntar($"Repositório {atual.NomeOriginal} localizado em {informacoes.Raiz}.", origem.DescreverAviso()));
-    }
+            var origem = LimitesDeCaminho.VerificarOrigem(informacoes.Raiz, await git.ListarArquivosAsync(informacoes.Raiz, cancelamento));
+            var localizado = atual with { CaminhoLocal = informacoes.Raiz };
+            await SalvarAsync([.. repositorios.Select(repositorio => repositorio.Id == id ? localizado : repositorio)], cancelamento);
+            return Resultado<Repositorio>.Ok(
+                localizado,
+                Juntar($"Repositório {atual.NomeOriginal} localizado em {informacoes.Raiz}.", origem.DescreverAviso()));
+        }, cancelamento);
 
     private Repositorio? BuscarPorCaminho(string caminho) =>
         repositorios.FirstOrDefault(repositorio => Caminhos.SaoIguais(repositorio.CaminhoLocal, caminho));
@@ -161,6 +164,19 @@ public sealed class CadastroDeRepositorios(
     {
         await repositorioStore.SalvarAsync(novosRepositorios, cancelamento);
         repositorios = novosRepositorios;
+    }
+
+    private async Task<T> ComAcessoExclusivoAsync<T>(Func<Task<T>> operacao, CancellationToken cancelamento)
+    {
+        await acesso.WaitAsync(cancelamento);
+        try
+        {
+            return await operacao();
+        }
+        finally
+        {
+            acesso.Release();
+        }
     }
 
     private static string Juntar(string mensagem, string? complemento) =>

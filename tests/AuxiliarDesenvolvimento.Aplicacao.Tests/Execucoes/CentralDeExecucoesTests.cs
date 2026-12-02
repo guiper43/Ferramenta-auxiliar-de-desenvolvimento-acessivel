@@ -1,3 +1,4 @@
+using AuxiliarDesenvolvimento.Aplicacao.Builds;
 using AuxiliarDesenvolvimento.Aplicacao.Execucoes;
 using AuxiliarDesenvolvimento.Aplicacao.Repositorios;
 using AuxiliarDesenvolvimento.Aplicacao.Tests.Repositorios;
@@ -6,8 +7,7 @@ namespace AuxiliarDesenvolvimento.Aplicacao.Tests.Execucoes;
 
 public sealed class CentralDeExecucoesTests : IDisposable
 {
-    private const string Raiz = @"C:\repos\servico";
-
+    private readonly string raiz = Directory.CreateTempSubdirectory("servico").FullName;
     private readonly GitSimulado git = new();
     private readonly ProcessoControlado build = new();
     private readonly ProcessoControlado sincronizacao = new();
@@ -17,32 +17,71 @@ public sealed class CentralDeExecucoesTests : IDisposable
     public CentralDeExecucoesTests()
     {
         File.WriteAllText(script, "Write-Host ok");
-        git.Adicionar(Raiz, Raiz, "https://github.com/empresa/servico.git");
+        File.WriteAllText(Path.Combine(raiz, ComandosDeBuild.WrapperDoGradle), string.Empty);
+        const string fonteDoTeste = "app/src/test/java/br/empresa/CalculoTest.java";
+        var caminhoDoTeste = Path.Combine(raiz, fonteDoTeste);
+        Directory.CreateDirectory(Path.GetDirectoryName(caminhoDoTeste)!);
+        File.WriteAllText(caminhoDoTeste, string.Empty);
+        git.Adicionar(raiz, raiz, "https://github.com/empresa/servico.git", 40, fonteDoTeste, "app/src/test/java/br/empresa/RemovidoTest.java");
         central = CriarCentral(@"C:\ctx");
     }
 
-    public void Dispose() => File.Delete(script);
+    public void Dispose()
+    {
+        File.Delete(script);
+        Directory.Delete(raiz, recursive: true);
+    }
 
     private CentralDeExecucoes CriarCentral(string? pastaDoOneDrive) =>
         new(build, sincronizacao, git, new PublicacaoDoContextPath(pastaDoOneDrive));
 
-    private static Repositorio Repositorio(string? comando = "gradlew.bat build") =>
-        new(Guid.NewGuid(), "servico", Raiz, comando, ConfiguracaoDeDebug.Padrao);
+    private Repositorio Repositorio(FerramentaDeBuild? ferramenta = null) =>
+        new(Guid.NewGuid(), "servico", raiz, ferramenta, ConfiguracaoDeDebug.Padrao);
 
     [Fact]
-    public async Task ExigeComandoDeBuild()
+    public async Task DetectaOGradlePeloWrapperEMontaOComando()
     {
-        var resultado = await central.ExecutarBuildAsync(Repositorio(comando: null));
+        var tarefa = central.ExecutarBuildAsync(Repositorio(), AcaoDeBuild.Testes);
+        build.Terminar(ResultadoDoProcesso.Encerrado(0));
+        var resultado = await tarefa;
+
+        Assert.Equal("gradlew.bat --console=plain test", build.UltimoComando!.Texto);
+        Assert.Equal("Sucesso: testes de servico.", resultado.Mensagem);
+    }
+
+    [Fact]
+    public async Task RecusaFerramentaSemWrapperNaRaiz()
+    {
+        var resultado = await central.ExecutarBuildAsync(Repositorio(FerramentaDeBuild.Maven), AcaoDeBuild.Install);
 
         Assert.False(resultado.Sucesso);
-        Assert.Contains("Configure o comando de build", resultado.Mensagem);
+        Assert.Contains("mvnw.cmd não foi encontrado", resultado.Mensagem);
         Assert.Equal(0, build.Chamadas);
+    }
+
+    [Fact]
+    public async Task ExigeEscolhaQuandoNaoHaWrapper()
+    {
+        File.Delete(Path.Combine(raiz, ComandosDeBuild.WrapperDoGradle));
+
+        var resultado = await central.ExecutarBuildAsync(Repositorio(), AcaoDeBuild.Install);
+
+        Assert.False(resultado.Sucesso);
+        Assert.Contains("Escolha Maven ou Gradle", resultado.Mensagem);
+    }
+
+    [Fact]
+    public async Task ListaAsClassesDeTesteDoRepositorio()
+    {
+        var classes = await central.ListarClassesDeTesteAsync(Repositorio());
+
+        Assert.Equal([new ClasseDeTeste("br.empresa.CalculoTest", "app")], classes);
     }
 
     [Fact]
     public async Task RecusaRepositorioComPastaAusente()
     {
-        var resultado = await central.ExecutarBuildAsync(Repositorio() with { CaminhoLocal = @"C:\sumiu" });
+        var resultado = await central.ExecutarBuildAsync(Repositorio() with { CaminhoLocal = @"C:\sumiu" }, AcaoDeBuild.CleanInstall);
 
         Assert.False(resultado.Sucesso);
         Assert.Contains("Use Localizar repositório", resultado.Mensagem);
@@ -56,7 +95,7 @@ public sealed class CentralDeExecucoesTests : IDisposable
         central.ExecucaoConcluida += (_, execucao) => eventos.Add($"concluida {execucao.Resumo.Situacao}");
         var repositorio = Repositorio();
 
-        var tarefa = central.ExecutarBuildAsync(repositorio);
+        var tarefa = central.ExecutarBuildAsync(repositorio, AcaoDeBuild.CleanInstall);
         var emAndamento = central.Obter(repositorio.Id, TipoDeExecucao.Build)!;
         build.Escrever("BUILD SUCCESSFUL");
         build.Terminar(ResultadoDoProcesso.Encerrado(0));
@@ -65,29 +104,62 @@ public sealed class CentralDeExecucoesTests : IDisposable
         Assert.True(resultado.Sucesso);
         Assert.Same(emAndamento, resultado.Valor);
         Assert.Equal("BUILD SUCCESSFUL", resultado.Valor!.Linhas.Single().Texto);
-        Assert.Equal(["iniciada build de servico", "concluida Concluida"], eventos);
+        Assert.Equal(["iniciada clean install de servico", "concluida Concluida"], eventos);
     }
 
     [Fact]
     public async Task ImpedeSegundaExecucaoSimultaneaDoMesmoTipo()
     {
         var repositorio = Repositorio();
-        var primeira = central.ExecutarBuildAsync(repositorio);
+        var primeira = central.ExecutarBuildAsync(repositorio, AcaoDeBuild.CleanInstall);
 
-        var segunda = await central.ExecutarBuildAsync(repositorio);
+        var segunda = await central.ExecutarBuildAsync(repositorio, AcaoDeBuild.CleanInstall);
         build.Terminar(ResultadoDoProcesso.Encerrado(0));
         await primeira;
 
         Assert.False(segunda.Sucesso);
-        Assert.Contains("já está em execução", segunda.Mensagem);
+        Assert.Contains("Já existe um build em execução", segunda.Mensagem);
         Assert.Equal(1, build.Chamadas);
+    }
+
+    [Fact]
+    public async Task ComValidacoesAoMesmoTempoApenasUmBuildInicia()
+    {
+        var repositorio = Repositorio();
+        var liberarGit = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        git.AntesDeObterAsync = () => liberarGit.Task;
+
+        var primeira = central.ExecutarBuildAsync(repositorio, AcaoDeBuild.Testes);
+        var segunda = central.ExecutarBuildAsync(repositorio, AcaoDeBuild.Testes);
+        liberarGit.SetResult();
+        var recusada = await (await Task.WhenAny(primeira, segunda).WaitAsync(TimeSpan.FromSeconds(5)));
+        build.Terminar(ResultadoDoProcesso.Encerrado(0));
+        var resultados = await Task.WhenAll(primeira, segunda);
+
+        Assert.False(recusada.Sucesso);
+        Assert.Single(resultados, resultado => resultado.Sucesso);
+        Assert.Equal(1, build.Chamadas);
+    }
+
+    [Fact]
+    public async Task CancelarBuildNaoCancelaSincronizacaoDoMesmoRepositorio()
+    {
+        var repositorio = Repositorio();
+        var buildEmCurso = central.ExecutarBuildAsync(repositorio, AcaoDeBuild.Testes);
+        var sincronizacaoEmCurso = central.SincronizarAsync(repositorio, script);
+
+        Assert.True(central.Cancelar(repositorio.Id, TipoDeExecucao.Build).Sucesso);
+        Assert.Equal(SituacaoDaExecucao.Cancelada, (await buildEmCurso).Valor!.Resumo.Situacao);
+        Assert.Equal(TipoDeExecucao.Sincronizacao, central.EmAndamento(repositorio.Id).Single().Tipo);
+        sincronizacao.Terminar(ResultadoDoProcesso.Encerrado(0));
+        Assert.Equal(SituacaoDaExecucao.Concluida, (await sincronizacaoEmCurso).Valor!.Resumo.Situacao);
     }
 
     [Fact]
     public async Task BuildESincronizacaoTemEstadosProprios()
     {
         var repositorio = Repositorio();
-        var tarefaDoBuild = central.ExecutarBuildAsync(repositorio);
+        var tarefaDoBuild = central.ExecutarBuildAsync(repositorio, AcaoDeBuild.CleanInstall);
         var tarefaDaSincronizacao = central.SincronizarAsync(repositorio, script);
 
         Assert.Equal(2, central.EmAndamento(repositorio.Id).Count);
@@ -103,7 +175,7 @@ public sealed class CentralDeExecucoesTests : IDisposable
     public async Task CancelaAsExecucoesDoRepositorio()
     {
         var repositorio = Repositorio();
-        var tarefa = central.ExecutarBuildAsync(repositorio);
+        var tarefa = central.ExecutarBuildAsync(repositorio, AcaoDeBuild.CleanInstall);
 
         var cancelamento = central.Cancelar(repositorio.Id);
         var resultado = await tarefa;
@@ -176,12 +248,17 @@ public sealed class CentralDeExecucoesTests : IDisposable
 
         public string? UltimoDestino { get; private set; }
 
+        public ComandoDeBuild? UltimoComando { get; private set; }
+
         public void Escrever(string texto) => saida!.Report(new LinhaDeSaida(texto, false));
 
         public void Terminar(ResultadoDoProcesso resultado) => termino.TrySetResult(resultado);
 
-        public Task<ResultadoDoProcesso> ExecutarAsync(Repositorio repositorio, IProgress<LinhaDeSaida> saidaDoProcesso, CancellationToken cancelamento) =>
-            Iniciar(saidaDoProcesso, cancelamento);
+        public Task<ResultadoDoProcesso> ExecutarAsync(string raiz, ComandoDeBuild comando, IProgress<LinhaDeSaida> saidaDoProcesso, CancellationToken cancelamento)
+        {
+            UltimoComando = comando;
+            return Iniciar(saidaDoProcesso, cancelamento);
+        }
 
         public Task<ResultadoDoProcesso> SincronizarAsync(Repositorio repositorio, string caminhoDoScript, string destino, IProgress<LinhaDeSaida> saidaDoProcesso, CancellationToken cancelamento)
         {

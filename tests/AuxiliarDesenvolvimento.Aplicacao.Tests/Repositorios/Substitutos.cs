@@ -35,8 +35,17 @@ internal sealed class GitSimulado : IGitRepositoryInfo
         arquivos[raiz] = arquivosRelativos;
     }
 
-    public Task<InformacoesDoGit?> ObterAsync(string pasta, CancellationToken cancelamento = default) =>
-        Task.FromResult(repositorios.GetValueOrDefault(pasta));
+    public Func<Task>? AntesDeObterAsync { get; set; }
+
+    public async Task<InformacoesDoGit?> ObterAsync(string pasta, CancellationToken cancelamento = default)
+    {
+        if (AntesDeObterAsync is { } antes)
+        {
+            await antes();
+        }
+
+        return repositorios.GetValueOrDefault(pasta);
+    }
 
     public Task<IReadOnlyList<string>> ListarArquivosAsync(string raiz, CancellationToken cancelamento = default) =>
         Task.FromResult(arquivos.GetValueOrDefault(raiz) ?? []);

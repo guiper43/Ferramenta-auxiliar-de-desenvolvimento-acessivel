@@ -1,10 +1,12 @@
+using AuxiliarDesenvolvimento.Aplicacao.Builds;
+
 namespace AuxiliarDesenvolvimento.Aplicacao.Repositorios;
 
 public sealed record Repositorio(
     Guid Id,
     string NomeOriginal,
     string CaminhoLocal,
-    string? ComandoDeBuild,
+    FerramentaDeBuild? FerramentaDeBuild,
     ConfiguracaoDeDebug ConfiguracaoDeDebug);
 
 public sealed record ConfiguracaoDeDebug(int Porta)

@@ -21,6 +21,7 @@ public partial class MainWindow : Window
         geradorDeSaida = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
         geradorDeSaida.Tick += (_, _) => AcrescentarSaida();
         geradorDeSaida.Start();
+        Closed += (_, _) => geradorDeSaida.Stop();
         Loaded += (_, _) => AbrirArquivoInicial();
     }
 
@@ -28,7 +29,8 @@ public partial class MainWindow : Window
     {
         var argumentos = Environment.GetCommandLineArgs();
         var arquivoDeExemplo = Path.Combine(AppContext.BaseDirectory, "AplicacaoDeExemplo.java");
-        if (argumentos.Length > 1 && File.Exists(argumentos[1]))
+        Editor.Text = "Nenhum arquivo aberto. Pressione Ctrl+O para abrir um arquivo.";
+        if (argumentos.Length > 1)
         {
             AbrirArquivo(argumentos[1]);
         }
@@ -36,23 +38,30 @@ public partial class MainWindow : Window
         {
             AbrirArquivo(arquivoDeExemplo);
         }
-        else
-        {
-            Editor.Text = "Nenhum arquivo aberto. Pressione Ctrl+O para abrir um arquivo.";
-        }
 
         Editor.Focus();
     }
 
     private void AbrirArquivo(string caminho)
     {
-        Editor.Text = File.ReadAllText(caminho);
+        string conteudo;
+        try
+        {
+            conteudo = File.ReadAllText(caminho);
+        }
+        catch (Exception excecao) when (excecao is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            anunciador.AnunciarAposEstabilizarFoco(() => $"Não foi possível abrir o arquivo. {excecao.Message}");
+            return;
+        }
+
+        Editor.Text = conteudo;
         Editor.CaretIndex = 0;
         Margem.LinhasComBreakpoint.Clear();
         var nome = Path.GetFileName(caminho);
         AutomationProperties.SetName(Editor, $"Código: {nome}");
         Title = $"{nome} - Protótipo do visualizador de código";
-        anunciador.AnunciarAposEstabilizarFoco($"{nome} aberto, {Editor.LineCount} linhas.");
+        anunciador.AnunciarAposEstabilizarFoco(() => $"{nome} aberto, {Editor.LineCount} linhas.");
     }
 
     private void TratarAtalho(object sender, KeyEventArgs e)

@@ -6,6 +6,7 @@ import com.sun.jdi.ReferenceType;
 import com.sun.jdi.StackFrame;
 import com.sun.jdi.ThreadReference;
 import com.sun.jdi.Value;
+import com.sun.jdi.VMDisconnectedException;
 import com.sun.jdi.VirtualMachine;
 import com.sun.jdi.connect.AttachingConnector;
 import com.sun.jdi.connect.Connector;
@@ -48,17 +49,27 @@ public class ProvaDeConceitoJdi {
             linhas.add(Integer.parseInt(args[indice]));
         }
 
-        if (!InetAddress.getByName(host).isLoopbackAddress()) {
+        InetAddress endereco = InetAddress.getByName(host);
+        if (!endereco.isLoopbackAddress()) {
             System.out.println("recusado: " + host + " nao e um endereco de loopback");
             return;
         }
 
         long inicio = System.nanoTime();
-        VirtualMachine maquinaVirtual = conectar(host, porta);
-        System.out.printf("conectado: %s %s em %d ms%n", maquinaVirtual.name(), maquinaVirtual.version(),
-                TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - inicio));
-
-        new ProvaDeConceitoJdi(maquinaVirtual, arquivoFonte, linhas).executar();
+        VirtualMachine maquinaVirtual = conectar(endereco.getHostAddress(), porta);
+        try {
+            System.out.printf("conectado: %s %s em %d ms%n", maquinaVirtual.name(), maquinaVirtual.version(),
+                    TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - inicio));
+            new ProvaDeConceitoJdi(maquinaVirtual, arquivoFonte, linhas).executar();
+        } catch (VMDisconnectedException excecao) {
+            System.out.println("jvm desconectada");
+        } finally {
+            try {
+                maquinaVirtual.dispose();
+                System.out.println("desconectado; a aplicacao continua em execucao");
+            } catch (VMDisconnectedException excecao) {
+            }
+        }
     }
 
     private static VirtualMachine conectar(String host, int porta) throws Exception {
@@ -75,18 +86,18 @@ public class ProvaDeConceitoJdi {
 
     private void executar() throws Exception {
         EventRequestManager requisicoes = maquinaVirtual.eventRequestManager();
+        ClassPrepareRequest preparacao = requisicoes.createClassPrepareRequest();
+        preparacao.addSourceNameFilter(arquivoFonte);
+        preparacao.enable();
+
         for (ReferenceType tipo : maquinaVirtual.allClasses()) {
-            if (pertenceAoArquivo(tipo)) {
+            if (tipo.isPrepared() && pertenceAoArquivo(tipo)) {
                 resolverBreakpoints(tipo);
             }
         }
         for (int linha : linhasPendentes) {
             System.out.printf("breakpoint pendente: %s:%d aguardando carregamento da classe%n", arquivoFonte, linha);
         }
-        ClassPrepareRequest preparacao = requisicoes.createClassPrepareRequest();
-        preparacao.addSourceNameFilter(arquivoFonte);
-        preparacao.enable();
-
         boolean emExecucao = true;
         int passosRestantes = 1;
         while (emExecucao) {
@@ -117,8 +128,6 @@ public class ProvaDeConceitoJdi {
             }
             eventos.resume();
         }
-        maquinaVirtual.dispose();
-        System.out.println("desconectado; a aplicacao continua em execucao");
     }
 
     private boolean pertenceAoArquivo(ReferenceType tipo) {
@@ -130,7 +139,13 @@ public class ProvaDeConceitoJdi {
     }
 
     private void resolverBreakpoints(ReferenceType tipo) throws AbsentInformationException {
-        List<Location> todasAsLinhas = tipo.allLineLocations();
+        List<Location> todasAsLinhas;
+        try {
+            todasAsLinhas = tipo.allLineLocations();
+        } catch (AbsentInformationException excecao) {
+            System.out.printf("sem informacao de linhas em %s%n", tipo.name());
+            return;
+        }
         if (todasAsLinhas.isEmpty()) {
             return;
         }
@@ -160,12 +175,22 @@ public class ProvaDeConceitoJdi {
             System.out.printf("  %d %s.%s %s:%d%n", indice, local.declaringType().name(), local.method().name(),
                     caminhoFonte(local), local.lineNumber());
         }
-        System.out.println("variaveis do quadro 1 apos selecionar o quadro:");
-        imprimirVariaveis(thread.frame(1));
-        ObjectReference apolice = (ObjectReference) thread.frame(0).getValue(thread.frame(0).visibleVariableByName("apolice"));
-        System.out.println("campos de apolice expandidos sob demanda:");
-        apolice.referenceType().allFields().forEach(campo ->
-                System.out.printf("  %s = %s%n", campo.name(), descrever(apolice.getValue(campo))));
+        if (quadros.size() > 1) {
+            System.out.println("variaveis do quadro 1 apos selecionar o quadro:");
+            imprimirVariaveis(quadros.get(1));
+        }
+
+        StackFrame quadroAtual = quadros.get(0);
+        try {
+            var variavel = quadroAtual.visibleVariableByName("apolice");
+            if (variavel != null && quadroAtual.getValue(variavel) instanceof ObjectReference apolice) {
+                System.out.println("campos de apolice expandidos sob demanda:");
+                apolice.referenceType().allFields().forEach(campo ->
+                        System.out.printf("  %s = %s%n", campo.name(), descrever(apolice.getValue(campo))));
+            }
+        } catch (AbsentInformationException excecao) {
+            return;
+        }
     }
 
     private void inspecionarQuadroAtual(String situacao, ThreadReference thread) throws Exception {
@@ -176,13 +201,17 @@ public class ProvaDeConceitoJdi {
         imprimirVariaveis(thread.frame(0));
     }
 
-    private void imprimirVariaveis(StackFrame quadro) throws AbsentInformationException {
+    private void imprimirVariaveis(StackFrame quadro) {
         ObjectReference objetoAtual = quadro.thisObject();
         if (objetoAtual != null) {
             System.out.printf("  this = %s%n", descrever(objetoAtual));
         }
-        for (var variavel : quadro.visibleVariables()) {
-            System.out.printf("  %s : %s = %s%n", variavel.name(), variavel.typeName(), descrever(quadro.getValue(variavel)));
+        try {
+            for (var variavel : quadro.visibleVariables()) {
+                System.out.printf("  %s : %s = %s%n", variavel.name(), variavel.typeName(), descrever(quadro.getValue(variavel)));
+            }
+        } catch (AbsentInformationException excecao) {
+            System.out.println("  variaveis locais indisponiveis: sem informacao de depuracao");
         }
     }
 

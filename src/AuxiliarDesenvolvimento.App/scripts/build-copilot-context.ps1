@@ -1,4 +1,4 @@
-﻿[CmdletBinding()]
+[CmdletBinding()]
 param(
     [Parameter(Position = 0)]
     [string]$Repository = ".",
@@ -19,7 +19,9 @@ param(
 Publishes one local repository as searchable Copilot context. PowerShell 5.1+.
 .DESCRIPTION
 Read-only Git inspection. No fetch/pull/push, build execution or AI calls.
-Version 4.0.1: source mirrors shortened above 200 characters; atomic .tmp/.bak
+Version 4.0.2: validates the Git root before claiming the output, records the
+owner in owner.json, rejects links and junctions, and removes only generated
+mirrors. Version 4.0.1: source mirrors shortened above 200 characters; atomic .tmp/.bak
 files use bounded sibling names with explicit output-path budgets.
 First capture archives HEAD only; subsequent captures archive unseen ancestors,
 up to MaxNewCommits per run. Run again when HISTORY_PENDING is nonzero.
@@ -40,6 +42,32 @@ function Assert-SafeOutputPath {
     # Same-directory siblings keep File.Replace on the destination volume.
     if ($Path.Length -gt 240 -or $parent.Length -gt 200) {
         throw "Output path is too long for conservative Windows PowerShell compatibility (file=$($Path.Length), directory=$($parent.Length)). Choose a shorter -Output, for example C:\ctx\project."
+    }
+}
+
+function Assert-OutputPathWithoutLinks {
+    param([string]$OutputPath)
+    $candidate = $OutputPath
+    while ($candidate) {
+        $item = Get-Item -LiteralPath $candidate -Force -ErrorAction SilentlyContinue
+        if ($item -and $item.LinkType -in @('Junction', 'SymbolicLink')) {
+            throw "Output uses a symbolic link or junction: $candidate. Choose a regular output directory."
+        }
+        $candidate = Split-Path -Parent $candidate
+    }
+}
+
+function Assert-OutputTreeWithoutLinks {
+    param([string]$OutputPath)
+    $directories = New-Object System.Collections.Generic.Stack[string]
+    $directories.Push($OutputPath)
+    while ($directories.Count -gt 0) {
+        foreach ($entry in Get-ChildItem -LiteralPath $directories.Pop() -Force) {
+            if ($entry.LinkType -in @('Junction', 'SymbolicLink')) {
+                throw "Output contains a symbolic link or junction: $($entry.FullName)."
+            }
+            if ($entry.PSIsContainer) { $directories.Push($entry.FullName) }
+        }
     }
 }
 
@@ -85,10 +113,23 @@ function Test-WithinPath {
     return $Child.StartsWith($prefix, $comparison)
 }
 
+function Test-LinkedSourceParent {
+    param([string]$Path)
+    $parent = Split-Path -Parent $Path
+    if ($parent -eq $root) { return $false }
+    if (-not (Test-WithinPath $root $parent)) { return $true }
+    if (-not $sourceParents.ContainsKey($parent)) {
+        $item = Get-Item -LiteralPath $parent -Force -ErrorAction SilentlyContinue
+        $sourceParents[$parent] = ($item -and $item.LinkType -in @('Junction', 'SymbolicLink')) -or
+            (Test-LinkedSourceParent $parent)
+    }
+    return $sourceParents[$parent]
+}
+
 function Invoke-LocalGit {
     param([string[]]$Arguments, [switch]$AllowFailure, [string]$InputText)
     # Quote ProcessStartInfo arguments using the .NET/Windows command-line convention.
-    $all = @('-c','core.quotepath=false','-C',$root) + $Arguments
+    $all = @('--literal-pathspecs','-c','core.quotepath=false','-C',$root) + $Arguments
     $quoted = foreach ($arg in $all) {
         '"' + ([regex]::Replace([regex]::Replace($arg, '(\\*)"', '$1$1\"'), '(\\+)$', '$1$1')) + '"'
     }
@@ -256,20 +297,48 @@ $outputFull = if ([System.IO.Path]::IsPathRooted($Output)) {
 $publishedRoot = Join-Path $outputFull 'published'
 $contentRoot = Join-Path $publishedRoot 'content'
 $statePath = Join-Path $outputFull 'state.json'
+$ownerPath = Join-Path $outputFull 'owner.json'
 if ($outputFull -eq $root -or (Test-WithinPath $outputFull $root)) { throw 'Output must not equal or contain the repository.' }
+$git = Get-Command git -ErrorAction SilentlyContinue
+$usingGit = $false
+if ($git) {
+    $inside = Invoke-LocalGit @('rev-parse','--is-inside-work-tree') -AllowFailure
+    if ($inside.Code -eq 0 -and $inside.Text.Trim() -eq 'true') {
+        $usingGit = $true
+        $gitTop = (Invoke-LocalGit @('rev-parse','--show-toplevel')).Text.Trim()
+        if ([System.IO.Path]::GetFullPath($gitTop).TrimEnd('/','\') -ne $root.TrimEnd('/','\')) { throw 'Run against the Git repository root, not a subdirectory.' }
+    }
+}
 # Fail with an actionable message before opening output files on long roots.
 Assert-SafeOutputPath $statePath
 Assert-SafeOutputPath (Join-Path $publishedRoot 'PUBLICATION_IN_PROGRESS.txt')
+Assert-OutputPathWithoutLinks $outputFull
 [System.IO.Directory]::CreateDirectory($outputFull) | Out-Null
+Assert-OutputPathWithoutLinks (Join-Path $outputFull 'sync.lock')
 $lock = $null
 try { $lock = [System.IO.File]::Open((Join-Path $outputFull 'sync.lock'), 'OpenOrCreate', 'ReadWrite', 'None') }
 catch { throw 'Another synchronization is using this output, or the output is not writable.' }
 try {
+Assert-OutputTreeWithoutLinks $outputFull
+$ownerFile = if (Test-Path -LiteralPath $ownerPath -PathType Leaf) { $ownerPath }
+    elseif (Test-Path -LiteralPath $statePath -PathType Leaf) { $statePath }
+    else { $null }
+if ($ownerFile) {
+    try { $registeredOwner = ([System.IO.File]::ReadAllText($ownerFile) | ConvertFrom-Json).repository }
+    catch { throw 'Output ownership could not be verified. Use an empty output directory or restore the ownership record.' }
+    if ($registeredOwner -ne $root) { throw 'Output belongs to another repository.' }
+} elseif (@(Get-ChildItem -LiteralPath $outputFull -Force | Where-Object { $_.Name -ne 'sync.lock' }).Count -gt 0) {
+    throw 'Output is not empty and does not belong to this repository. Choose an empty output directory.'
+}
+if (-not (Test-Path -LiteralPath $ownerPath -PathType Leaf)) {
+    Write-Utf8File $ownerPath (@{ repository = $root } | ConvertTo-Json -Compress)
+}
+
 $progressPath = Join-Path $publishedRoot 'PUBLICATION_IN_PROGRESS.txt'
 $interrupted = Test-Path -LiteralPath $progressPath
 [System.IO.Directory]::CreateDirectory($contentRoot) | Out-Null
 Write-Utf8File $progressPath 'Publication incomplete. Do not combine these files until this marker is removed.'
-$generatorVersion = '4.0.1'
+$generatorVersion = '4.0.2'
 $generatorFingerprint = (Get-FileHash -LiteralPath $PSCommandPath -Algorithm SHA256).Hash.ToLowerInvariant()
 $oldState = @{}
 $oldJson = $null
@@ -292,24 +361,16 @@ if ($ForceRebuild -or $interrupted) { $cacheValid = $false }
 $analysisRoot = Join-Path $outputFull 'analysis-cache'
 [System.IO.Directory]::CreateDirectory($analysisRoot) | Out-Null
 $relativeFiles = @()
-$git = Get-Command git -ErrorAction SilentlyContinue
-$usingGit = $false
 $head = ''
 $branch = ''
 $gitStatus = ''
-if ($git) {
-    $inside = Invoke-LocalGit @('rev-parse','--is-inside-work-tree') -AllowFailure
-    if ($inside.Code -eq 0 -and $inside.Text.Trim() -eq 'true') {
-        $usingGit = $true
-        $gitTop = (Invoke-LocalGit @('rev-parse','--show-toplevel')).Text.Trim()
-        if ([System.IO.Path]::GetFullPath($gitTop).TrimEnd('/','\') -ne $root.TrimEnd('/','\')) { throw 'Run against the Git repository root, not a subdirectory.' }
-        $relativeFiles = @((Invoke-LocalGit @('ls-files','-c','-o','--exclude-standard','-z')).Text.Split([char]0) | Where-Object { $_ })
-        $headResult = Invoke-LocalGit @('rev-parse','--verify','HEAD') -AllowFailure
-        if ($headResult.Code -eq 0) { $head = $headResult.Text.Trim() }
-        $branch = (Invoke-LocalGit @('symbolic-ref','--short','-q','HEAD') -AllowFailure).Text.Trim()
-        if (-not $branch -and $head) { $branch = '(detached HEAD)' }
-        $gitStatus = (Invoke-LocalGit @('status','--short','--branch','--untracked-files=all')).Text
-    }
+if ($usingGit) {
+    $relativeFiles = @((Invoke-LocalGit @('ls-files','-c','-o','--exclude-standard','-z')).Text.Split([char]0) | Where-Object { $_ })
+    $headResult = Invoke-LocalGit @('rev-parse','--verify','HEAD') -AllowFailure
+    if ($headResult.Code -eq 0) { $head = $headResult.Text.Trim() }
+    $branch = (Invoke-LocalGit @('symbolic-ref','--short','-q','HEAD') -AllowFailure).Text.Trim()
+    if (-not $branch -and $head) { $branch = '(detached HEAD)' }
+    $gitStatus = (Invoke-LocalGit @('status','--short','--branch','--untracked-files=all')).Text
 }
 if (-not $usingGit) {
     # Prune generated/cache directories before descending, including custom Output.
@@ -353,12 +414,17 @@ $behaviorMap = @{
     'Bulkhead' = 'BULKHEAD'; 'TimeLimiter' = 'TIME_LIMITER'
 }
 $endpointAnnotations = @('GetMapping','PostMapping','PutMapping','DeleteMapping','PatchMapping','RequestMapping')
+$sourceParents = @{}
 
 foreach ($rel0 in ($relativeFiles | Sort-Object -Unique)) {
     if ([string]::IsNullOrWhiteSpace($rel0)) { continue }
     if ($rel0 -match '[\r\n|]') { $skipped.Add([pscustomobject]@{Path=$rel0; Reason='unsupported line-break or pipe in path'}); continue }
     $rel = $rel0.Replace('\','/').TrimStart('/')
-    $full = Join-Path $root $rel
+    $full = [System.IO.Path]::GetFullPath((Join-Path $root $rel))
+    if (Test-LinkedSourceParent $full) {
+        $skipped.Add([pscustomobject]@{ Path = $rel; Reason = 'outside repository or under a symbolic link/junction' })
+        continue
+    }
     if (-not (Test-Path -LiteralPath $full -PathType Leaf)) {
         if ($full.Length -ge 260) { $skipped.Add([pscustomobject]@{ Path = $rel; Reason = "path has $($full.Length) characters; Windows PowerShell cannot read paths longer than 259 without long path support" }) }
         continue
@@ -581,7 +647,10 @@ foreach ($rec in $records) {
 $expectedMirrors = @{}
 foreach ($entry in $newState.Values) { $expectedMirrors[[System.IO.Path]::GetFullPath((Join-Path $publishedRoot $entry.output))]=$true }
 foreach ($generated in Get-ChildItem -LiteralPath $contentRoot -Recurse -File) {
-    if (-not $expectedMirrors.ContainsKey($generated.FullName)) { Remove-Item -LiteralPath $generated.FullName -Force }
+    if (-not $expectedMirrors.ContainsKey($generated.FullName) -and $generated.Extension -eq '.txt') {
+        $firstLine = Get-Content -LiteralPath $generated.FullName -TotalCount 1 -Encoding UTF8
+        if ($firstLine -ceq 'CODEBASE_CONTEXT_DOCUMENT') { Remove-Item -LiteralPath $generated.FullName -Force }
+    }
 }
 
 $guide = @"
@@ -866,6 +935,9 @@ foreach ($record in $records) {
         $temporaryLog=$logPaths.Temporary
         try {
             [System.IO.File]::Copy($record.FullPath,$temporaryLog,$true)
+            if ((Get-FileHash -Algorithm SHA256 -LiteralPath $temporaryLog).Hash.ToLowerInvariant() -ne $record.Hash) {
+                throw 'Build log changed while copying. Run again.'
+            }
             if ([System.IO.File]::Exists($evidencePath)) { [System.IO.File]::Replace($temporaryLog,$evidencePath,$logPaths.Backup); [System.IO.File]::Delete($logPaths.Backup) }
             else { [System.IO.File]::Move($temporaryLog,$evidencePath) }
         } finally { if ([System.IO.File]::Exists($temporaryLog)) { [System.IO.File]::Delete($temporaryLog) } }

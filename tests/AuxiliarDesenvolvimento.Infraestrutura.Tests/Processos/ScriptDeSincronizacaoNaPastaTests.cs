@@ -70,6 +70,30 @@ public sealed class ScriptDeSincronizacaoNaPastaTests : IDisposable
         Assert.StartsWith("Versão 4.0.1", script.Descrever());
     }
 
+    [Theory]
+    [InlineData("# $Repository e $Output")]
+    [InlineData("function Local { param($Repository, $Output) }")]
+    [InlineData("param($Repository, $Output) if (")]
+    public void RecusaParametrosAusentesNoNivelSuperiorOuErroDeSintaxe(string conteudo)
+    {
+        var caminho = pasta.Combinar("invalido.ps1");
+        File.WriteAllText(caminho, conteudo);
+
+        Assert.False(script.InstalarNovaVersao(caminho).Sucesso);
+        Assert.False(File.Exists(script.Caminho));
+    }
+
+    [Fact]
+    public void ValidaParametrosSemExecutarOConteudo()
+    {
+        var caminho = pasta.Combinar("candidato.ps1");
+        var marcador = pasta.Combinar("efeito.txt").Replace("'", "''");
+        File.WriteAllText(caminho, $"param($Repository, $Output)\r\nSet-Content -LiteralPath '{marcador}' -Value executado");
+
+        Assert.True(script.InstalarNovaVersao(caminho).Sucesso);
+        Assert.False(File.Exists(marcador));
+    }
+
     [Fact]
     public void RecusaArquivoQueNaoEPs1()
     {
@@ -88,6 +112,6 @@ public sealed class ScriptDeSincronizacaoNaPastaTests : IDisposable
         var resultado = script.InstalarNovaVersao(Path.GetFullPath(embutido));
 
         Assert.True(resultado.Sucesso, resultado.Mensagem);
-        Assert.StartsWith("Versão 4.0.1", script.Descrever());
+        Assert.StartsWith("Versão 4.0.2", script.Descrever());
     }
 }

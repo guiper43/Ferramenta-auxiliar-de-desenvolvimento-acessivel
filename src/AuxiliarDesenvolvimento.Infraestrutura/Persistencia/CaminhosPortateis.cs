@@ -10,7 +10,9 @@ public sealed class CaminhosPortateis(string pastaDoAplicativo)
     {
         var completo = Path.GetFullPath(caminho);
         var relativo = Path.GetRelativePath(pastaBase, completo);
-        var dentroDaPasta = !Path.IsPathRooted(relativo) && !relativo.StartsWith("..", StringComparison.Ordinal);
+        var dentroDaPasta = !Path.IsPathRooted(relativo)
+            && relativo != ".."
+            && !relativo.StartsWith($"..{Path.DirectorySeparatorChar}", StringComparison.Ordinal);
         return dentroDaPasta && !Caminhos.SaoIguais(completo, pastaBase) ? relativo : completo;
     }
 

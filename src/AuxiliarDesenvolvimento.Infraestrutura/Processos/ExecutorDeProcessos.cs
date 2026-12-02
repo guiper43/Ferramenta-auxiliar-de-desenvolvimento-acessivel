@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
+using AuxiliarDesenvolvimento.Aplicacao;
 using AuxiliarDesenvolvimento.Aplicacao.Execucoes;
 
 namespace AuxiliarDesenvolvimento.Infraestrutura.Processos;
@@ -54,6 +55,11 @@ public sealed class ExecutorDeProcessos
 
     private static async Task<ResultadoDoProcesso> ExecutarAsync(ProcessStartInfo inicio, IProgress<LinhaDeSaida> saida, CancellationToken cancelamento)
     {
+        if (cancelamento.IsCancellationRequested)
+        {
+            return ResultadoDoProcesso.Cancelado();
+        }
+
         var executavel = inicio.FileName;
         using var processo = new Process { StartInfo = inicio, EnableRaisingEvents = true };
         processo.OutputDataReceived += (_, dados) => Repassar(saida, dados.Data, daSaidaDeErro: false);
@@ -75,9 +81,23 @@ public sealed class ExecutorDeProcessos
         {
             await processo.WaitForExitAsync(cancelamento);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancelamento.IsCancellationRequested)
         {
-            processo.Kill(entireProcessTree: true);
+            try
+            {
+                processo.Kill(entireProcessTree: true);
+            }
+            catch (InvalidOperationException) when (processo.HasExited)
+            {
+            }
+            catch (Win32Exception excecao)
+            {
+                if (!processo.HasExited)
+                {
+                    throw new FalhaDeOperacaoException($"Não foi possível cancelar {executavel}: {excecao.Message}", excecao);
+                }
+            }
+
             await processo.WaitForExitAsync(CancellationToken.None);
             return ResultadoDoProcesso.Cancelado();
         }

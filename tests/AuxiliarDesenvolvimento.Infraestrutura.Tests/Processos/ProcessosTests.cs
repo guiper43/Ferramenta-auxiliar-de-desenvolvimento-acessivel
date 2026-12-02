@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using AuxiliarDesenvolvimento.Aplicacao.Builds;
 using AuxiliarDesenvolvimento.Aplicacao.Execucoes;
 using AuxiliarDesenvolvimento.Aplicacao.Repositorios;
 using AuxiliarDesenvolvimento.Infraestrutura.Processos;
@@ -14,8 +15,8 @@ public sealed class ProcessosTests : IDisposable
 
     public void Dispose() => pasta.Dispose();
 
-    private Repositorio CriarRepositorio(string raiz, string? comando = null) =>
-        new(Guid.NewGuid(), "servico", raiz, comando, ConfiguracaoDeDebug.Padrao);
+    private static Repositorio CriarRepositorio(string raiz) =>
+        new(Guid.NewGuid(), "servico", raiz, null, ConfiguracaoDeDebug.Padrao);
 
     [Fact]
     public async Task CapturaAsDuasSaidasComAcentosECodigoDeSaida()
@@ -42,6 +43,20 @@ public sealed class ProcessosTests : IDisposable
     }
 
     [Fact]
+    public async Task CancelamentoPrevioNaoTentaIniciarProcesso()
+    {
+        var resultado = await executor.ExecutarAsync(
+            "programa-que-nao-existe-123.exe",
+            [],
+            pasta.Caminho,
+            saida,
+            new CancellationToken(canceled: true));
+
+        Assert.Equal(TerminoDoProcesso.Cancelado, resultado.Termino);
+        Assert.Empty(saida.Linhas);
+    }
+
+    [Fact]
     public async Task CancelaEncerrandoAArvoreDeProcessos()
     {
         using var cancelamento = new CancellationTokenSource(TimeSpan.FromSeconds(1));
@@ -59,17 +74,49 @@ public sealed class ProcessosTests : IDisposable
     }
 
     [Fact]
-    public async Task BuildRodaBatComEspacoNoCaminhoNaRaizDoRepositorio()
+    public async Task BuildRodaOWrapperComEspacoNoCaminhoNaRaizDoRepositorio()
     {
-        var raiz = pasta.Combinar("repo com espaço");
+        var raiz = pasta.Combinar("repo com espaço %TEMP%");
         Directory.CreateDirectory(raiz);
-        var bat = Path.Combine(raiz, "build local.bat");
-        await File.WriteAllTextAsync(bat, "@echo pasta %CD%\r\n@exit /b 2\r\n");
+        await File.WriteAllTextAsync(Path.Combine(raiz, ComandosDeBuild.WrapperDoGradle), "@echo pasta %CD%\r\n@echo argumentos %*\r\n@exit /b 2\r\n");
+        var comando = ComandosDeBuild.Montar(FerramentaDeBuild.Gradle, AcaoDeBuild.TesteDeClasse, new ClasseDeTeste("br.empresa.CalculoTest", "app"));
 
-        var resultado = await new BuildRunnerCmd(executor).ExecutarAsync(CriarRepositorio(raiz, $"\"{bat}\""), saida, CancellationToken.None);
+        var resultado = await new BuildRunnerCmd(executor).ExecutarAsync(raiz, comando, saida, CancellationToken.None);
 
         Assert.Equal(ResultadoDoProcesso.Encerrado(2), resultado);
         Assert.Contains(new LinhaDeSaida($"pasta {raiz}", false), saida.Linhas);
+        Assert.Contains(saida.Linhas, linha =>
+            linha.Texto.StartsWith("argumentos --init-script ", StringComparison.Ordinal) &&
+            linha.Texto.EndsWith("--console=plain -PauxiliarPastaDeTeste=app -PauxiliarClasseDeTeste=br.empresa.CalculoTest", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task BuildTrataModuloComEspacoComoUmArgumento()
+    {
+        var raiz = pasta.Combinar("repo");
+        Directory.CreateDirectory(raiz);
+        await File.WriteAllTextAsync(Path.Combine(raiz, ComandosDeBuild.WrapperDoMaven),
+            "@echo %~3\r\n@exit /b 0\r\n");
+        var comando = ComandosDeBuild.Montar(FerramentaDeBuild.Maven, AcaoDeBuild.TesteDeClasse,
+            new ClasseDeTeste("br.empresa.CalculoTest", "meu modulo"));
+
+        var resultado = await new BuildRunnerCmd(executor).ExecutarAsync(raiz, comando, saida, CancellationToken.None);
+
+        Assert.Equal(ResultadoDoProcesso.Encerrado(0), resultado);
+        Assert.Contains(new LinhaDeSaida("./meu modulo", false), saida.Linhas);
+    }
+
+    [Fact]
+    public async Task BuildRecusaArgumentoQueOInterpretadorAlteraria()
+    {
+        var comando = ComandosDeBuild.Montar(FerramentaDeBuild.Gradle, AcaoDeBuild.TesteDeClasse,
+            new ClasseDeTeste("br.empresa.CalculoTest", "app%TEMP%"));
+
+        var resultado = await new BuildRunnerCmd(executor).ExecutarAsync(pasta.Caminho, comando, saida, CancellationToken.None);
+
+        Assert.Equal(TerminoDoProcesso.FalhaAoIniciar, resultado.Termino);
+        Assert.Contains("argumentos incompatíveis", resultado.MotivoDaFalhaAoIniciar);
+        Assert.Empty(saida.Linhas);
     }
 
     [Fact]

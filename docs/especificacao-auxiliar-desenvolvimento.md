@@ -10,21 +10,21 @@ Aplicativo nativo e portátil para Windows, operável com teclado e NVDA. A prim
 
 - **Nome do pacote.** O destino é fixo: `<OneDrive do usuário atual>\<nome-original>-context-path`, o mesmo padrão do fluxo atual com os .bat. Por exemplo, seguros-auto-simulacao gera seguros-auto-simulacao-context-path no OneDrive de quem está usando o aplicativo. O destino é calculado a cada uso e não é gravado no cadastro. Cada cadastro tem um identificador próprio. O aplicativo detecta cadastro repetido da mesma pasta e sinaliza se outro repositório já usa o mesmo nome original, e portanto o mesmo destino.
 
-- **Repositórios salvos.** O cadastro aparece na tela principal logo após ser salvo. Com um repositório selecionado, o usuário pode acionar Sincronizar codebase, Executar build ou Depurar Java sem escolher a pasta novamente.
+- **Repositórios salvos.** O cadastro aparece na tela principal logo após ser salvo. Com um repositório selecionado, o usuário pode acionar Sincronizar codebase, as ações de build ou Depurar Java sem escolher a pasta novamente.
 
 ## 2. Portabilidade e persistência
 
 O aplicativo é distribuído em uma pasta extraível. A proposta é publicar o WPF com o runtime .NET incluído, usando os executáveis de Git, PowerShell e JDK disponíveis conforme a ação. As operações usam as permissões da conta atual.
 
-O arquivo dados\repositorios.json fica ao lado do executável. Guarda versão do formato, identificador, nome original, caminho local, comando de build opcional e configurações de debug. Caminhos internos à pasta portátil podem ser relativos. Credenciais ficam fora desse arquivo.
+O arquivo dados\repositorios.json fica ao lado do executável. Guarda versão do formato, identificador, nome original, caminho local, ferramenta de build escolhida, Maven ou Gradle, e configurações de debug. Caminhos internos à pasta portátil podem ser relativos. Credenciais ficam fora desse arquivo.
 
 A gravação usa um arquivo temporário no mesmo diretório e substituição do arquivo anterior após a validação, com uma cópia de recuperação. As gravações são serializadas e erros de leitura ou escrita são anunciados. Ao atualizar o app, preserva-se a pasta dados. Ao migrar de máquina, a ação Localizar repositório atualiza o caminho sem perder o cadastro.
 
 ## 3. Build e sincronização
 
-- **Executar build.** Usa o comando configurado para o repositório. Pode executar um .bat por cmd.exe ou chamar a ferramenta de build diretamente. A pasta de trabalho é a raiz cadastrada. Para um .bat, o status depende de ele propagar o código de saída da ferramenta.
+- **Executar build.** A aba Build oferece Maven, com o mvnw.cmd, e Gradle, com o gradlew.bat. A ferramenta é detectada pelo wrapper presente na raiz e pode ser escolhida pelo usuário, e a escolha fica no cadastro. As ações são clean install, install, build detalhado, testes, testes detalhados e teste de uma única classe. No Gradle, clean install e install equivalem a clean build e build. O teste de uma classe abre a lista das classes de teste encontradas em src/test/java e src/test/kotlin, com filtro por nome. A pasta de trabalho é a raiz cadastrada.
 
-- **Sincronizar codebase.** Inicia o PowerShell diretamente com o build-copilot-context.ps1 e os argumentos do cadastro, sem passar por um .bat. O adaptador usa o contrato real do script para informar origem e destino. O script é distribuído com o aplicativo, na pasta scripts ao lado do executável, e não precisa ser configurado. Para evoluí-lo, Instalar nova versão do script substitui o arquivo embutido por outro .ps1 que declare os parâmetros Repository e Output e guarda a versão anterior. A pasta de publicação é o OneDrive do usuário atual, lido das variáveis OneDriveCommercial ou OneDrive, e não pode ser alterada pela interface. Sem OneDrive, a sincronização e o cadastro avisam e não prosseguem.
+- **Sincronizar codebase.** Inicia o PowerShell diretamente com o build-copilot-context.ps1 e os argumentos do cadastro, sem passar por um .bat. O adaptador usa o contrato real do script para informar origem e destino. O script é distribuído com o aplicativo, na pasta scripts ao lado do executável, e não precisa ser configurado. Para evoluí-lo, Instalar nova versão do script substitui o arquivo embutido por outro .ps1 que declare os parâmetros Repository e Output e guarda a versão anterior. A pasta de publicação é o OneDrive do usuário atual, lido das variáveis OneDriveCommercial ou OneDrive, e não pode ser alterada pela interface. Sem OneDrive, a sincronização e o cadastro avisam e não prosseguem. O aplicativo também recusa a publicação quando a origem e o destino coincidem ou quando uma pasta contém a outra.
 
 - **Resultado da sincronização.** O status mostra o resultado reportado pelo script para a geração ou atualização do pacote. Se o destino for uma pasta sincronizada por um serviço externo, a confirmação desse serviço depende de uma integração própria.
 
