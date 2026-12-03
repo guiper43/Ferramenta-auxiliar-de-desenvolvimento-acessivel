@@ -467,6 +467,58 @@ Branch: `feature/sessao-de-debug`
 
 Critério de saída: o roteiro de debug acessível dos critérios de aceite, do início ao fim, com teclado e NVDA.
 
+### Resultados da fase 5
+
+Implementada na branch `feature/sessao-de-debug`, criada a partir de `feature/depurador-java`, em 3 de dezembro de 2026.
+
+**Entrega:**
+
+- `DepuradorJavaPorProcesso` inicia `java -jar depurador\depurador-java.jar` com o `java.exe` de `JAVA_HOME`, ou o `java` do `PATH`. Cada resposta é associada ao comando pelo `id`, com prazo de 30 segundos. Os eventos chegam na thread da interface antes da resposta correspondente. Se o processo terminar, os comandos pendentes falham e a sessão é encerrada com as últimas linhas do erro padrão. Sem Java instalado, a mensagem pede um JDK 21 e a variável `JAVA_HOME`.
+- O projeto de infraestrutura compila o auxiliar Java com o Maven Wrapper quando os fontes mudam e copia o JAR para `depurador\` na saída e na publicação.
+- `SessaoDeDepuracao` controla os estados desconectada, conectando, em execução e pausada. Ao conectar, envia os breakpoints do repositório e resume quantos ficaram ativos, pendentes ou indisponíveis. Ao continuar ou avançar, a pausa é retirada antes de enviar o comando, para que uma nova parada que chegue durante o comando não seja apagada.
+- F9 recusa linhas fora de `src/main/java` ou `src/test/java`, em branco, de comentário, `package` e `import`. Avisa quando o caminho do pacote existe em mais de um módulo. Conectado, informa se o breakpoint ficou ativo no método, pendente até a classe ser carregada ou indisponível. Ctrl+L inclui o estado do breakpoint e se a execução está pausada na linha.
+- A aba Debug tem o campo Porta, os botões Conectar, Desconectar, Continuar, Pausar, Passar por cima, Entrar no método, Sair do método e Ir ao ponto de parada, o campo Situação do debug, a lista Pilha de chamadas e a árvore Variáveis. A porta é salva no repositório.
+- Atalhos globais: F5 conecta ou continua, Shift+F5 desconecta, F6 pausa, F10 passa por cima, F11 entra, Shift+F11 sai e Ctrl+J vai ao ponto de parada. Um atalho fora do estado certo explica o motivo em vez de ficar em silêncio.
+- Ao parar, o aplicativo abre o arquivo na aba Código com o foco na linha e anuncia o motivo, o arquivo, a linha, o método e a thread. Quando o local não é resolvido, explica se o código é da plataforma Java, se o arquivo não está no repositório ou se existe em mais de um módulo.
+- Enter em um quadro da pilha abre o arquivo na linha do quadro. A seleção de um quadro carrega as variáveis dele. Objetos e vetores expandem sob demanda com a seta para a direita. Ao continuar, a pilha e as variáveis são limpas.
+
+**Revisão independente do Codex.** Quatro achados, corrigidos:
+
+- Alto: a sessão passava a em execução antes de terminar de enviar os breakpoints salvos. Um F9 nesse intervalo podia remover um ponto que o laço de envio ainda ia definir. Agora a sessão continua em conectando até a lista enviada ao auxiliar coincidir com a lista atual, repetindo remoções e definições até estabilizar. F9 nesse intervalo só altera a lista local, que é reconciliada em seguida.
+- Alto: se continuar ou avançar falhasse, a interface ficava em execução com a JVM ainda pausada. Agora a pausa anterior é restaurada e reanunciada, a menos que outra parada tenha chegado. Um comando sem resposta em 30 segundos encerra o processo auxiliar, o que fecha a conexão, retoma a JVM e encerra a sessão.
+- Médio: a leitura do arquivo ao parar podia terminar depois de continuar ou desconectar e ainda trocar o arquivo, mover o foco e anunciar a parada antiga. A abertura agora confere a geração da pausa antes de exibir o código, e nada é anunciado ou consultado se a pausa mudou.
+- Médio: fechar a janela não encerrava o processo auxiliar com prazo. O fechamento agora aguarda o descarte da sessão, que fecha a entrada do auxiliar e o termina à força depois de 3 segundos.
+
+**Segunda rodada do Codex.** Quatro achados sobre as correções, corrigidos:
+
+- Alto: fechar sem sessão chamava `Close` dentro do próprio `Closing`. O fechamento agora cancela os pedidos repetidos durante o descarte e fecha pelo `Dispatcher` depois do retorno.
+- Alto: a sincronização ainda podia definir um ponto removido depois do cálculo do lote. Cada ponto é conferido na lista local logo antes do envio, e o teste exige que o ponto removido nunca seja definido.
+- Médio: um prazo esgotado era tratado como recusa e restaurava a pausa. O contrato expõe `Ativo`, e a perda do auxiliar encerra a sessão em vez de restaurar a pausa.
+- Médio: o foco e o cursor agendados no `Dispatcher` ainda podiam aplicar uma pausa antiga. A posição solicitada carrega a validação da geração até esses callbacks.
+
+**Terceira rodada do Codex.** As quatro correções anteriores foram confirmadas. Dois achados novos, corrigidos:
+
+- Alto: uma conexão podia começar enquanto o aplicativo fechava, e o processo auxiliar novo escaparia do descarte com prazo. A sessão agora marca o fechamento antes do primeiro `await` e recusa conectar, inclusive quando a listagem do Git termina depois do pedido de fechamento.
+- Médio: ao trocar de quadro, a árvore de variáveis mantinha os valores do quadro anterior até a nova consulta, e uma falha deixava esses valores sob a nova seleção. A árvore agora é limpa assim que a seleção muda.
+
+**Quarta rodada do Codex.** As duas correções anteriores foram confirmadas em parte. Dois achados, corrigidos:
+
+- Alto: uma conexão já em andamento podia enviar os breakpoints ao auxiliar depois de o fechamento ter encerrado a entrada dele, e a exceção do fluxo fechado escaparia. A sessão confere o fechamento depois da resposta da conexão, e o envio trata fluxo fechado como auxiliar encerrado. O semáforo de escrita deixa de ser descartado, para que um envio tardio não falhe fora do tratamento.
+- Médio: a falha de uma consulta de variáveis ou de pilha obsoleta ainda era anunciada. O anúncio agora só acontece se a pausa e o quadro ainda forem os atuais.
+
+**Quinta rodada do Codex.** As duas correções anteriores foram confirmadas. Dois achados, corrigidos:
+
+- Alto: uma falha ao gravar a porta de debug escapava do comando Conectar e podia derrubar o aplicativo. A falha agora é anunciada e a conexão não é tentada. Esse caminho não tem teste automatizado, porque o projeto não tem testes dos view models.
+- Médio: se a aplicação depurada encerrasse a conexão logo depois de conectar, o aplicativo ainda anunciava a conexão como bem-sucedida. A sessão confere se o auxiliar ainda é o dela antes de devolver o resultado, com teste.
+
+**Sexta rodada do Codex.** As duas correções anteriores foram confirmadas. Um achado médio, corrigido: com o arquivo aberto na aba Código, recompilar depois de editar e conectar de novo fazia a parada usar o texto antigo em memória, e o cursor podia cair em outra instrução. A navegação da depuração agora relê o arquivo no disco e só troca o texto exibido quando ele mudou. O F9 continua validando a linha pelo texto exibido, que é atualizado na primeira parada nesse arquivo ou ao reabri-lo com Ctrl+P.
+
+**Testes automatizados.** 147 testes da aplicação, entre eles a resolução do fonte, as regras de breakpoint e a sessão com um depurador simulado: estados, breakpoints antes e depois de conectar, remoção durante o envio inicial, paradas resolvidas, ausentes, ambíguas e da plataforma, nova parada durante o comando de retomada, falha ao retomar e encerramento pela aplicação e pelo fechamento. 50 testes de infraestrutura, com 3 de ponta a ponta usando o JAR real e uma aplicação Java com JDWP em porta aleatória: parada, pilha, variáveis, expansão de vetor, passo, pausa e desconexão com a aplicação viva.
+
+**Roteiro com UI Automation.** Um script envia as teclas ao aplicativo compilado, ligado a uma aplicação Java com JDWP na porta 5077, e lê o foco e o último status pela UI Automation. Os 27 passos passaram: F10 desconectado explica que não há sessão, F5 conecta, F9 recusa a linha de `import`, a parada no breakpoint coloca o foco na linha, Ctrl+L, os botões habilitados em cada estado, foco no item da pilha, variáveis do quadro `main`, expansão de `historico`, Enter no quadro, Ctrl+J, F10, Shift+F11, F11, remoção do breakpoint, F5 continuar, F6 pausar em `Thread.sleep`, Shift+F5 com a aplicação ainda em execução e o fechamento da janela conectada, sem deixar o processo auxiliar vivo. O script revelou e levou à correção do foco que ficava na lista e na árvore em vez do item, de anúncios repetidos na ordem errada, da corrida entre a resposta do passo e a nova parada e do texto da pausa em código da plataforma.
+
+**Escuta com NVDA.** Realizada pelo usuário em 3 de dezembro de 2026 com o roteiro interativo, sobre uma cópia da publicação da fase 5 ligada a uma aplicação Java de pedidos com JDWP na porta 5005. Os 14 passos funcionaram: a aba Debug desconectada, a conexão com F5, a marcação do breakpoint, a parada ao disparar a requisição, a pilha de chamadas, as variáveis do quadro, a troca de quadro, Enter no quadro com Ctrl+J, entrar e passar por cima, sair do método com a inspeção do pedido, a remoção do breakpoint seguida de continuar, o atalho fora do estado, a pausa e a desconexão. Isso atende ao critério de saída da fase.
+
 ## Fase 6: distribuição
 
 Branch: `feature/distribuicao-portatil`

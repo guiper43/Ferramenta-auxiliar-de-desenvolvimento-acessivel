@@ -183,13 +183,77 @@
                 </Grid>
             </TabItem>
 
-            <TabItem x:Name="AbaDebug" Header="Debug" AutomationProperties.HelpText="Ctrl+4">
-                <Grid Style="{StaticResource ConteudoDaAba}">
-                    <TextBox x:Name="CampoSituacaoDoDebug"
-                             VerticalAlignment="Top"
-                             Text="A depuração Java ainda não foi implementada. Esta aba vai reunir conexão à aplicação, breakpoints, pilha e variáveis."
-                             Style="{StaticResource CampoSomenteLeitura}"
-                             AutomationProperties.Name="Situação do debug" />
+            <TabItem x:Name="AbaDebug" Header="Debug" AutomationProperties.HelpText="Ctrl+4. F5 conecta ou continua, F6 pausa, F10 passa por cima, F11 entra, Shift+F11 sai, Shift+F5 desconecta, Ctrl+J vai ao ponto de parada.">
+                <Grid Style="{StaticResource ConteudoDaAba}" DataContext="{Binding Depuracao}">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <WrapPanel Grid.Row="0" Grid.ColumnSpan="2">
+                        <Label Content="P_orta de debug:" Target="{Binding ElementName=CampoPortaDeDebug}" VerticalAlignment="Center" Margin="0,0,4,8" />
+                        <TextBox x:Name="CampoPortaDeDebug" Text="{Binding Porta, UpdateSourceTrigger=PropertyChanged}" Width="90" VerticalContentAlignment="Center" Margin="0,0,12,8" AutomationProperties.Name="Porta de debug" AutomationProperties.HelpText="Porta JDWP da aplicação em 127.0.0.1. Fica salva no cadastro do repositório." />
+                        <Button Content="_Conectar" Command="{Binding ConectarCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="F5" />
+                        <Button Content="_Desconectar" Command="{Binding DesconectarCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Shift+F5. A aplicação continua em execução." />
+                    </WrapPanel>
+
+                    <WrapPanel Grid.Row="1" Grid.ColumnSpan="2">
+                        <Button Content="Co_ntinuar" Command="{Binding ContinuarCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="F5" />
+                        <Button Content="P_ausar" Command="{Binding PausarCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="F6" />
+                        <Button Content="Passar por ci_ma" Command="{Binding PassarPorCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="F10" />
+                        <Button Content="_Entrar no método" Command="{Binding EntrarCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="F11" />
+                        <Button Content="Sai_r do método" Command="{Binding SairCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Shift+F11" />
+                        <Button Content="_Ir ao ponto de parada" Command="{Binding IrAoPontoDeParadaCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Ctrl+J. Abre o arquivo da parada na aba Código, na linha pausada." />
+                    </WrapPanel>
+
+                    <TextBox x:Name="CampoSituacaoDoDebug" Grid.Row="2" Grid.ColumnSpan="2" Text="{Binding Situacao, Mode=OneWay}" Style="{StaticResource CampoSomenteLeitura}" AutomationProperties.Name="Situação do debug" Margin="0,0,0,12" />
+
+                    <Label Grid.Row="3" Grid.Column="0" Content="Pil_ha de chamadas" Target="{Binding ElementName=ListaDaPilha}" Padding="0,0,0,4" />
+                    <ListBox x:Name="ListaDaPilha"
+                             Grid.Row="4"
+                             Grid.Column="0"
+                             Margin="0,0,12,0"
+                             ItemsSource="{Binding Pilha}"
+                             SelectedItem="{Binding QuadroSelecionado}"
+                             DisplayMemberPath="Descricao"
+                             AutomationProperties.Name="Pilha de chamadas"
+                             AutomationProperties.HelpText="A seleção atualiza as variáveis. Enter abre o código do quadro.">
+                        <ListBox.InputBindings>
+                            <KeyBinding Key="Enter" Command="{Binding IrAoQuadroCommand}" CommandParameter="{Binding QuadroSelecionado}" />
+                        </ListBox.InputBindings>
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="AutomationProperties.Name" Value="{Binding Descricao}" />
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                    </ListBox>
+
+                    <Label Grid.Row="3" Grid.Column="1" Content="_Variáveis" Target="{Binding ElementName=ArvoreDeVariaveis}" Padding="0,0,0,4" />
+                    <TreeView x:Name="ArvoreDeVariaveis"
+                              Grid.Row="4"
+                              Grid.Column="1"
+                              ItemsSource="{Binding Variaveis}"
+                              AutomationProperties.Name="Variáveis"
+                              AutomationProperties.HelpText="Seta para a direita expande um objeto e carrega seus campos.">
+                        <TreeView.ItemContainerStyle>
+                            <Style TargetType="TreeViewItem">
+                                <Setter Property="IsExpanded" Value="{Binding EstaExpandida, Mode=TwoWay}" />
+                                <Setter Property="AutomationProperties.Name" Value="{Binding Descricao}" />
+                            </Style>
+                        </TreeView.ItemContainerStyle>
+                        <TreeView.ItemTemplate>
+                            <HierarchicalDataTemplate DataType="{x:Type vm:VariavelViewModel}" ItemsSource="{Binding Filhos}">
+                                <TextBlock Text="{Binding Descricao}" />
+                            </HierarchicalDataTemplate>
+                        </TreeView.ItemTemplate>
+                    </TreeView>
                 </Grid>
             </TabItem>
 

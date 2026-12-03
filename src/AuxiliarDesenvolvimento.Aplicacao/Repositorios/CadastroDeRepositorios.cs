@@ -29,6 +29,29 @@ public sealed class CadastroDeRepositorios(
             return Resultado.Ok($"{atual.NomeOriginal} vai usar {ferramenta}, com o {ComandosDeBuild.Wrapper(ferramenta)}.");
         }, cancelamento);
 
+    public Task<Resultado> AlterarPortaDeDebugAsync(Guid id, int porta, CancellationToken cancelamento = default) =>
+        ComAcessoExclusivoAsync(async () =>
+        {
+            if (porta is < 1 or > 65535)
+            {
+                return Resultado.Falha("A porta de debug precisa estar entre 1 e 65535.");
+            }
+
+            if (Buscar(id) is not { } atual)
+            {
+                return Resultado.Falha("O repositório não está mais cadastrado.");
+            }
+
+            if (atual.ConfiguracaoDeDebug.Porta == porta)
+            {
+                return Resultado.Ok($"{atual.NomeOriginal} já usa a porta {porta}.");
+            }
+
+            var alterado = atual with { ConfiguracaoDeDebug = new ConfiguracaoDeDebug(porta) };
+            await SalvarAsync([.. repositorios.Select(repositorio => repositorio.Id == id ? alterado : repositorio)], cancelamento);
+            return Resultado.Ok($"{atual.NomeOriginal} vai usar a porta de debug {porta}.");
+        }, cancelamento);
+
     public Task<bool> CarregarAsync(CancellationToken cancelamento = default) =>
         ComAcessoExclusivoAsync(async () =>
         {

@@ -10,4 +10,18 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <PropertyGroup>
+    <PastaDoDepuradorJava>$(MSBuildThisFileDirectory)..\depurador-java\</PastaDoDepuradorJava>
+    <JarDoDepuradorJava>$(PastaDoDepuradorJava)target\depurador-java.jar</JarDoDepuradorJava>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FontesDoDepuradorJava Include="$(PastaDoDepuradorJava)pom.xml;$(PastaDoDepuradorJava)src\main\**\*" />
+    <None Include="$(JarDoDepuradorJava)" Link="depurador\depurador-java.jar" Visible="false" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+  </ItemGroup>
+
+  <Target Name="CompilarDepuradorJava" BeforeTargets="AssignTargetPaths" Inputs="@(FontesDoDepuradorJava)" Outputs="$(JarDoDepuradorJava)">
+    <Exec Command="mvnw.cmd -B -q -DskipTests clean package" WorkingDirectory="$(PastaDoDepuradorJava)" />
+  </Target>
+
 </Project>

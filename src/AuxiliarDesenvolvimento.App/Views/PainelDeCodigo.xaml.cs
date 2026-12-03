@@ -17,10 +17,21 @@ public partial class PainelDeCodigo : UserControl
 
     public void FocarEditor() => Dispatcher.BeginInvoke(DispatcherPriority.Input, () => Editor.Focus());
 
-    public void Posicionar(int indiceDoCursor)
+    public void Posicionar(PosicaoNoCodigo posicao)
     {
-        Editor.CaretIndex = Math.Clamp(indiceDoCursor, 0, Editor.Text.Length);
-        FocarEditor();
+        if (!posicao.AindaValida())
+        {
+            return;
+        }
+
+        Editor.CaretIndex = Math.Clamp(posicao.Indice, 0, Editor.Text.Length);
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+        {
+            if (posicao.AindaValida())
+            {
+                Editor.Focus();
+            }
+        });
         Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
         {
             var linha = Editor.GetLineIndexFromCharacterIndex(Editor.CaretIndex);
@@ -43,7 +54,7 @@ public partial class PainelDeCodigo : UserControl
     {
         if (e.Key == Key.F9 && Keyboard.Modifiers == ModifierKeys.None)
         {
-            ViewModel.AlternarBreakpoint(Editor.CaretIndex);
+            _ = ViewModel.AlternarBreakpointAsync(Editor.CaretIndex);
         }
         else if (e.Key == Key.L && Keyboard.Modifiers == ModifierKeys.Control)
         {

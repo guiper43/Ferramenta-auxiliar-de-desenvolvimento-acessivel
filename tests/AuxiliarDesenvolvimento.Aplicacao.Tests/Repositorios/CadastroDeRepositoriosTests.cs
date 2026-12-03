@@ -27,6 +27,21 @@ public class CadastroDeRepositoriosTests
     }
 
     [Fact]
+    public async Task SalvaAPortaDeDebugERecusaPortaForaDaFaixa()
+    {
+        var cadastro = await CriarAsync();
+        var repositorio = await CadastrarAsync(cadastro);
+
+        var alterada = await cadastro.AlterarPortaDeDebugAsync(repositorio.Id, 8000);
+        var recusada = await cadastro.AlterarPortaDeDebugAsync(repositorio.Id, 70000);
+
+        Assert.True(alterada.Sucesso);
+        Assert.False(recusada.Sucesso);
+        Assert.Equal(8000, repositorioStore.Salvos.Single().ConfiguracaoDeDebug.Porta);
+        Assert.Equal(8000, cadastro.Buscar(repositorio.Id)!.ConfiguracaoDeDebug.Porta);
+    }
+
+    [Fact]
     public async Task CalculaODestinoNoOneDriveDoUsuario()
     {
         var cadastro = await CriarAsync(@"C:\Users\ana\OneDrive");

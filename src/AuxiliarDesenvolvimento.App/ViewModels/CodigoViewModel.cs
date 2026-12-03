@@ -1,5 +1,6 @@
 using AuxiliarDesenvolvimento.Aplicacao;
 using AuxiliarDesenvolvimento.Aplicacao.Codigo;
+using AuxiliarDesenvolvimento.Aplicacao.Depuracao;
 using AuxiliarDesenvolvimento.Aplicacao.Repositorios;
 using AuxiliarDesenvolvimento.App.Servicos;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -10,6 +11,7 @@ namespace AuxiliarDesenvolvimento.App.ViewModels;
 public sealed partial class CodigoViewModel(
     ArquivosDeCodigo arquivos,
     PontosDeParada pontosDeParada,
+    SessaoDeDepuracao sessao,
     CadastroDeRepositorios cadastro,
     IDialogos dialogos,
     Notificador notificador) : ObservableObject
@@ -17,6 +19,7 @@ public sealed partial class CodigoViewModel(
     private const string MensagemSemArquivo = "Nenhum arquivo aberto. Use Ctrl+P para buscar um arquivo do repositório selecionado.";
     private Guid? idSelecionado;
     private PontoDeParada? pausa;
+    private bool alternandoBreakpoint;
 
     [ObservableProperty]
     private ArquivoDeCodigo? arquivoAberto;
@@ -33,7 +36,7 @@ public sealed partial class CodigoViewModel(
     [ObservableProperty]
     private int? linhaPausada;
 
-    public event EventHandler<int>? PosicaoSolicitada;
+    public event EventHandler<PosicaoNoCodigo>? PosicaoSolicitada;
 
     public void Selecionar(Guid? id) => idSelecionado = id;
 
@@ -123,11 +126,11 @@ public sealed partial class CodigoViewModel(
             return false;
         }
 
-        PosicaoSolicitada?.Invoke(this, arquivo.Texto.InicioDaLinha(linha));
+        PosicaoSolicitada?.Invoke(this, PosicaoNoCodigo.Fixa(arquivo.Texto.InicioDaLinha(linha)));
         return true;
     }
 
-    public void AlternarBreakpoint(int indiceDoCursor)
+    public async Task AlternarBreakpointAsync(int indiceDoCursor)
     {
         if (ArquivoAberto is not { } arquivo)
         {
@@ -135,10 +138,30 @@ public sealed partial class CodigoViewModel(
             return;
         }
 
-        var linha = arquivo.Texto.Posicao(indiceDoCursor).Linha;
-        var marcado = pontosDeParada.Alternar(arquivo.Repositorio, arquivo.CaminhoRelativo, linha);
-        LinhasComBreakpoint = pontosDeParada.LinhasDe(arquivo.Repositorio, arquivo.CaminhoRelativo);
-        notificador.Informar(marcado ? $"Breakpoint marcado na linha {linha}." : $"Breakpoint removido da linha {linha}.");
+        if (cadastro.Buscar(arquivo.Repositorio) is not { } repositorio)
+        {
+            notificador.Informar("O repositório deste arquivo não está mais cadastrado.");
+            return;
+        }
+
+        if (alternandoBreakpoint)
+        {
+            notificador.Informar("Aguarde a resposta do breakpoint anterior.");
+            return;
+        }
+
+        alternandoBreakpoint = true;
+        try
+        {
+            var linha = arquivo.Texto.Posicao(indiceDoCursor).Linha;
+            var resultado = await sessao.AlternarBreakpointAsync(repositorio, arquivo.CaminhoRelativo, linha, arquivo.Texto.TextoDaLinha(linha));
+            AtualizarBreakpoints();
+            notificador.Informar(resultado.Mensagem);
+        }
+        finally
+        {
+            alternandoBreakpoint = false;
+        }
     }
 
     public void AnunciarLocalizacao(int indiceDoCursor)
@@ -150,9 +173,42 @@ public sealed partial class CodigoViewModel(
         }
 
         var posicao = arquivo.Texto.Posicao(indiceDoCursor);
-        var breakpoint = LinhasComBreakpoint.Contains(posicao.Linha) ? "com breakpoint" : "sem breakpoint";
+        var breakpoint = sessao.DescreverBreakpoint(arquivo.Repositorio, arquivo.CaminhoRelativo, posicao.Linha);
         var pausada = LinhaPausada == posicao.Linha ? ", execução pausada nesta linha" : string.Empty;
         notificador.Informar($"Linha {posicao.Linha}, coluna {posicao.Coluna}, {breakpoint}{pausada}. {arquivo.CaminhoRelativo}.");
+    }
+
+    public async Task<Resultado> AbrirNaLinhaAsync(Repositorio repositorio, string caminhoRelativo, int linha, Func<bool> continuaValido)
+    {
+        var aberto = await arquivos.AbrirAsync(repositorio, caminhoRelativo);
+        if (!continuaValido())
+        {
+            return Resultado.Falha("A pausa mudou antes de o código ser aberto.");
+        }
+
+        if (!aberto.Sucesso)
+        {
+            return Resultado.Falha(aberto.Mensagem);
+        }
+
+        var arquivo = aberto.Valor!;
+        if (EstaAbertoComOMesmoConteudo(arquivo) is { } atual)
+        {
+            arquivo = atual;
+        }
+        else
+        {
+            Mostrar(arquivo);
+        }
+
+        if (linha < 1 || linha > arquivo.Texto.TotalDeLinhas)
+        {
+            PosicaoSolicitada?.Invoke(this, new PosicaoNoCodigo(0, continuaValido));
+            return Resultado.Falha($"A linha {linha} não existe em {arquivo.Nome}, que tem {arquivo.Texto.TotalDeLinhas} linhas. O código local pode estar diferente do que está em execução.");
+        }
+
+        PosicaoSolicitada?.Invoke(this, new PosicaoNoCodigo(arquivo.Texto.InicioDaLinha(linha), continuaValido));
+        return Resultado.Ok($"{arquivo.Nome}, linha {linha}.");
     }
 
     public void IndicarPausa(PontoDeParada? local)
@@ -161,14 +217,35 @@ public sealed partial class CodigoViewModel(
         AtualizarLinhaPausada();
     }
 
+    public void AtualizarBreakpoints()
+    {
+        if (ArquivoAberto is { } arquivo)
+        {
+            LinhasComBreakpoint = pontosDeParada.LinhasDe(arquivo.Repositorio, arquivo.CaminhoRelativo);
+        }
+    }
+
     private void Exibir(ArquivoDeCodigo arquivo)
+    {
+        Mostrar(arquivo);
+        PosicaoSolicitada?.Invoke(this, PosicaoNoCodigo.Fixa(0));
+    }
+
+    private ArquivoDeCodigo? EstaAbertoComOMesmoConteudo(ArquivoDeCodigo lido) =>
+        ArquivoAberto is { } atual
+            && atual.Repositorio == lido.Repositorio
+            && atual.CaminhoRelativo.Equals(lido.CaminhoRelativo, StringComparison.OrdinalIgnoreCase)
+            && atual.Texto.Conteudo == lido.Texto.Conteudo
+            ? atual
+            : null;
+
+    private void Mostrar(ArquivoDeCodigo arquivo)
     {
         ArquivoAberto = arquivo;
         Conteudo = arquivo.Texto.Conteudo;
         NomeAcessivel = $"Código: {arquivo.Nome}";
         LinhasComBreakpoint = pontosDeParada.LinhasDe(arquivo.Repositorio, arquivo.CaminhoRelativo);
         AtualizarLinhaPausada();
-        PosicaoSolicitada?.Invoke(this, 0);
     }
 
     private void AtualizarLinhaPausada() =>

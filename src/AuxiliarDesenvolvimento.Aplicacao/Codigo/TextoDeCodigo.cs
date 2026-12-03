@@ -16,6 +16,13 @@ public sealed class TextoDeCodigo
 
     public int InicioDaLinha(int linha) => iniciosDasLinhas[Math.Clamp(linha, 1, TotalDeLinhas) - 1];
 
+    public string TextoDaLinha(int linha)
+    {
+        var limitada = Math.Clamp(linha, 1, TotalDeLinhas);
+        var fim = limitada < TotalDeLinhas ? iniciosDasLinhas[limitada] : Conteudo.Length;
+        return Conteudo[iniciosDasLinhas[limitada - 1]..fim].TrimEnd('\r', '\n');
+    }
+
     public PosicaoNoCodigo Posicao(int indice)
     {
         var limitado = Math.Clamp(indice, 0, Conteudo.Length);

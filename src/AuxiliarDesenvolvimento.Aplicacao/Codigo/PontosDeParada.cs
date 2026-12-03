@@ -18,6 +18,9 @@ public sealed class PontosDeParada
         return false;
     }
 
+    public bool Contem(Guid repositorio, string arquivo, int linha) =>
+        pontos.Contains(new PontoDeParada(repositorio, Normalizar(arquivo), linha));
+
     public IReadOnlySet<int> LinhasDe(Guid repositorio, string arquivo)
     {
         var normalizado = Normalizar(arquivo);
