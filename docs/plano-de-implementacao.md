@@ -382,6 +382,79 @@ Branch: `feature/depurador-java`
 4. Variáveis de objetos expandidas sob demanda por identificador de objeto, sem enviar a árvore inteira.
 5. Testes JUnit com uma aplicação Java de exemplo iniciada em modo debug.
 
+### Resultados da fase 4
+
+Implementada na branch `feature/depurador-java`, criada a partir de `feature/visualizador-de-codigo`, em 3 de dezembro de 2026. O Maven 3.9.16 foi instalado em `%LOCALAPPDATA%\Programs\apache-maven-3.9.16`, depois de conferir o SHA-512 publicado pela Apache. O projeto traz o Maven Wrapper com o SHA-256 da mesma distribuição, então outra máquina compila com `src\depurador-java\mvnw.cmd -B clean package`, que baixa e confere o Maven na primeira execução. O resultado é `target\depurador-java.jar`, com o Gson embutido, executado com `java -jar` usando um JDK 21.
+
+**Protocolo.** Uma mensagem JSON por linha, em UTF-8. Todo comando pode trazer `id`, devolvido na resposta direta e no erro correspondente.
+
+| Comando | Campos | Resposta |
+| --- | --- | --- |
+| `conectar` | `host`, `porta` | `conectado` com `jvm`. Só aceita `localhost` ou endereço literal de loopback, sem consulta de DNS para outros nomes. |
+| `definirBreakpoint` | `arquivo`, `linha` | `breakpointPendente`, `breakpointAtivo` com `classe` e `metodo`, ou `breakpointIndisponivel` com `motivo`. Aceito antes de conectar. |
+| `removerBreakpoint` | `arquivo`, `linha` | `breakpointRemovido`. |
+| `continuar`, `passarPor`, `entrar`, `sair` | | `retomado` com `motivo`, seguido de `parado` nos passos. |
+| `pausar` | | `parado` com motivo `pausa`, na thread `main`, na primeira thread com código fora da plataforma ou, sem ela, na primeira thread com quadros. Se nenhuma puder ser apresentada, a aplicação é retomada e o `erro` traz o `id`. |
+| `obterPilha` | | `pilha` com `quadros`: `indice`, `classe`, `metodo`, `arquivo`, `linha`. |
+| `obterVariaveis` | `quadro` | `variaveis` com `nome`, `tipo`, `valor` e `objetoId` quando expansível, e `informacaoLocalAusente`. |
+| `expandirObjeto` | `objetoId` | `objeto` com `campos`; vetores trazem `tamanho` e até 100 elementos. |
+| `desconectar` | | `desconectado`, e o processo termina. A aplicação depurada continua em execução. |
+
+Eventos espontâneos: `parado`, com `motivo` (`breakpoint`, `passo` ou `pausa`), `thread` e `local` com `classe`, `metodo`, `arquivo` e `linha`; `desconectado` quando a aplicação termina; e `erro`, com `comando`, `id` e `mensagem`. O `arquivo` do `local` é o caminho do fonte informado pela JVM, como `br/exemplo/Tardia.java`. A fase 5 o resolve dentro do repositório.
+
+**Decisões:**
+
+- O breakpoint é identificado pelo caminho relativo do arquivo no repositório. A observação usa o nome do arquivo com `addSourceNameFilter`, e cada classe preparada só é aceita quando seu caminho de fonte termina o caminho do breakpoint. Isso separa arquivos homônimos e cobre classes internas, anônimas e as demais classes do mesmo arquivo.
+- Uma linha é indisponível quando está dentro do intervalo de um método carregado e não tem código. O breakpoint continua observado: se uma classe anônima ou local carregada depois tiver código na linha, ele passa a ativo.
+- Breakpoints e passos suspendem só a thread do evento, para não travar outros atendimentos de uma aplicação Spring Boot. Uma segunda thread que chega a um breakpoint durante a pausa fica suspensa em fila e é apresentada depois do `continuar`.
+- Os passos ignoram classes `java.*`, `javax.*`, `jdk.*`, `sun.*` e `com.sun.*`.
+- Cada passo pertence à thread que o iniciou. Se outra thread estiver em fila ou parar em breakpoint antes do fim do passo, ela é apresentada com `passoInterrompido` trazendo o nome da thread do passo, cuja requisição é cancelada; um evento de passo que chegue depois do cancelamento é ignorado e a thread segue em execução.
+- Os identificadores de objetos valem apenas na pausa em que foram exibidos. Depois de continuar, expandir um objeto antigo responde que a aplicação não está pausada.
+- Textos são resumidos em 200 caracteres. Tipos numéricos embrulhados mostram o valor e enums mostram o nome da constante, sem invocar métodos na JVM depurada.
+
+**Revisão independente do Codex.** Cinco achados:
+
+- Alto: um passo podia apresentar a parada de outra thread como se fosse o resultado do passo, e a requisição do passo continuava armada. Corrigido como descrito nas decisões, com teste de duas threads. A repetição da suíte revelou a corrida residual de um evento de passo já gerado antes do cancelamento, também corrigida; dez execuções seguidas passaram.
+- Médio: respostas diretas não devolviam o `id`. Corrigido em todos os comandos, com teste.
+- Médio: uma desconexão concorrente podia deixar o processo esperando a entrada. `desconectar` agora sempre responde `desconectado` e encerra o laço, mesmo se a JVM já tiver fechado a conexão.
+- Alto, tratado na fase 5: dois módulos com o mesmo caminho de pacote, como `a/src/main/java/br/Util.java` e `b/src/main/java/br/Util.java`, não são distinguíveis dentro da JVM, que identifica a classe pelo pacote. Quem sabe que o caminho é compartilhado é o aplicativo, que tem a lista de arquivos do repositório. Na fase 5, F9 avisa quando o caminho do pacote existe em mais de um módulo, e a resolução da parada informa a ambiguidade.
+- Médio, tratado na fase 5: linhas de `package`, `import`, comentário ou em branco fora de métodos ficariam pendentes para sempre, porque o auxiliar não tem o fonte. O aplicativo tem, e na fase 5 recusa o F9 nessas linhas.
+
+**Segunda rodada do Codex.** Três achados sobre as correções, todos corrigidos:
+
+- O passo era reconhecido pela thread, então um evento de passo antigo da mesma thread podia ser tomado pelo passo novo. Agora o evento só vale quando sua requisição é a `StepRequest` do passo ativo.
+- Uma falha ao ler o quadro da thread durante `pausar` deixava a JVM suspensa sem resposta. A pausa agora é desfeita e o `erro` traz o `id`; o mesmo vale para paradas em fila cuja thread não pode mais ser lida.
+- Uma parada em fila de um breakpoint removido ainda era apresentada depois do `continuar`. Ela agora é descartada e a thread retomada, com teste.
+
+A repetição da suíte mostrou que `pausar` podia falhar com uma thread ainda iniciando. A escolha da thread agora ignora as que não podem ser lidas e, se a `main` ainda não roda código da aplicação, usa a primeira thread com quadros.
+
+**Terceira rodada do Codex.** Dois achados, corrigidos:
+
+- Alto: o leitor de eventos podia já ter retirado da fila da JDI a parada de um breakpoint quando `removerBreakpoint` e `continuar` chegavam antes dele. A parada seria anunciada depois da remoção. Agora o evento só vira pausa se a requisição ainda estiver registrada; caso contrário, o conjunto de eventos é retomado. A corrida depende da ordem de bloqueio entre threads e não tem teste determinístico; a verificação na fila interna continua coberta pelo teste anterior.
+- Médio: um campo numérico como `1e2147483648` lançava `NumberFormatException` fora do tratamento e encerrava o auxiliar. Os números agora são convertidos com faixa e integralidade exatas, e qualquer falha vira `erro` com o `id`, com teste de expoente, valor acima de `int` e número fracionário.
+
+**Quarta rodada do Codex.** As duas correções anteriores foram confirmadas. Novo achado alto, corrigido: o conector `dt_socket` da JDI aplica o prazo de 5 segundos só à conexão TCP. Uma porta local que aceitasse o socket sem responder ao handshake JDWP travaria o auxiliar, inclusive para `desconectar`. A conexão agora usa uma `Connection` própria da SPI pública da JDI, com o mesmo prazo no handshake, na criação da JVM virtual e na leitura do nome e da versão. Ao expirar, o socket é fechado e o `erro` traz o `id`. Depois de conectada, a leitura deixa de ter prazo. Um teste existente fica 6 segundos ocioso antes da parada para provar que a sessão continua viva.
+
+**Quinta rodada do Codex.** Dois achados altos sobre a correção anterior, corrigidos:
+
+- O prazo por leitura do socket era renovado a cada fragmento recebido, e a liberação acontecia antes de registrar os breakpoints pendentes. Agora um único prazo, contado desde o início do `conectar`, fecha o socket ao expirar, a menos que a conexão já tenha sido confirmada como pronta. A confirmação acontece só depois de registrar os breakpoints pendentes. Se a falha ocorrer nesse registro, a sessão é encerrada com `desconectado` e o `erro` traz o `id`; o aplicativo inicia um novo auxiliar para tentar de novo. Esse caminho não tem teste próprio, porque exigiria um servidor JDWP falso que respondesse às primeiras consultas; ele usa o mesmo fechamento por prazo coberto pelos testes.
+- Um tamanho de pacote enviado pela porta era usado para alocar memória sem limite. Pacotes acima de 64 MiB fecham a conexão como falha de protocolo.
+
+**Sexta rodada do Codex.** Dois achados médios, corrigidos:
+
+- O fechamento agendado podia chegar depois de `confirmarPronta`, que então aceitava uma conexão já fora do prazo. A confirmação agora compara o instante atual com o limite absoluto e recusa a conexão vencida.
+- O resumo de um texto pedia à JVM o conteúdo inteiro antes de cortar em 200 caracteres. Um texto acima do limite de 64 MiB derrubaria a sessão. Agora, nas JVMs 9 ou mais novas, o resumo lê só os primeiros 200 caracteres do vetor interno da `String` (`value` em `byte[]` com `coder`). Outras estruturas usam a leitura completa, então JVMs 8 ou mais antigas continuam sujeitas ao limite.
+
+**Sétima rodada do Codex.** Dois achados médios sobre a leitura parcial, corrigidos: o decodificador UTF-16 juntava um substituto isolado ao caractere seguinte, e o ramo de `char[]` ignorava `offset` e `count` das JVMs antigas. Cada par de bytes agora vira uma unidade `char` na ordem nativa, a reticência depende do tamanho real do texto, e o ramo de `char[]` foi removido em favor da leitura completa. O teste cobre um substituto isolado seguido de texto e um emoji atravessando o limite de 200 caracteres.
+
+**Oitava rodada do Codex.** Um achado médio, corrigido: na saída em UTF-8, o substituto isolado e o emoji cortado no limite viravam `?`, indistinguível de um ponto de interrogação real. O corte agora recua um caractere para não partir um par, e um substituto genuinamente isolado aparece como o texto `D83D`. O cliente de teste passa cada linha pela mesma codificação UTF-8 da saída real.
+
+**Nona rodada do Codex.** Dois achados médios, corrigidos: valores `char`, inclusive elementos de `char[]`, ainda saíam como `?` quando eram substitutos, e o corte descartava um substituto isolado na posição 200. Os `char` agora usam a mesma marcação `XXXX`, e o resumo lê 201 unidades para recuar só quando a posição 200 inicia um par completo. O teste cobre um `char[]` com um par e uma interrogação literal e um substituto isolado na posição 200.
+
+**Décima rodada do Codex.** As correções da nona rodada foram confirmadas. Um achado médio foi aceito como limite conhecido: um substituto isolado e o texto literal `D83D` produzem o mesmo resumo. A correção completa exigiria escapar toda barra invertida, e caminhos do Windows e expressões regulares passariam a ser lidos pelo NVDA com barras duplicadas. O resumo é uma prévia legível, não uma cópia exata do valor, e a ambiguidade só aparece com texto malformado ao lado de um escape literal idêntico.
+
+**Testes.** 16 testes JUnit compilam uma aplicação de exemplo com `-g` e a iniciam com JDWP em porta aleatória de `127.0.0.1`: recusa fora do loopback, porta sem JVM, comando inválido, parada com pilha, variáveis, objeto, enum, passo e remoção, continuação com descarte dos objetos, desconexão com a aplicação viva, breakpoint pendente que ativa ao carregar a classe, vetor expandido, linha indisponível, arquivos homônimos, entrar e sair, pausa, compilação sem variáveis locais, encerramento da aplicação, `id` nas respostas diretas, passo interrompido por outra thread , parada em fila descartada depois de remover o breakpoint, número fora da faixa, texto de 70 milhões de caracteres e texto em UTF-16 resumidos, e quatro servidores falsos: um que não responde, um que responde só ao handshake, um que envia o handshake em fragmentos além do prazo e um que anuncia pacote acima do limite. Cada falha tem de chegar dentro do prazo, com o `id`. A suíte passou em 15 execuções seguidas antes da terceira rodada e em mais 10 depois de cada rodada seguinte e também pelo wrapper, sem avisos do compilador.
+
 ## Fase 5: integração da depuração na interface
 
 Branch: `feature/sessao-de-debug`
