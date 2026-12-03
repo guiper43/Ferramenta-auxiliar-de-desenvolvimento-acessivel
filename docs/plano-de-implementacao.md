@@ -350,7 +350,20 @@ Implementada na branch `feature/visualizador-de-codigo`, criada a partir de `mai
 
 Na conferência, o Codex apontou mais três pontos. Dois foram corrigidos: a busca também é descartada quando Localizar repositório troca a pasta do mesmo cadastro durante a listagem, e o Ctrl+G descarta o salto quando outro arquivo termina de abrir enquanto o diálogo está aberto. O terceiro ficou como limite conhecido, abaixo.
 
-**Pendências que dependem do usuário:** escuta com NVDA da aba Código, com o roteiro interativo entregue na conversa.
+**Escuta com NVDA.** Realizada pelo usuário em 3 de dezembro de 2026, com o roteiro interativo. Todos os passos funcionaram:
+
+| Passo | Resultado |
+| --- | --- |
+| 1. Abrir arquivo com Ctrl+P | Funcionou como esperado. |
+| 2. Leitura por linha e caractere | Funcionou com setas, Ctrl+setas laterais, Home e End, sem leitura de números de linha. |
+| 3. Ir para linha com Ctrl+G | Funcionou e recusou linhas fora do intervalo. |
+| 4. Localização com Ctrl+L | Funcionou. |
+| 5. Breakpoint com F9 | Funcionou. |
+| 6. Troca de aba e retorno com Ctrl+5 | Funcionou, com a posição preservada. |
+| 7. Tab, Shift+Tab e Ctrl+1 | Funcionou. |
+| 8. Último status | Funcionou. |
+
+A indicação da linha pausada e o retorno ao ponto de parada serão ouvidos na fase 5.
 
 **Limites conhecidos:**
 
