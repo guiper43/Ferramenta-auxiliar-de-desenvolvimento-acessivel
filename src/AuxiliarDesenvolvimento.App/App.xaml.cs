@@ -1,11 +1,13 @@
 ﻿using System.IO;
 using System.Windows;
 using AuxiliarDesenvolvimento.Aplicacao;
+using AuxiliarDesenvolvimento.Aplicacao.Codigo;
 using AuxiliarDesenvolvimento.Aplicacao.Execucoes;
 using AuxiliarDesenvolvimento.Aplicacao.Repositorios;
 using AuxiliarDesenvolvimento.App.Servicos;
 using AuxiliarDesenvolvimento.App.ViewModels;
 using AuxiliarDesenvolvimento.Infraestrutura.Ambiente;
+using AuxiliarDesenvolvimento.Infraestrutura.Arquivos;
 using AuxiliarDesenvolvimento.Infraestrutura.Git;
 using AuxiliarDesenvolvimento.Infraestrutura.Persistencia;
 using AuxiliarDesenvolvimento.Infraestrutura.Processos;
@@ -49,7 +51,11 @@ public partial class App : Application
         colecao.AddSingleton<IAnunciador, AnunciadorUia>();
         colecao.AddSingleton<Notificador>();
         colecao.AddSingleton<IDialogos, DialogosWpf>();
+        colecao.AddSingleton<ILeitorDeCodigo, LeitorDeCodigoNoDisco>();
+        colecao.AddSingleton<ArquivosDeCodigo>();
+        colecao.AddSingleton<PontosDeParada>();
         colecao.AddSingleton<ExecucoesViewModel>();
+        colecao.AddSingleton<CodigoViewModel>();
         colecao.AddSingleton<MainWindowViewModel>();
         colecao.AddSingleton<MainWindow>();
         return colecao;

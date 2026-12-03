@@ -321,6 +321,44 @@ Branch: `feature/visualizador-de-codigo`
 4. F9 para marcar ou remover breakpoint com anúncio, mantendo os breakpoints no ViewModel mesmo sem sessão de debug.
 5. Indicação de breakpoint e de linha pausada com símbolo e texto na margem, nunca apenas por cor.
 
+### Resultados da fase 3
+
+Implementada na branch `feature/visualizador-de-codigo`, criada a partir de `main`, em 3 de dezembro de 2026.
+
+| Entrega | Especificação | Evidência |
+| --- | --- | --- |
+| Aba Código, Ctrl+5, com o `TextBox` somente leitura validado na fase 0 e margem de números de linha desenhada fora da árvore de acessibilidade | Seção 6 | `PainelDeCodigo` e `MargemDeLinhas`. Verificado pela UI Automation. |
+| Ctrl+P busca arquivos do repositório selecionado por nome ou caminho relativo | Seção 6 | `BuscaDeArquivos` e `ArquivosDeCodigo`, com testes. A lista vem de `git ls-files`, sem `.git` e `node_modules` em qualquer nível e sem `target` e `build`, exceto dentro de uma raiz de fontes `src/<conjunto>/<java, kotlin, groovy, scala ou resources>`, para não esconder pacotes Java chamados `build`. A ordem é caminho igual, nome igual, nome que começa pelo termo, nome que contém o termo e caminho que contém o termo. O diálogo mostra até 200 resultados e informa quantos existem. |
+| Leitura do arquivo | Seção 6 | `LeitorDeCodigoNoDisco`: UTF-8 com ou sem BOM, UTF-16 com BOM e Latin-1 quando o arquivo não é UTF-8. Recusa arquivo binário e acima de 4 MiB, e recusa caminho fora do repositório, inclusive por link simbólico ou junção. |
+| Ctrl+G vai para a linha e Ctrl+L anuncia linha, coluna, breakpoint, pausa e caminho | Seção 6 | `TextoDeCodigo` calcula linha e coluna pelo conteúdo, com as mesmas quebras de linha do `TextBox`, sem depender do layout da aba. |
+| F9 marca ou remove o breakpoint com anúncio | Seção 6 | `PontosDeParada`, por repositório e arquivo, mantidos durante a sessão do aplicativo, sem sessão de debug. |
+| Breakpoint e linha pausada indicados na margem pelos símbolos `●` e `►`, sem depender de cor | Seção 6 | `MargemDeLinhas`. A linha pausada é recebida por `CodigoViewModel.IndicarPausa`, acionado pela fase 5. |
+
+**Verificação pela UI Automation**, com uma cópia do aplicativo e este repositório cadastrado:
+
+- Ctrl+P abriu `Buscar arquivo em ferramenta` com o foco no filtro. O filtro `CodigoTests` mostrou `1 de 107 arquivos.`, Seta para baixo levou ao item e Enter abriu o arquivo com o foco no editor `Código: CodigoTests.cs` e o status `CodigoTests.cs aberto, 198 linhas.`.
+- O `TextPattern` leu a linha do cursor. Ctrl+G com 20 levou à linha 20. Ctrl+L anunciou `Linha 20, coluna 1, sem breakpoint.` e o caminho; F9 anunciou `Breakpoint marcado na linha 20.`, e Ctrl+L passou a informar `com breakpoint`.
+- Ctrl+2 e depois Ctrl+5 devolveram o foco ao editor na mesma posição. Uma linha fora do intervalo no Ctrl+G mostrou o aviso, e Escape devolveu o foco ao editor.
+- A árvore do painel tem só o editor e as barras de rolagem: a margem não aparece. Tab sai do editor para Último status e Ctrl+1 volta ao repositório.
+
+**Revisão independente do Codex.** A primeira rodada apontou quatro achados de gravidade média, todos corrigidos com testes:
+
+- Um link simbólico ou uma junção listados pelo Git podiam exibir arquivo fora do repositório. A abertura resolve o destino final de cada parte do caminho.
+- Trocar de repositório enquanto o Git listava os arquivos podia abrir o arquivo do repositório anterior. A busca é descartada com anúncio quando a seleção muda.
+- A exceção por pasta `src` deixava passar saídas de build de módulos agrupados sob `src`. A exceção passou a exigir uma raiz de fontes reconhecida.
+- Com mais de 200 resultados, o caminho relativo digitado por inteiro podia ficar de fora. O caminho exato passou a ser o primeiro.
+
+Na conferência, o Codex apontou mais três pontos. Dois foram corrigidos: a busca também é descartada quando Localizar repositório troca a pasta do mesmo cadastro durante a listagem, e o Ctrl+G descarta o salto quando outro arquivo termina de abrir enquanto o diálogo está aberto. O terceiro ficou como limite conhecido, abaixo.
+
+**Pendências que dependem do usuário:** escuta com NVDA da aba Código, com o roteiro interativo entregue na conversa.
+
+**Limites conhecidos:**
+
+- Breakpoints não são gravados em disco e se perdem ao fechar o aplicativo. Não acompanham edições do arquivo feitas fora do aplicativo.
+- A busca relê a lista do Git a cada Ctrl+P. Em repositórios muito grandes pode haver espera antes do diálogo abrir.
+- Os links são verificados antes da leitura, e o arquivo é aberto de novo pelo nome. Trocar uma pasta do checkout por uma junção nesse intervalo de milissegundos ainda permitiria ler um arquivo externo. Como o aplicativo roda localmente com a conta do próprio usuário, isso não dá acesso a nada que ele já não tenha.
+- O projeto App não tem testes automatizados. Os fluxos do `CodigoViewModel`, incluindo os descartes por seleção ou arquivo trocados, são cobertos pela UI Automation e pela revisão, não por testes de unidade.
+
 ## Fase 4: processo auxiliar Java
 
 Branch: `feature/depurador-java`

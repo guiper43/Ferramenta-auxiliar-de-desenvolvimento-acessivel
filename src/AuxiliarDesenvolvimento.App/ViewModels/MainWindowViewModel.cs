@@ -12,7 +12,8 @@ public sealed partial class MainWindowViewModel(
     PublicacaoDoContextPath publicacao,
     IDialogos dialogos,
     Notificador notificador,
-    ExecucoesViewModel execucoes) : ObservableObject
+    ExecucoesViewModel execucoes,
+    CodigoViewModel codigo) : ObservableObject
 {
     [ObservableProperty]
     private RepositorioItemViewModel? repositorioSelecionado;
@@ -30,7 +31,13 @@ public sealed partial class MainWindowViewModel(
 
     public ExecucoesViewModel Execucoes => execucoes;
 
-    partial void OnRepositorioSelecionadoChanged(RepositorioItemViewModel? value) => execucoes.Selecionar(value?.Id);
+    public CodigoViewModel Codigo => codigo;
+
+    partial void OnRepositorioSelecionadoChanged(RepositorioItemViewModel? value)
+    {
+        execucoes.Selecionar(value?.Id);
+        codigo.Selecionar(value?.Id);
+    }
 
     [RelayCommand]
     private async Task CarregarAsync()
@@ -158,6 +165,7 @@ public sealed partial class MainWindowViewModel(
 
         RepositorioSelecionado = Repositorios.FirstOrDefault(item => item.Id == idSelecionado) ?? Repositorios.FirstOrDefault();
         execucoes.Selecionar(RepositorioSelecionado?.Id);
+        codigo.Selecionar(RepositorioSelecionado?.Id);
         DescricaoDaLista = Repositorios.Count == 0
             ? "Nenhum repositório cadastrado. Use Adicionar repositório."
             : "Delete remove o cadastro selecionado.";

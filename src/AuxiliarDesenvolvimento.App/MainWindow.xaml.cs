@@ -13,20 +13,62 @@ public partial class MainWindow : Window
         InitializeComponent();
         DataContext = viewModel;
         viewModel.FocoNaListaSolicitado += (_, item) => FocarNaLista(item);
+        viewModel.Codigo.PosicaoSolicitada += (_, indice) => ExibirCodigo(() => PainelDeCodigo.Posicionar(indice));
         Loaded += async (_, _) => await viewModel.CarregarCommand.ExecuteAsync(null);
     }
 
+    private MainWindowViewModel ViewModel => (MainWindowViewModel)DataContext;
+
     private void AoPressionarTecla(object sender, KeyEventArgs e)
     {
-        if (Keyboard.Modifiers != ModifierKeys.Control || AbaDoAtalho(e.Key) is not { } aba)
+        if (Keyboard.Modifiers != ModifierKeys.Control)
         {
             return;
         }
 
+        switch (e.Key)
+        {
+            case Key.P:
+                BuscarArquivo();
+                break;
+            case Key.G:
+                ExibirCodigo(PainelDeCodigo.IrParaLinha);
+                break;
+            case Key.D5 or Key.NumPad5:
+                ExibirCodigo(PainelDeCodigo.FocarEditor);
+                break;
+            default:
+                if (AbaDoAtalho(e.Key) is not { } aba)
+                {
+                    return;
+                }
+
+                FocarAba(aba);
+                break;
+        }
+
         e.Handled = true;
+    }
+
+    private void BuscarArquivo()
+    {
+        if (!ViewModel.Codigo.BuscarArquivoCommand.IsRunning)
+        {
+            ViewModel.Codigo.BuscarArquivoCommand.Execute(null);
+        }
+    }
+
+    private void ExibirCodigo(Action acaoNoPainel)
+    {
+        Abas.SelectedItem = AbaCodigo;
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, acaoNoPainel);
+    }
+
+    private void FocarAba(TabItem aba)
+    {
         if (aba == AbaRepositorios)
         {
-            ((MainWindowViewModel)DataContext).VoltarAoRepositorio();
+            ViewModel.VoltarAoRepositorio();
             return;
         }
 

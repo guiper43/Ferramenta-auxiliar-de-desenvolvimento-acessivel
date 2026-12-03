@@ -2,6 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:AuxiliarDesenvolvimento.App.ViewModels"
+        xmlns:views="clr-namespace:AuxiliarDesenvolvimento.App.Views"
         xmlns:builds="clr-namespace:AuxiliarDesenvolvimento.Aplicacao.Builds;assembly=AuxiliarDesenvolvimento.Aplicacao"
         Title="Auxiliar de desenvolvimento acessível"
         Width="1100"
@@ -45,7 +46,7 @@
                   SelectedItem="{Binding RepositorioSelecionado}"
                   DisplayMemberPath="Nome"
                   AutomationProperties.Name="Repositório selecionado"
-                  AutomationProperties.HelpText="Vale para as abas Build, Sincronização e Debug. Ctrl+1 a Ctrl+4 trocam de aba.">
+                  AutomationProperties.HelpText="Vale para as abas Build, Sincronização, Debug e Código. Ctrl+1 a Ctrl+5 trocam de aba. Ctrl+P busca um arquivo do repositório.">
             <ComboBox.ItemContainerStyle>
                 <Style TargetType="ComboBoxItem">
                     <Setter Property="AutomationProperties.Name" Value="{Binding Nome}" />
@@ -190,6 +191,10 @@
                              Style="{StaticResource CampoSomenteLeitura}"
                              AutomationProperties.Name="Situação do debug" />
                 </Grid>
+            </TabItem>
+
+            <TabItem x:Name="AbaCodigo" Header="Código" AutomationProperties.HelpText="Ctrl+5. Ctrl+P busca um arquivo.">
+                <views:PainelDeCodigo x:Name="PainelDeCodigo" DataContext="{Binding Codigo}" Margin="12" />
             </TabItem>
         </TabControl>
 

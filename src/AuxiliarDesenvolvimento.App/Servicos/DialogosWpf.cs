@@ -18,6 +18,10 @@ public interface IDialogos
 
     ClasseDeTeste? EscolherClasseDeTeste(string nomeDoRepositorio, IReadOnlyList<ClasseDeTeste> classes);
 
+    string? EscolherArquivo(string nomeDoRepositorio, IReadOnlyList<string> arquivos);
+
+    int? EscolherLinha(int totalDeLinhas, int linhaAtual);
+
     bool Confirmar(string titulo, string mensagem);
 
     void MostrarLog(Execucao execucao);
@@ -60,6 +64,18 @@ public sealed class DialogosWpf : IDialogos
     {
         var dialogo = new DialogoDeClasseDeTeste(nomeDoRepositorio, classes) { Owner = JanelaAtiva() };
         return dialogo.ShowDialog() == true ? dialogo.ClasseEscolhida : null;
+    }
+
+    public string? EscolherArquivo(string nomeDoRepositorio, IReadOnlyList<string> arquivos)
+    {
+        var dialogo = new DialogoDeBuscaDeArquivo(nomeDoRepositorio, arquivos) { Owner = JanelaAtiva() };
+        return dialogo.ShowDialog() == true ? dialogo.ArquivoEscolhido : null;
+    }
+
+    public int? EscolherLinha(int totalDeLinhas, int linhaAtual)
+    {
+        var dialogo = new DialogoIrParaLinha(totalDeLinhas, linhaAtual) { Owner = JanelaAtiva() };
+        return dialogo.ShowDialog() == true ? dialogo.LinhaEscolhida : null;
     }
 
     public bool Confirmar(string titulo, string mensagem) =>
