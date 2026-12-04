@@ -527,6 +527,44 @@ Branch: `feature/distribuicao-portatil`
 2. Atualização que preserva a pasta `dados`.
 3. Execução completa dos critérios de aceite em uma máquina limpa.
 
+### Resultados da fase 6
+
+Itens 1 e 2 implementados na branch `feature/distribuicao-portatil`, criada a partir de `feature/sessao-de-debug`, em 4 de dezembro de 2026. Decisões do usuário: a atualização é feita por um script incluído no pacote; entre o script de sincronização instalado e o do pacote, fica o mais novo; o JDK continua vindo de `JAVA_HOME` ou do `PATH`, sem configuração própria.
+
+**Entrega:**
+
+- `distribuicao\publicar.ps1` executa o `dotnet publish` self-contained `win-x64` em `artefatos\AuxiliarDesenvolvimento-<versão>`, confere o executável, o JAR do depurador e o script de sincronização, inclui `atualizar.cmd`, `atualizar.ps1` e `LEIA-ME.txt`, grava `versao.txt` e `manifesto.txt` com a lista de arquivos e gera o zip. A versão vem de `git describe --always --dirty` ou de `-Versao`. Uma pasta de saída que já exista é recusada sem alteração, porque pode estar em uso como instalação, e o zip é montado em `.zip.tmp` antes de substituir o anterior.
+- `atualizar.cmd` chama o `atualizar.ps1` com `-ExecutionPolicy Bypass` e, aberto com duplo clique, pede a pasta em uso e espera uma tecla antes de fechar. O `atualizar.ps1` roda da pasta extraída e atualiza a pasta em uso no lugar. Antes de qualquer escrita, ele:
+  - resolve os caminhos curtos 8.3 com `GetLongPathName` e recusa pastas iguais ou uma dentro da outra;
+  - recusa a pasta sem o executável e recusa a atualização se o executável ou o JAR do depurador estiverem abertos, testando a abertura exclusiva, o que independe da grafia do caminho;
+  - obtém um bloqueio exclusivo em `.atualizacao.lock`, apagado ao fechar, contra duas atualizações simultâneas;
+  - valida os manifestos: recusa caminhos absolutos, componentes vazios ou terminados em ponto ou espaço, que o Windows normaliza, e entradas em `dados`, e trata `/` e `\` como iguais. O manifesto novo precisa listar o executável, o JAR e o script, e coincidir exatamente com os arquivos do pacote;
+  - recusa junções, links simbólicos e conflitos entre arquivo e pasta nos caminhos que vai gravar ou remover. Arquivos do OneDrive, que também têm o atributo de ponto de nova análise, são aceitos;
+  - no modo de linguagem restrito, explica em português que não pode continuar.
+- A atualização copia os arquivos do pacote, remove apenas os listados no manifesto anterior que saíram do novo, grava o manifesto novo por último e nunca toca em `dados`. Sem manifesto anterior, nada é removido. Uma falha no meio informa o motivo, e repetir a atualização conclui o trabalho.
+- O script de sincronização do pacote só substitui o instalado quando é estritamente mais novo pelo `$generatorVersion`, lido pelo prefixo numérico para aceitar sufixos como `4.0.3+local`. A troca usa `File.Replace` com o instalado em `scripts\build-copilot-context.anterior.ps1` e restaura o original se o principal sumir numa falha. Quando o instalado é igual com outro conteúdo, mais novo ou não comparável, ele é mantido, e o do pacote vai para `scripts\build-copilot-context.pacote.ps1`. A mensagem final informa a versão anterior e a nova do aplicativo, as contagens e o destino do script.
+- `LEIA-ME.txt` traz os requisitos, a primeira instalação, a atualização passo a passo e o que fazer quando a política do computador bloquear o atualizador. O README explica a publicação.
+
+**Revisão independente do Codex.** Sete rodadas com `/codex:adversarial-review --scope working-tree`, pelo script do plugin `codex@openai-codex` 1.0.6.
+
+- Primeira rodada, seis achados, corrigidos: a republicação apagava uma saída com `dados`; junções podiam desviar cópias e exclusões; repetir depois de uma troca interrompida podia destruir o backup do script; uma pasta no lugar de um arquivo gerava falso sucesso; a detecção do depurador por linha de comando falhava com caminhos 8.3; uma versão `4.0.3+local` não era comparável e o script do usuário era trocado.
+- Segunda rodada, seis achados, corrigidos: um manifesto sem o executável o apagava; `dados.\` passava pela validação; a republicação ainda apagava instalações sem `dados`, e agora qualquer saída existente é recusada; uma falha parcial do `ReplaceFile` podia destruir o backup, e os nomes `.anterior` e `.pacote` foram separados; a resolução do caminho longo enumerava ancestrais e quebrava na raiz da unidade; uma versão fora do intervalo do `System.Version` interrompia a atualização no meio.
+- Terceira rodada, cinco achados. Quatro corrigidos: o manifesto precisa coincidir com os arquivos do pacote; bloqueio contra atualizações simultâneas; normalização das barras; mensagem própria para o modo de linguagem restrito. O quinto ficou como limite conhecido: se o `ReplaceFile` falhar no meio e a cópia de restauração também falhar, a reexecução instala o script do pacote. A cópia local continua em `.anterior.ps1` e pode ser reinstalada pelo aplicativo. O Codex concordou na rodada seguinte.
+- Quarta rodada, dois achados médios, corrigidos: arquivos do OneDrive eram recusados como junções, e a checagem passou a usar `LinkType`; a orientação de cópia manual no modo restrito passou a preservar também a pasta `scripts`.
+- Quinta rodada, um achado médio, corrigido: a mensagem do modo restrito sugeria Instalar nova versão do script, que também falha sob essa política.
+- Sexta rodada, um achado médio, corrigido: o LEIA-ME não orientava quem tem o atualizador bloqueado por uma política de assinatura.
+- Sétima rodada: a correção foi confirmada. Um achado médio foi recusado. Sob uma GPO `AllSigned`, um script de sincronização do pacote sem assinatura bloquearia a sincronização. Isso vale para o script embutido hoje, com ou sem o atualizador, e já está em Política de execução nos pontos em aberto. A solução é assinar os scripts na publicação, se a política for confirmada, e não verificar assinaturas no atualizador.
+
+**Testes automatizados.** 147 testes da aplicação e 81 de infraestrutura, sendo 31 da atualização, que executam o `atualizar.ps1` real no Windows PowerShell 5.1 sobre pastas temporárias com espaços e acentos: preservação de `dados` e de arquivos fora do manifesto, remoção de obsoletos, ausência de manifesto anterior, as decisões sobre o script de sincronização, recusas por pasta sem executável, sobreposição, entradas inválidas, arquivos obrigatórios ausentes ou fora do manifesto, junção, pasta no lugar de arquivo, executável ou JAR abertos, processo vivo, atualização simultânea e modo restrito.
+
+**Verificação manual.** `publicar.ps1 -Versao teste-fase6` gerou a pasta com 413 arquivos e um zip de 64 MB. Uma cópia da publicação usada nas fases anteriores, sem manifesto e com `dados`, foi atualizada pelo `atualizar.cmd` várias vezes: `dados\repositorios.json` ficou idêntico byte a byte, o aplicativo abriu depois e a atualização levou 3 segundos. Com o aplicativo aberto e com um `java -jar` real segurando o JAR, a atualização foi recusada sem alterar nada. O destino informado com o nome curto `GUILHE~1.MAN` foi resolvido para o caminho longo. O `publicar.ps1` recusou a pasta de saída existente.
+
+**Pendente:**
+
+- Escuta com NVDA do `atualizar.cmd` por duplo clique: o pedido da pasta, a mensagem de sucesso, uma mensagem de erro e a pausa final.
+- Item 3: critérios de aceite completos em uma máquina limpa, a partir do zip.
+- Comportamento do aplicativo sob `ConstrainedLanguage` ou `AllSigned` por GPO, que afeta a sincronização e a validação de Instalar nova versão do script. Isso já existia antes desta fase.
+
 ## Pontos em aberto na especificação
 
 - **Configurações globais.** A pasta de publicação passou a ser o OneDrive do usuário e o script passou a ser embutido, então `dados\configuracoes.json` deixou de existir. O caminho do JDK, quando chegar a fase de debug, volta a precisar de um lugar para ser guardado.
@@ -534,4 +572,4 @@ Branch: `feature/distribuicao-portatil`
 - **Omissão silenciosa no script.** Corrigida na cópia local do script em 2 de dezembro de 2026. Quando o arquivo não é encontrado e o caminho tem 260 caracteres ou mais, ele entra em `$skipped` com o motivo e aparece no `08_SECURITY_REPORT.txt` e na contagem `other skipped` da saída. Arquivos rastreados que foram apagados continuam ignorados sem registro, como antes. A sincronização ainda termina com código 0, então o aplicativo mantém a verificação prévia que bloqueia a sincronização. A correção precisa chegar à versão distribuída do script para proteger quem o executa manualmente.
 - **Caminhos longos no Windows.** Ligar `LongPathsEnabled` exige administrador e não foi testado. O Windows PowerShell 5.1 pode continuar limitado mesmo com a opção ligada, então a proteção não depende dela.
 - **Política de execução.** O `-ExecutionPolicy Bypass` resolve a política local, mas uma política definida por GPO em `MachinePolicy` ou `UserPolicy` prevalece sobre ele. Nas máquinas da equipe, isso precisa ser verificado com `Get-ExecutionPolicy -List`. Se a GPO exigir `AllSigned`, o script precisará ser assinado.
-- **Localização do JDK.** A depuração exige um JDK com o módulo `jdk.jdi`. A proposta é usar `JAVA_HOME` e permitir sobrescrever o caminho nas configurações globais.
+- **Localização do JDK.** A depuração exige um JDK com o módulo `jdk.jdi`. Decidido com o usuário em 4 de dezembro de 2026: a primeira versão usa `JAVA_HOME` ou o `java` do `PATH`, sem configuração própria. O `LEIA-ME.txt` do pacote informa o requisito.

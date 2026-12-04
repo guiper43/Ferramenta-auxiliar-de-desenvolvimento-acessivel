@@ -1,0 +1,29 @@
+Auxiliar de desenvolvimento acessível
+
+Requisitos
+
+Windows 10 ou 11 de 64 bits. O .NET já vem incluído na pasta.
+Git no PATH, para cadastrar repositórios.
+OneDrive configurado na conta, para sincronizar o ContextPath.
+JDK 21 com a variável JAVA_HOME apontando para ele, ou o java no PATH, para depurar.
+
+Primeira instalação
+
+1. Extraia o arquivo zip em uma pasta onde sua conta possa gravar, por exemplo Documentos.
+2. Abra o AuxiliarDesenvolvimento.App.exe.
+3. O cadastro de repositórios fica na pasta dados, criada ao lado do executável.
+
+Atualização
+
+1. Feche o auxiliar.
+2. Extraia o zip da nova versão em uma pasta diferente da pasta em uso.
+3. Na pasta extraída, abra o atualizar.cmd.
+4. Digite o caminho da pasta em uso e pressione Enter.
+5. Leia o resultado e pressione qualquer tecla para fechar a janela.
+6. Abra o auxiliar a partir da pasta em uso. A pasta extraída pode ser apagada.
+
+A atualização preserva a pasta dados. O script de sincronização do pacote só substitui o instalado quando é mais novo, e nesse caso o instalado fica guardado em scripts\build-copilot-context.anterior.ps1. Quando o instalado é igual, mais novo ou não pode ser comparado, ele é mantido, e o do pacote fica guardado em scripts\build-copilot-context.pacote.ps1. A mensagem final informa o que aconteceu.
+
+Se a atualização for interrompida, a pasta dados não é alterada. Corrija o problema informado e execute a atualização de novo.
+
+Se a política do computador impedir a execução do atualizar.cmd, por exemplo exigindo scripts assinados, peça ao suporte uma cópia autorizada do atualizar.ps1. Se preferir atualizar manualmente, feche o auxiliar e copie o conteúdo da pasta extraída para a pasta em uso, sem substituir as pastas dados e scripts. Peça ao suporte a troca do script de sincronização, se necessária.

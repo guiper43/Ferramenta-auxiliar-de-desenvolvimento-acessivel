@@ -11,6 +11,16 @@ Aplicativo nativo e portátil para Windows, voltado a pessoas cegas que desenvol
 
 ## Estado do projeto
 
-O projeto está na fase de especificação. A arquitetura proposta usa C# com WPF e MVVM para a interface e um processo auxiliar Java com JDI para a depuração local.
+A primeira versão está implementada e em fase de distribuição. A interface usa C# com WPF e MVVM, e a depuração local usa um processo auxiliar Java com JDI.
+
+## Publicação
+
+Com o SDK .NET 10 e um JDK 21 instalados, gere a pasta portátil e o zip em `artefatos`:
+
+```powershell
+.\distribuicao\publicar.ps1
+```
+
+A versão vem de `git describe` e pode ser informada com `-Versao`. O pacote traz o aplicativo com o runtime incluído, o auxiliar de depuração, o script de sincronização, o `LEIA-ME.txt` e o `atualizar.cmd`. Para atualizar uma pasta em uso, extraia o zip em outra pasta e execute o `atualizar.cmd` informando a pasta em uso. A pasta `dados` é preservada.
 
 Consulte a [especificação funcional e técnica](docs/especificacao-auxiliar-desenvolvimento.md) para os fluxos de uso, a arquitetura e os critérios de aceite com teclado e NVDA.
