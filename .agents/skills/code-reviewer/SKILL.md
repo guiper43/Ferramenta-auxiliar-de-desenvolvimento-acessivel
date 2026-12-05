@@ -5,6 +5,8 @@ description: Revisa código, diffs e PRs do auxiliar de desenvolvimento acessív
 
 # Revisão de código
 
+Antes de iniciar ou retomar a entrega e de preparar revisão ou commit, leia a [coordenação de revisão](../revisao-multi-ia/SKILL.md). Aplique apenas a etapa atribuída; não inicie uma cadeia de revisores a partir de uma revisão delegada.
+
 Leia `AGENTS.md` e a parte pertinente da [especificação](../../../docs/especificacao-auxiliar-desenvolvimento.md). Confira o diff em relação à branch base e o código ao redor antes de atribuir um problema à mudança.
 
 - Na interface WPF, confira ordem de Tab, foco e seleção durante atualizações assíncronas, anúncios duplicados e disponibilidade dos comandos em cada estado.
