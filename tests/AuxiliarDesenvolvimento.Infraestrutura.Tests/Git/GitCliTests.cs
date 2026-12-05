@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using AuxiliarDesenvolvimento.Aplicacao;
 using AuxiliarDesenvolvimento.Infraestrutura.Git;
 
 namespace AuxiliarDesenvolvimento.Infraestrutura.Tests.Git;
@@ -34,6 +35,39 @@ public sealed class GitCliTests : IDisposable
         using var processo = Process.Start(inicio)!;
         processo.WaitForExit();
         Assert.Equal(0, processo.ExitCode);
+    }
+
+    [Fact]
+    public async Task InterrompeAListagemQuandoOPrazoVence()
+    {
+        var raiz = CriarRepositorio("prazo");
+        using var cancelamento = new CancellationTokenSource();
+        await cancelamento.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => git.ListarArquivosAsync(raiz, cancelamento.Token));
+    }
+
+    [Fact]
+    public async Task EncerraOGitQueNaoRespondeNoPrazo()
+    {
+        var raiz = CriarRepositorio("sem-resposta");
+        var nomeDaEspera = $"espera-{Guid.NewGuid():N}";
+        File.Copy(Path.Combine(Environment.SystemDirectory, "PING.EXE"), pasta.Combinar($"{nomeDaEspera}.exe"));
+        var gitParado = pasta.Combinar("git-parado.cmd");
+        await File.WriteAllTextAsync(gitParado, $"@\"%~dp0{nomeDaEspera}.exe\" -n 60 127.0.0.1 >nul");
+        var gitLento = new GitCli(TimeSpan.FromSeconds(1), gitParado);
+
+        var falha = await Assert.ThrowsAsync<FalhaDeOperacaoException>(() => gitLento.ListarArquivosAsync(raiz));
+
+        Assert.Contains("não respondeu", falha.Message);
+        var restantes = Process.GetProcessesByName(nomeDaEspera);
+        foreach (var restante in restantes)
+        {
+            restante.Kill();
+            restante.WaitForExit();
+        }
+
+        Assert.Empty(restantes);
     }
 
     [Fact]

@@ -79,7 +79,7 @@ public sealed class ProcessosTests : IDisposable
         var raiz = pasta.Combinar("repo com espaço %TEMP%");
         Directory.CreateDirectory(raiz);
         await File.WriteAllTextAsync(Path.Combine(raiz, ComandosDeBuild.WrapperDoGradle), "@echo pasta %CD%\r\n@echo argumentos %*\r\n@exit /b 2\r\n");
-        var comando = ComandosDeBuild.Montar(FerramentaDeBuild.Gradle, AcaoDeBuild.TesteDeClasse, new ClasseDeTeste("br.empresa.CalculoTest", "app"));
+        var comando = ComandosDeBuild.Montar(FerramentaDeBuild.Gradle, AcaoDeBuild.TestarClasse, new ClasseDeTeste("br.empresa.CalculoTest", "app"));
 
         var resultado = await new BuildRunnerCmd(executor).ExecutarAsync(raiz, comando, saida, CancellationToken.None);
 
@@ -97,7 +97,7 @@ public sealed class ProcessosTests : IDisposable
         Directory.CreateDirectory(raiz);
         await File.WriteAllTextAsync(Path.Combine(raiz, ComandosDeBuild.WrapperDoMaven),
             "@echo %~3\r\n@exit /b 0\r\n");
-        var comando = ComandosDeBuild.Montar(FerramentaDeBuild.Maven, AcaoDeBuild.TesteDeClasse,
+        var comando = ComandosDeBuild.Montar(FerramentaDeBuild.Maven, AcaoDeBuild.TestarClasse,
             new ClasseDeTeste("br.empresa.CalculoTest", "meu modulo"));
 
         var resultado = await new BuildRunnerCmd(executor).ExecutarAsync(raiz, comando, saida, CancellationToken.None);
@@ -109,7 +109,7 @@ public sealed class ProcessosTests : IDisposable
     [Fact]
     public async Task BuildRecusaArgumentoQueOInterpretadorAlteraria()
     {
-        var comando = ComandosDeBuild.Montar(FerramentaDeBuild.Gradle, AcaoDeBuild.TesteDeClasse,
+        var comando = ComandosDeBuild.Montar(FerramentaDeBuild.Gradle, AcaoDeBuild.TestarClasse,
             new ClasseDeTeste("br.empresa.CalculoTest", "app%TEMP%"));
 
         var resultado = await new BuildRunnerCmd(executor).ExecutarAsync(pasta.Caminho, comando, saida, CancellationToken.None);

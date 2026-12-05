@@ -3,7 +3,6 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:AuxiliarDesenvolvimento.App.ViewModels"
         xmlns:views="clr-namespace:AuxiliarDesenvolvimento.App.Views"
-        xmlns:builds="clr-namespace:AuxiliarDesenvolvimento.Aplicacao.Builds;assembly=AuxiliarDesenvolvimento.Aplicacao"
         Title="Auxiliar de desenvolvimento acessível"
         Width="1100"
         Height="760"
@@ -12,6 +11,7 @@
         PreviewKeyDown="AoPressionarTecla"
         FocusManager.FocusedElement="{Binding ElementName=ListaDeRepositorios}">
     <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="VisivelSeVerdadeiro" />
         <Style x:Key="BotaoDeAcao" TargetType="Button">
             <Setter Property="Padding" Value="10,6" />
             <Setter Property="Margin" Value="0,0,0,8" />
@@ -127,21 +127,24 @@
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
 
-                    <GroupBox Grid.Row="0" Grid.ColumnSpan="2" Header="Ferramenta de build" Padding="8" Margin="0,0,0,12">
-                        <StackPanel Orientation="Horizontal">
-                            <RadioButton Content="_Maven, com mvnw.cmd" GroupName="FerramentaDeBuild" IsChecked="{Binding Execucoes.UsaMaven}" Margin="0,0,24,0" />
-                            <RadioButton Content="G_radle, com gradlew.bat" GroupName="FerramentaDeBuild" IsChecked="{Binding Execucoes.UsaGradle}" />
-                        </StackPanel>
-                    </GroupBox>
+                    <StackPanel Grid.Row="0" Grid.ColumnSpan="2" Orientation="Horizontal" Margin="0,0,0,12">
+                        <Label Content="_Ferramenta de build:" Target="{Binding ElementName=SeletorDeFerramenta}" VerticalAlignment="Center" />
+                        <ComboBox x:Name="SeletorDeFerramenta"
+                                  MinWidth="160"
+                                  ItemsSource="{Binding Execucoes.Ferramentas}"
+                                  SelectedItem="{Binding Execucoes.FerramentaSelecionada}"
+                                  AutomationProperties.Name="Ferramenta de build"
+                                  AutomationProperties.HelpText="{Binding Execucoes.AjudaDaFerramenta}" />
+                    </StackPanel>
 
                     <WrapPanel Grid.Row="1" Grid.ColumnSpan="2">
-                        <Button Content="_Clean install" Command="{Binding Execucoes.ExecutarBuildCommand}" CommandParameter="{x:Static builds:AcaoDeBuild.CleanInstall}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Maven: clean install. Gradle: clean build." />
-                        <Button Content="_Install" Command="{Binding Execucoes.ExecutarBuildCommand}" CommandParameter="{x:Static builds:AcaoDeBuild.Install}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Maven: install. Gradle: build." />
-                        <Button Content="Build _detalhado" Command="{Binding Execucoes.ExecutarBuildCommand}" CommandParameter="{x:Static builds:AcaoDeBuild.BuildDetalhado}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Maven: install com -e -X. Gradle: build com --info --stacktrace." />
-                        <Button Content="_Testes" Command="{Binding Execucoes.ExecutarBuildCommand}" CommandParameter="{x:Static builds:AcaoDeBuild.Testes}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Maven e Gradle: test." />
-                        <Button Content="Testes deta_lhados" Command="{Binding Execucoes.ExecutarBuildCommand}" CommandParameter="{x:Static builds:AcaoDeBuild.TestesDetalhados}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Maven: test com pilhas completas. Gradle: test com --info --stacktrace." />
-                        <Button Content="Testar uma cl_asse" Command="{Binding Execucoes.TestarClasseCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Abre a lista de classes de teste do repositório para executar só a escolhida." />
-                        <Button Content="Ca_ncelar build" Command="{Binding Execucoes.CancelarBuildCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" />
+                        <Button Content="{Binding Execucoes.AcoesDeBuild[0].Conteudo}" Command="{Binding Execucoes.ExecutarBuildCommand}" CommandParameter="{Binding Execucoes.AcoesDeBuild[0].Acao}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.Name="{Binding Execucoes.AcoesDeBuild[0].NomeAcessivel}" AutomationProperties.HelpText="{Binding Execucoes.AcoesDeBuild[0].Ajuda}" />
+                        <Button Content="{Binding Execucoes.AcoesDeBuild[1].Conteudo}" Command="{Binding Execucoes.ExecutarBuildCommand}" CommandParameter="{Binding Execucoes.AcoesDeBuild[1].Acao}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.Name="{Binding Execucoes.AcoesDeBuild[1].NomeAcessivel}" AutomationProperties.HelpText="{Binding Execucoes.AcoesDeBuild[1].Ajuda}" />
+                        <Button Content="{Binding Execucoes.AcoesDeBuild[2].Conteudo}" Command="{Binding Execucoes.ExecutarBuildCommand}" CommandParameter="{Binding Execucoes.AcoesDeBuild[2].Acao}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.Name="{Binding Execucoes.AcoesDeBuild[2].NomeAcessivel}" AutomationProperties.HelpText="{Binding Execucoes.AcoesDeBuild[2].Ajuda}" />
+                        <Button Content="{Binding Execucoes.AcoesDeBuild[3].Conteudo}" Command="{Binding Execucoes.ExecutarBuildCommand}" CommandParameter="{Binding Execucoes.AcoesDeBuild[3].Acao}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.Name="{Binding Execucoes.AcoesDeBuild[3].NomeAcessivel}" AutomationProperties.HelpText="{Binding Execucoes.AcoesDeBuild[3].Ajuda}" />
+                        <Button Content="{Binding Execucoes.AcoesDeBuild[4].Conteudo}" Command="{Binding Execucoes.ExecutarBuildCommand}" CommandParameter="{Binding Execucoes.AcoesDeBuild[4].Acao}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.Name="{Binding Execucoes.AcoesDeBuild[4].NomeAcessivel}" AutomationProperties.HelpText="{Binding Execucoes.AcoesDeBuild[4].Ajuda}" />
+                        <Button Content="{Binding Execucoes.AcoesDeBuild[5].Conteudo}" Command="{Binding Execucoes.ExecutarBuildCommand}" CommandParameter="{Binding Execucoes.AcoesDeBuild[5].Acao}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.Name="{Binding Execucoes.AcoesDeBuild[5].NomeAcessivel}" AutomationProperties.HelpText="{Binding Execucoes.AcoesDeBuild[5].Ajuda}" />
+                        <Button x:Name="BotaoCancelarBuild" Content="Ca_ncelar build" Visibility="{Binding Execucoes.BuildEmExecucao, Converter={StaticResource VisivelSeVerdadeiro}}" Command="{Binding Execucoes.CancelarBuildCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" />
                         <Button Content="Ver lo_g do build" Command="{Binding Execucoes.VerLogDoBuildCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" />
                     </WrapPanel>
 

@@ -61,19 +61,31 @@ public sealed class CentralDeExecucoes(
     public static FerramentaDeBuild? FerramentaDe(Repositorio repositorio) =>
         repositorio.FerramentaDeBuild ?? ComandosDeBuild.Detectar(repositorio.CaminhoLocal);
 
-    public async Task<IReadOnlyList<ClasseDeTeste>> ListarClassesDeTesteAsync(Repositorio repositorio)
+    public async Task<IReadOnlyList<ClasseDeTeste>> ListarClassesDeTesteAsync(Repositorio repositorio, CancellationToken cancelamento = default)
     {
-        if (await git.ObterAsync(repositorio.CaminhoLocal) is not { } informacoes ||
+        if (await git.ObterAsync(repositorio.CaminhoLocal, cancelamento) is not { } informacoes ||
             !Caminhos.SaoIguais(informacoes.Raiz, repositorio.CaminhoLocal))
         {
             throw new FalhaDeOperacaoException(PastaNaoEncontrada(repositorio));
         }
 
-        var arquivos = await git.ListarArquivosAsync(informacoes.Raiz);
-        return ClasseDeTeste.Extrair(arquivos.Where(arquivo => File.Exists(Path.Combine(informacoes.Raiz, arquivo))));
+        var arquivos = await git.ListarArquivosAsync(informacoes.Raiz, cancelamento);
+        var classes = await Task.Run(() => ClasseDeTeste.Extrair(arquivos.Where(arquivo => Existe(informacoes.Raiz, arquivo, cancelamento))), cancelamento);
+        cancelamento.ThrowIfCancellationRequested();
+        return classes;
     }
 
-    public async Task<Resultado<Execucao>> ExecutarBuildAsync(Repositorio repositorio, AcaoDeBuild acao, ClasseDeTeste? classe = null)
+    private static bool Existe(string raiz, string arquivo, CancellationToken cancelamento)
+    {
+        cancelamento.ThrowIfCancellationRequested();
+        return File.Exists(Path.Combine(raiz, arquivo));
+    }
+
+    public async Task<Resultado<Execucao>> ExecutarBuildAsync(
+        Repositorio repositorio,
+        FerramentaDeBuild ferramenta,
+        AcaoDeBuild acao,
+        ClasseDeTeste? classe = null)
     {
         if (Obter(repositorio.Id, TipoDeExecucao.Build) is { EmExecucao: true } emExecucao)
         {
@@ -84,11 +96,6 @@ public sealed class CentralDeExecucoes(
             !Caminhos.SaoIguais(informacoes.Raiz, repositorio.CaminhoLocal))
         {
             return Resultado<Execucao>.Falha(PastaNaoEncontrada(repositorio));
-        }
-
-        if (FerramentaDe(repositorio) is not { } ferramenta)
-        {
-            return Resultado<Execucao>.Falha($"Nenhum mvnw.cmd ou gradlew.bat foi encontrado na raiz de {repositorio.NomeOriginal}. Escolha Maven ou Gradle na aba Build.");
         }
 
         var comando = ComandosDeBuild.Montar(ferramenta, acao, classe);

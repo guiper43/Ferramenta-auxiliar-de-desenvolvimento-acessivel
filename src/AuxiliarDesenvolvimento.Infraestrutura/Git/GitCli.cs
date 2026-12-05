@@ -6,9 +6,15 @@ using AuxiliarDesenvolvimento.Aplicacao.Repositorios;
 
 namespace AuxiliarDesenvolvimento.Infraestrutura.Git;
 
-public sealed class GitCli : IGitRepositoryInfo
+public sealed class GitCli(TimeSpan prazoDeResposta, string executavel) : IGitRepositoryInfo
 {
     private const int TamanhoDoHashSha256 = 64;
+    private static readonly TimeSpan PrazoDeEncerramento = TimeSpan.FromSeconds(10);
+
+    public GitCli()
+        : this(TimeSpan.FromSeconds(60), "git")
+    {
+    }
 
     public async Task<InformacoesDoGit?> ObterAsync(string pasta, CancellationToken cancelamento = default)
     {
@@ -42,9 +48,9 @@ public sealed class GitCli : IGitRepositoryInfo
         return listagem.Saida.Split('\0', StringSplitOptions.RemoveEmptyEntries);
     }
 
-    private static async Task<(int Codigo, string Saida)> ExecutarAsync(string pasta, CancellationToken cancelamento, params string[] argumentos)
+    private async Task<(int Codigo, string Saida)> ExecutarAsync(string pasta, CancellationToken cancelamento, params string[] argumentos)
     {
-        var inicio = new ProcessStartInfo("git")
+        var inicio = new ProcessStartInfo(executavel)
         {
             RedirectStandardOutput = true,
             RedirectStandardError = true,
@@ -58,19 +64,73 @@ public sealed class GitCli : IGitRepositoryInfo
             inicio.ArgumentList.Add(argumento);
         }
 
+        Process processo;
         try
         {
-            using var processo = Process.Start(inicio)
+            processo = Process.Start(inicio)
                 ?? throw new FalhaDeOperacaoException("Não foi possível iniciar o Git.");
-            var saida = processo.StandardOutput.ReadToEndAsync(cancelamento);
-            var erro = processo.StandardError.ReadToEndAsync(cancelamento);
-            await processo.WaitForExitAsync(cancelamento);
-            await erro;
-            return (processo.ExitCode, await saida);
         }
         catch (Win32Exception excecao)
         {
             throw new FalhaDeOperacaoException("O Git não foi encontrado. Instale o Git ou inclua-o no PATH.", excecao);
+        }
+
+        using (processo)
+        using (var prazo = CancellationTokenSource.CreateLinkedTokenSource(cancelamento))
+        {
+            prazo.CancelAfter(prazoDeResposta);
+            try
+            {
+                var saida = processo.StandardOutput.ReadToEndAsync(prazo.Token);
+                var erro = processo.StandardError.ReadToEndAsync(prazo.Token);
+                await processo.WaitForExitAsync(prazo.Token);
+                await erro;
+                return (processo.ExitCode, await saida);
+            }
+            catch (OperationCanceledException)
+            {
+                await EncerrarAsync(processo);
+                if (cancelamento.IsCancellationRequested)
+                {
+                    throw;
+                }
+
+                throw new FalhaDeOperacaoException($"O Git não respondeu em {prazoDeResposta.TotalSeconds} segundos em {pasta} e foi encerrado.");
+            }
+        }
+    }
+
+    private static async Task EncerrarAsync(Process processo)
+    {
+        var arvoreIncompleta = false;
+        try
+        {
+            processo.Kill(entireProcessTree: true);
+        }
+        catch (InvalidOperationException)
+        {
+            return;
+        }
+        catch (Win32Exception)
+        {
+        }
+        catch (AggregateException)
+        {
+            arvoreIncompleta = true;
+        }
+
+        try
+        {
+            await processo.WaitForExitAsync().WaitAsync(PrazoDeEncerramento);
+        }
+        catch (TimeoutException falha)
+        {
+            throw new FalhaDeOperacaoException($"O processo do Git (PID {processo.Id}) não terminou depois de {PrazoDeEncerramento.TotalSeconds} segundos. Encerre-o pelo Gerenciador de Tarefas.", falha);
+        }
+
+        if (arvoreIncompleta)
+        {
+            throw new FalhaDeOperacaoException($"O Git (PID {processo.Id}) foi interrompido, mas um processo iniciado por ele pode continuar em execução. Confira no Gerenciador de Tarefas.");
         }
     }
 }

@@ -18,15 +18,23 @@ public sealed partial class ExecucoesViewModel : ObservableObject
     private readonly Notificador notificador;
     private Guid? idSelecionado;
     private bool atualizandoFerramenta;
+    private readonly Dictionary<Guid, EscolhaPendente> escolhasPendentes = [];
+    private static readonly TimeSpan PrazoDaListagemDeClasses = TimeSpan.FromSeconds(60);
+    private readonly HashSet<(Guid, TipoDeExecucao)> operacoesEmAndamento = [];
+    private Task gravacaoDaFerramenta = Task.CompletedTask;
 
     [ObservableProperty]
-    private bool usaMaven;
+    [NotifyCanExecuteChangedFor(nameof(ExecutarBuildCommand))]
+    private FerramentaDeBuild? ferramentaSelecionada;
 
     [ObservableProperty]
-    private bool usaGradle;
+    private string ajudaDaFerramenta = string.Empty;
 
     [ObservableProperty]
     private string situacaoDoBuild = string.Empty;
+
+    [ObservableProperty]
+    private bool buildEmExecucao;
 
     [ObservableProperty]
     private string situacaoDaSincronizacao = string.Empty;
@@ -48,18 +56,21 @@ public sealed partial class ExecucoesViewModel : ObservableObject
         this.script = script;
         this.dialogos = dialogos;
         this.notificador = notificador;
-        central.ExecucaoIniciada += (_, execucao) =>
-        {
-            notificador.Informar($"Iniciado: {execucao.Descricao}.");
-            AtualizarSituacoes();
-        };
+        central.ExecucaoIniciada += (_, _) => AtualizarSituacoes();
         central.ExecucaoConcluida += (_, _) => AtualizarSituacoes();
+        AtualizarAcoesDeBuild();
     }
+
+    public IReadOnlyList<FerramentaDeBuild> Ferramentas { get; } = Enum.GetValues<FerramentaDeBuild>();
+
+    public IReadOnlyList<AcaoDeBuildViewModel> AcoesDeBuild { get; } =
+        [.. ComandosDeBuild.Acoes.Select(acao => new AcaoDeBuildViewModel(acao))];
 
     public void Selecionar(Guid? id)
     {
         idSelecionado = id;
         AtualizarSituacoes();
+        ExecutarBuildCommand.NotifyCanExecuteChanged();
     }
 
     public void AtualizarSituacoes()
@@ -68,29 +79,67 @@ public sealed partial class ExecucoesViewModel : ObservableObject
         if (idSelecionado is not { } id || cadastro.Buscar(id) is not { } repositorio)
         {
             MostrarFerramenta(null);
+            BuildEmExecucao = false;
+            AjudaDaFerramenta = "Nenhum repositório selecionado.";
             SituacaoDoBuild = "Nenhum repositório selecionado.";
             SituacaoDaSincronizacao = "Nenhum repositório selecionado.";
             return;
         }
 
         var ferramenta = CentralDeExecucoes.FerramentaDe(repositorio);
-        MostrarFerramenta(ferramenta);
+        MostrarFerramenta(escolhasPendentes.TryGetValue(id, out var pendente) ? pendente.Ferramenta : ferramenta);
+        AjudaDaFerramenta = DescreverAjudaDaFerramenta(repositorio, ferramenta);
         var build = central.Obter(id, TipoDeExecucao.Build);
         var ultimoComando = build?.Comando is { } comando ? $" Comando: {comando}." : string.Empty;
         SituacaoDoBuild = $"{Descrever(build, "Nenhum build executado nesta sessão.")}{ultimoComando} Ferramenta: {DescreverFerramenta(repositorio, ferramenta)}";
+        BuildEmExecucao = build?.EmExecucao == true;
         SituacaoDaSincronizacao = $"{Descrever(central.Obter(id, TipoDeExecucao.Sincronizacao), "Sincronização não executada nesta sessão.")} Destino: {DescreverDestino(repositorio)}";
     }
 
-    [RelayCommand(AllowConcurrentExecutions = true)]
+    [RelayCommand(AllowConcurrentExecutions = true, CanExecute = nameof(PodeExecutarBuild))]
     private async Task ExecutarBuildAsync(AcaoDeBuild? acao)
     {
-        if (acao is null || Selecionado() is not { } repositorio)
+        if (acao is null || FerramentaSelecionada is not { } ferramenta || Selecionado() is not { } repositorio)
         {
             return;
         }
 
-        await InformarResultadoAsync(() => central.ExecutarBuildAsync(repositorio, acao.Value));
+        await ExecutarUmaPorVezAsync(
+            repositorio,
+            TipoDeExecucao.Build,
+            acao == AcaoDeBuild.TestarClasse
+                ? () => TestarClasseAsync(repositorio)
+                : () => IniciarBuildAsync(repositorio, ferramenta, acao.Value));
     }
+
+    private async Task IniciarBuildAsync(Repositorio repositorio, FerramentaDeBuild ferramenta, AcaoDeBuild acao, ClasseDeTeste? classe = null)
+    {
+        notificador.Informar($"Iniciando {ComandosDeBuild.Descrever(ferramenta, acao, classe)} de {repositorio.NomeOriginal}.");
+        await InformarResultadoAsync(() => central.ExecutarBuildAsync(repositorio, ferramenta, acao, classe));
+    }
+
+    private async Task ExecutarUmaPorVezAsync(Repositorio repositorio, TipoDeExecucao tipo, Func<Task> operacao)
+    {
+        if (!operacoesEmAndamento.Add((repositorio.Id, tipo)))
+        {
+            notificador.Informar(tipo == TipoDeExecucao.Build
+                ? $"Já existe um build de {repositorio.NomeOriginal} em andamento."
+                : $"A sincronização de {repositorio.NomeOriginal} já está em andamento.");
+            return;
+        }
+
+        try
+        {
+            await operacao();
+        }
+        finally
+        {
+            operacoesEmAndamento.Remove((repositorio.Id, tipo));
+        }
+    }
+
+    private bool PodeExecutarBuild() =>
+        FerramentaSelecionada is not null && idSelecionado is { } id && !escolhasPendentes.ContainsKey(id);
 
     [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task SincronizarAsync()
@@ -100,7 +149,11 @@ public sealed partial class ExecucoesViewModel : ObservableObject
             return;
         }
 
-        await InformarResultadoAsync(() => central.SincronizarAsync(repositorio, script.Caminho));
+        await ExecutarUmaPorVezAsync(repositorio, TipoDeExecucao.Sincronizacao, async () =>
+        {
+            notificador.Informar($"Iniciando sincronização de {repositorio.NomeOriginal}.");
+            await InformarResultadoAsync(() => central.SincronizarAsync(repositorio, script.Caminho));
+        });
     }
 
     [RelayCommand]
@@ -117,18 +170,31 @@ public sealed partial class ExecucoesViewModel : ObservableObject
         }
     }
 
-    [RelayCommand(AllowConcurrentExecutions = true)]
-    private async Task TestarClasseAsync()
+    private async Task<IReadOnlyList<ClasseDeTeste>?> ListarClassesComPrazoAsync(Repositorio repositorio)
     {
-        if (Selecionado() is not { } repositorio)
+        using var prazo = new CancellationTokenSource(PrazoDaListagemDeClasses);
+        try
         {
-            return;
+            return await central.ListarClassesDeTesteAsync(repositorio, prazo.Token);
         }
+        catch (OperationCanceledException) when (prazo.IsCancellationRequested)
+        {
+            notificador.Informar($"A listagem das classes de teste de {repositorio.NomeOriginal} não terminou em {PrazoDaListagemDeClasses.TotalSeconds} segundos e foi interrompida. Tente de novo.");
+            return null;
+        }
+    }
 
+    private async Task TestarClasseAsync(Repositorio repositorio)
+    {
         ClasseDeTeste? classe = null;
+        notificador.Informar($"Listando as classes de teste de {repositorio.NomeOriginal}.");
         await ExecutarComTratamentoAsync(async () =>
         {
-            var classes = await central.ListarClassesDeTesteAsync(repositorio);
+            if (await ListarClassesComPrazoAsync(repositorio) is not { } classes)
+            {
+                return;
+            }
+
             if (classes.Count == 0)
             {
                 notificador.Informar($"Nenhuma classe de teste foi encontrada em src/test/java ou src/test/kotlin de {repositorio.NomeOriginal}.");
@@ -147,21 +213,63 @@ public sealed partial class ExecucoesViewModel : ObservableObject
             }
         });
 
-        if (classe is not null)
-        {
-            await InformarResultadoAsync(() => central.ExecutarBuildAsync(repositorio, AcaoDeBuild.TesteDeClasse, classe));
-        }
-    }
-
-    private async Task EscolherFerramentaAsync(FerramentaDeBuild ferramenta)
-    {
-        if (atualizandoFerramenta || Selecionado() is not { } repositorio || repositorio.FerramentaDeBuild == ferramenta)
+        if (classe is null || idSelecionado != repositorio.Id)
         {
             return;
         }
 
-        await ExecutarComTratamentoAsync(async () => notificador.Informar((await cadastro.AlterarFerramentaDeBuildAsync(repositorio.Id, ferramenta)).Mensagem));
-        AtualizarSituacoes();
+        if (cadastro.Buscar(repositorio.Id) is not { } atual || !Caminhos.SaoIguais(atual.CaminhoLocal, repositorio.CaminhoLocal))
+        {
+            notificador.Informar($"A pasta de {repositorio.NomeOriginal} mudou durante a escolha da classe. Acione o teste de classe de novo.");
+            return;
+        }
+
+        if (escolhasPendentes.ContainsKey(repositorio.Id) || FerramentaSelecionada is not { } ferramenta)
+        {
+            notificador.Informar("A ferramenta de build mudou durante a escolha da classe. Acione o teste de classe de novo.");
+            return;
+        }
+
+        await IniciarBuildAsync(atual, ferramenta, AcaoDeBuild.TestarClasse, classe);
+    }
+
+    private async Task GravarFerramentaAsync(Task gravacaoAnterior, Guid id, FerramentaDeBuild ferramenta)
+    {
+        var quantidadeAnterior = escolhasPendentes.TryGetValue(id, out var existente) ? existente.Quantidade : 0;
+        escolhasPendentes[id] = new EscolhaPendente(ferramenta, quantidadeAnterior + 1);
+        ExecutarBuildCommand.NotifyCanExecuteChanged();
+        await Task.WhenAny(gravacaoAnterior);
+        try
+        {
+            var resultado = await cadastro.AlterarFerramentaDeBuildAsync(id, ferramenta);
+            if (!resultado.Sucesso || escolhasPendentes[id].Quantidade == 1)
+            {
+                notificador.Informar(resultado.Mensagem);
+            }
+        }
+        catch (Exception falha)
+        {
+            notificador.Informar($"Não foi possível salvar a ferramenta de build: {falha.Message}");
+        }
+        finally
+        {
+            ConcluirEscolhaPendente(id);
+            ExecutarBuildCommand.NotifyCanExecuteChanged();
+            AtualizarSituacoes();
+        }
+    }
+
+    private void ConcluirEscolhaPendente(Guid id)
+    {
+        var pendente = escolhasPendentes[id];
+        if (pendente.Quantidade == 1)
+        {
+            escolhasPendentes.Remove(id);
+        }
+        else
+        {
+            escolhasPendentes[id] = pendente with { Quantidade = pendente.Quantidade - 1 };
+        }
     }
 
     [RelayCommand]
@@ -235,29 +343,36 @@ public sealed partial class ExecucoesViewModel : ObservableObject
         return null;
     }
 
-    partial void OnUsaMavenChanged(bool value)
+    partial void OnFerramentaSelecionadaChanged(FerramentaDeBuild? value)
     {
-        if (value)
+        AtualizarAcoesDeBuild();
+        if (!atualizandoFerramenta && value is { } ferramenta && idSelecionado is { } id)
         {
-            _ = EscolherFerramentaAsync(FerramentaDeBuild.Maven);
+            gravacaoDaFerramenta = GravarFerramentaAsync(gravacaoDaFerramenta, id, ferramenta);
         }
     }
 
-    partial void OnUsaGradleChanged(bool value)
+    private void AtualizarAcoesDeBuild()
     {
-        if (value)
+        foreach (var acao in AcoesDeBuild)
         {
-            _ = EscolherFerramentaAsync(FerramentaDeBuild.Gradle);
+            acao.Atualizar(FerramentaSelecionada);
         }
     }
 
     private void MostrarFerramenta(FerramentaDeBuild? ferramenta)
     {
         atualizandoFerramenta = true;
-        UsaMaven = ferramenta == FerramentaDeBuild.Maven;
-        UsaGradle = ferramenta == FerramentaDeBuild.Gradle;
+        FerramentaSelecionada = ferramenta;
         atualizandoFerramenta = false;
     }
+
+    private static string DescreverAjudaDaFerramenta(Repositorio repositorio, FerramentaDeBuild? ferramenta) => ferramenta switch
+    {
+        null => "Nenhuma ferramenta escolhida. As ações de build ficam indisponíveis até escolher Maven ou Gradle.",
+        _ when repositorio.FerramentaDeBuild is null => $"{ferramenta} detectado pelo {ComandosDeBuild.Wrapper(ferramenta.Value)}. Escolher outra ferramenta salva a escolha no cadastro do repositório.",
+        _ => "A escolha fica salva no cadastro do repositório e muda os nomes e comandos das ações de build.",
+    };
 
     private static string DescreverFerramenta(Repositorio repositorio, FerramentaDeBuild? ferramenta) => ferramenta switch
     {
@@ -278,4 +393,6 @@ public sealed partial class ExecucoesViewModel : ObservableObject
         { EmExecucao: true } => $"Em execução: {execucao.Descricao}.",
         _ => execucao.Resumo.MensagemFinal,
     };
+
+    private sealed record EscolhaPendente(FerramentaDeBuild Ferramenta, int Quantidade);
 }

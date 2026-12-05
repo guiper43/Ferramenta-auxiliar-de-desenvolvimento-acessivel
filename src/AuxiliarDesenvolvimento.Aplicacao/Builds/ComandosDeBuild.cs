@@ -8,12 +8,12 @@ public enum FerramentaDeBuild
 
 public enum AcaoDeBuild
 {
-    CleanInstall,
-    Install,
-    BuildDetalhado,
-    Testes,
-    TestesDetalhados,
-    TesteDeClasse,
+    LimparEConstruir,
+    Construir,
+    ConstruirComDetalhes,
+    Testar,
+    TestarComDetalhes,
+    TestarClasse,
 }
 
 public sealed record ComandoDeBuild(
@@ -39,6 +39,8 @@ public static class ComandosDeBuild
     public const string WrapperDoMaven = "mvnw.cmd";
     public const string WrapperDoGradle = "gradlew.bat";
 
+    public static IReadOnlyList<AcaoDeBuild> Acoes { get; } = Enum.GetValues<AcaoDeBuild>();
+
     public static string Wrapper(FerramentaDeBuild ferramenta) =>
         ferramenta == FerramentaDeBuild.Maven ? WrapperDoMaven : WrapperDoGradle;
 
@@ -54,7 +56,7 @@ public static class ComandosDeBuild
 
     public static ComandoDeBuild Montar(FerramentaDeBuild ferramenta, AcaoDeBuild acao, ClasseDeTeste? classe = null)
     {
-        if (acao == AcaoDeBuild.TesteDeClasse && classe is null)
+        if (acao == AcaoDeBuild.TestarClasse && classe is null)
         {
             throw new ArgumentException("O teste de uma classe exige a classe escolhida.", nameof(classe));
         }
@@ -63,27 +65,50 @@ public static class ComandosDeBuild
             ? ArgumentosDoMaven(acao, classe)
             : ArgumentosDoGradle(acao, classe);
         return new ComandoDeBuild(
-            Wrapper(ferramenta), argumentos, Descrever(acao, classe),
-            ferramenta == FerramentaDeBuild.Gradle && acao == AcaoDeBuild.TesteDeClasse);
+            Wrapper(ferramenta), argumentos, Descrever(ferramenta, acao, classe),
+            ferramenta == FerramentaDeBuild.Gradle && acao == AcaoDeBuild.TestarClasse);
     }
 
-    public static string Descrever(AcaoDeBuild acao, ClasseDeTeste? classe = null) => acao switch
+    public static string NomeDoComando(FerramentaDeBuild ferramenta, AcaoDeBuild acao) => (ferramenta, acao) switch
     {
-        AcaoDeBuild.CleanInstall => "clean install",
-        AcaoDeBuild.Install => "install",
-        AcaoDeBuild.BuildDetalhado => "build detalhado",
-        AcaoDeBuild.Testes => "testes",
-        AcaoDeBuild.TestesDetalhados => "testes detalhados",
-        _ => $"teste da classe {classe?.NomeSimples}",
+        (FerramentaDeBuild.Maven, AcaoDeBuild.LimparEConstruir) => "clean install",
+        (FerramentaDeBuild.Maven, AcaoDeBuild.Construir) => "install",
+        (FerramentaDeBuild.Maven, AcaoDeBuild.ConstruirComDetalhes) => "install -e -X",
+        (FerramentaDeBuild.Maven, AcaoDeBuild.TestarComDetalhes) => "test -e -DtrimStackTrace=false -Dsurefire.useFile=false",
+        (_, AcaoDeBuild.LimparEConstruir) => "clean build",
+        (_, AcaoDeBuild.Construir) => "build",
+        (_, AcaoDeBuild.ConstruirComDetalhes) => "build --info --stacktrace",
+        (_, AcaoDeBuild.TestarComDetalhes) => "test --info --stacktrace",
+        (_, AcaoDeBuild.Testar) => "test",
+        _ => "test de uma classe",
     };
+
+    public static string Explicar(FerramentaDeBuild ferramenta, AcaoDeBuild acao) => (ferramenta, acao) switch
+    {
+        (FerramentaDeBuild.Maven, AcaoDeBuild.LimparEConstruir) => "Apaga o resultado do build anterior, compila, testa e instala o projeto no repositório Maven local.",
+        (FerramentaDeBuild.Maven, AcaoDeBuild.Construir) => "Compila, testa e instala o projeto no repositório Maven local, sem apagar o build anterior.",
+        (FerramentaDeBuild.Maven, AcaoDeBuild.ConstruirComDetalhes) => "Executa o install com log de depuração e a pilha completa dos erros.",
+        (FerramentaDeBuild.Maven, AcaoDeBuild.TestarComDetalhes) => "Executa os testes mostrando no log a pilha completa das falhas.",
+        (_, AcaoDeBuild.LimparEConstruir) => "Apaga o resultado do build anterior, compila e testa o projeto.",
+        (_, AcaoDeBuild.Construir) => "Compila e testa o projeto, aproveitando o build anterior.",
+        (_, AcaoDeBuild.ConstruirComDetalhes) => "Executa o build com log detalhado e a pilha completa dos erros.",
+        (_, AcaoDeBuild.TestarComDetalhes) => "Executa os testes com log detalhado e a pilha completa dos erros.",
+        (_, AcaoDeBuild.Testar) => "Compila e executa os testes.",
+        _ => "Abre a lista de classes de teste e executa só a escolhida.",
+    };
+
+    public static string Descrever(FerramentaDeBuild ferramenta, AcaoDeBuild acao, ClasseDeTeste? classe = null) =>
+        acao == AcaoDeBuild.TestarClasse
+            ? $"test da classe {classe?.NomeSimples}"
+            : NomeDoComando(ferramenta, acao);
 
     private static string[] ArgumentosDoMaven(AcaoDeBuild acao, ClasseDeTeste? classe) => acao switch
     {
-        AcaoDeBuild.CleanInstall => ["-B", "clean", "install"],
-        AcaoDeBuild.Install => ["-B", "install"],
-        AcaoDeBuild.BuildDetalhado => ["-B", "-e", "-X", "install"],
-        AcaoDeBuild.Testes => ["-B", "test"],
-        AcaoDeBuild.TestesDetalhados => ["-B", "-e", "-DtrimStackTrace=false", "-Dsurefire.useFile=false", "test"],
+        AcaoDeBuild.LimparEConstruir => ["-B", "clean", "install"],
+        AcaoDeBuild.Construir => ["-B", "install"],
+        AcaoDeBuild.ConstruirComDetalhes => ["-B", "-e", "-X", "install"],
+        AcaoDeBuild.Testar => ["-B", "test"],
+        AcaoDeBuild.TestarComDetalhes => ["-B", "-e", "-DtrimStackTrace=false", "-Dsurefire.useFile=false", "test"],
         _ => ArgumentosDeTesteDoMaven(classe!),
     };
 
@@ -95,11 +120,11 @@ public static class ComandosDeBuild
 
     private static string[] ArgumentosDoGradle(AcaoDeBuild acao, ClasseDeTeste? classe) => acao switch
     {
-        AcaoDeBuild.CleanInstall => ["--console=plain", "clean", "build"],
-        AcaoDeBuild.Install => ["--console=plain", "build"],
-        AcaoDeBuild.BuildDetalhado => ["--console=plain", "--info", "--stacktrace", "build"],
-        AcaoDeBuild.Testes => ["--console=plain", "test"],
-        AcaoDeBuild.TestesDetalhados => ["--console=plain", "--info", "--stacktrace", "test"],
+        AcaoDeBuild.LimparEConstruir => ["--console=plain", "clean", "build"],
+        AcaoDeBuild.Construir => ["--console=plain", "build"],
+        AcaoDeBuild.ConstruirComDetalhes => ["--console=plain", "--info", "--stacktrace", "build"],
+        AcaoDeBuild.Testar => ["--console=plain", "test"],
+        AcaoDeBuild.TestarComDetalhes => ["--console=plain", "--info", "--stacktrace", "test"],
         _ =>
         [
             "--console=plain",

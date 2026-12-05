@@ -22,6 +22,7 @@ public partial class MainWindow : Window
         viewModel.Codigo.PosicaoSolicitada += (_, posicao) => ExibirCodigo(() => PainelDeCodigo.Posicionar(posicao));
         ListaDaPilha.GotKeyboardFocus += (_, e) => FocarItemDaPilha(e);
         ArvoreDeVariaveis.GotKeyboardFocus += (_, e) => FocarPrimeiraVariavel(e);
+        BotaoCancelarBuild.IsVisibleChanged += (_, _) => DevolverFocoAoOcultarCancelarBuild();
         Loaded += async (_, _) => await viewModel.CarregarCommand.ExecuteAsync(null);
         Closing += AoFechar;
     }
@@ -43,6 +44,14 @@ public partial class MainWindow : Window
         await ViewModel.Depuracao.EncerrarAsync();
         depuracaoEncerrada = true;
         _ = Dispatcher.BeginInvoke(Close);
+    }
+
+    private void DevolverFocoAoOcultarCancelarBuild()
+    {
+        if (!BotaoCancelarBuild.IsVisible && ReferenceEquals(Keyboard.FocusedElement, BotaoCancelarBuild))
+        {
+            CampoSituacaoDoBuild.Focus();
+        }
     }
 
     private void FocarItemDaPilha(KeyboardFocusChangedEventArgs e)

@@ -1,0 +1,249 @@
+# Plano dos ajustes para a versão inicial após a fase 6
+
+Rascunho de 5 de dezembro de 2026, revisado com o Codex (rodada 1). Fonte dos requisitos: [decisões após a fase 6](decisoes-pos-fase6.md). O mapeamento do código foi feito em `origin/feature/distribuicao-portatil` (`0749e30`). Este documento ainda não é uma implementação nem um registro de validação.
+
+## Base e entrega
+
+- Branch de trabalho: `feature/ajustes-versao-inicial`, criada a partir de `feature/distribuicao-portatil`.
+- Cinco incrementos, cada um com build, testes, revisão do Codex e commit próprios. A navegação vem antes porque muda a janela principal da qual os outros dependem. A instalação fixa vem antes dos logs, porque não depende dos `.bat`.
+- Cada incremento só começa depois de fechadas as decisões marcadas como bloqueantes para ele. Prazo não substitui decisão: qualquer comportamento provisório precisa ser aprovado pelo usuário como decisão própria.
+- Os incrementos podem gerar pacotes usados no trabalho. Por isso, o formato do cadastro é definido uma única vez, no incremento 3, já com todos os campos desta entrega.
+
+## Decisões pendentes
+
+Cada item traz uma recomendação para o usuário confirmar ou trocar. Em 5 de dezembro de 2026 o usuário aprovou as recomendações de D1 a D4. Na implementação de D1, o nome acessível usa "com" antes da ferramenta, como "Instalar com Maven", para não soar como instalar o Maven.
+
+| Id | Decisão | Bloqueia | Recomendação |
+|---|---|---|---|
+| D1 | Rótulos e teclas de acesso das ações Maven e Gradle | Incremento 1 | Tabela da seção Build |
+| D2 | Navegação entre funções e atalho para fechar o repositório | Incremento 2 | `TabControl` nativo dentro do ambiente, sem atalhos numéricos; botão Fechar repositório com Ctrl+Shift+W |
+| D3 | Foco inicial da confirmação de saída e saída direta sem operações ativas | Incremento 2 | Foco em Cancelar; sem operações ativas, incluindo preparação e finalização, sair sem confirmar |
+| D4 | Debug ao sair: só desconectar ou também oferecer terminar a JVM | Incremento 2 | Só desconectar, informando que a aplicação continua em execução |
+| D5 | ContextPath existente: pasta indisponível, OneDrive no modo explícito, pastas com dono divergente ou sem registro | Incremento 3 | Ver seção ContextPath |
+| D6 | Padrão de nomes, conteúdo e local dos logs conforme os `.bat` do Sicredi | Incremento 5 | Aguardar os `.bat`; ver seção Logs |
+| D7 | Caminho fixo da instalação de uso | Incremento 4 | `%LOCALAPPDATA%\Programs\AuxiliarDesenvolvimento`, fora de pastas sincronizadas pelo OneDrive |
+
+## Incremento 1: Build com seleção da ferramenta
+
+Estado atual: dois `RadioButton` em um `GroupBox`, botões com nomes do Maven (`Clean install`, `Install`) e `HelpText` misturando as duas ferramentas. `AcaoDeBuild` usa nomes Maven, e `ComandosDeBuild.Descrever` devolve `clean install` também para Gradle.
+
+Mudanças:
+
+- `ComboBox` “Ferramenta de build” como primeiro controle da área Build, com Maven e Gradle. Sem ferramenta salva nem detectada, a caixa fica sem seleção e os botões de ação ficam desabilitados, com a orientação no `HelpText`.
+- A escolha continua salva por `CadastroDeRepositorios.AlterarFerramentaDeBuildAsync`. A detecção pelo wrapper só preenche a caixa quando não há escolha salva.
+- Renomear `AcaoDeBuild` para nomes neutros: `LimparEConstruir`, `Construir`, `ConstruirComDetalhes`, `Testar`, `TestarComDetalhes`, `TestarClasse`. Os argumentos não mudam.
+- `ComandosDeBuild.Descrever(ferramenta, acao, classe)` passa a receber a ferramenta. Os botões ligam `Content` e `AutomationProperties.Name` a propriedades do `ExecucoesViewModel`, recalculadas ao trocar a ferramenta.
+
+Proposta para D1:
+
+| Ação | Maven | Gradle | Nome acessível |
+|---|---|---|---|
+| `LimparEConstruir` | _Limpar e instalar | _Limpar e executar build | texto + “Maven” ou “Gradle” |
+| `Construir` | _Instalar | _Executar build | idem |
+| `ConstruirComDetalhes` | Instalar com log _detalhado | Executar build com log _detalhado | idem |
+| `Testar` | Executar _testes | Executar _testes | idem |
+| `TestarComDetalhes` | Executar testes com l_og detalhado | Executar testes com l_og detalhado | idem |
+| `TestarClasse` | Testar uma cl_asse | Testar uma cl_asse | idem |
+
+As teclas de acesso (letra após o sublinhado) mantêm a mesma letra por ação nas duas ferramentas e serão conferidas contra as demais da função Build antes da implementação. O `HelpText` mostra o comando real, por exemplo `gradlew.bat clean build`. As mensagens de início e conclusão usam o mesmo texto do botão.
+
+Testes: `ComandosDeBuildTests` para nome e argumentos por ferramenta e ação; teste do view model para a troca de ferramenta atualizar os nomes sem executar ação.
+
+## Incremento 2: Navegação por repositório
+
+Estado atual: `TabControl` com Repositórios, Build, Sincronização, Debug e Código; `ComboBox` de repositório no topo; Ctrl+1 a Ctrl+5 trocam de aba. O fechamento da janela chama `DepuracaoViewModel.EncerrarAsync`, que marca a sessão como encerrada de forma definitiva. `CentralDeExecucoes.Cancelar(id)` só pede o cancelamento. Build e sincronização fazem validações assíncronas antes de registrar a execução, então `EmAndamento` não enxerga essa preparação. `CodigoViewModel.Selecionar` só troca o id e mantém o arquivo aberto.
+
+### Telas e teclado
+
+- A janela alterna entre a lista de repositórios, que é a entrada, e o ambiente do repositório aberto. O `ComboBox` de repositório sai.
+- Enter ou o botão Abrir repositório abre o selecionado. O ambiente mostra o nome do repositório, um `TabControl` nativo com Build, Sincronização, Debug e Código, e o botão Fechar repositório. Novas funções viram novas abas; Ctrl+Tab e Ctrl+Shift+Tab continuam funcionando pelo controle nativo.
+- Ctrl+1 a Ctrl+5 deixam de existir e os `HelpText` que os citam são atualizados. Ctrl+P, Ctrl+G, Ctrl+J e as teclas F de depuração só valem com um repositório aberto.
+- Escape não ganha função global nesta entrega, para não competir com `ComboBox`, diálogos e o editor.
+- Foco definido: ao abrir o ambiente, na aba Build; ao fechar, no item do repositório fechado; ao cancelar a confirmação, no controle que tinha o foco antes do pedido de fechamento.
+
+### Ciclo de vida do repositório aberto
+
+- Cada abertura recebe um identificador de sessão do ambiente. Buscas, callbacks de foco, posicionamento no código e resultados assíncronos conferem esse identificador antes de agir, inclusive quando o usuário fecha e reabre rapidamente o mesmo cadastro.
+- `CentralDeExecucoes` registra a operação antes das validações assíncronas, na situação de preparação, para que fechamento e `EmAndamento` a enxerguem. Durante o fechamento, a central recusa novas operações daquele repositório.
+- A tarefa de término de uma execução só é concluída depois do fim confirmado do processo e da finalização associada, como a gravação do log no incremento 5. Se o encerramento do processo falhar, a execução continua contando como ativa e pode ser cancelada de novo.
+- `SessaoDeDepuracao` separa o encerramento reutilizável, usado ao fechar o repositório, do encerramento definitivo, usado ao fechar o aplicativo. O encerramento reutilizável também invalida e aguarda uma conexão em preparação.
+- `CodigoViewModel` limpa arquivo, cursor e indicadores ao fechar o repositório, e os comandos de código exigem que o arquivo aberto pertença ao repositório do ambiente.
+
+### Fechamento
+
+1. Bloqueia novas operações do repositório e consulta preparações, execuções e a sessão de depuração.
+2. Sem nada ativo, volta direto à lista, conforme D3.
+3. Com algo ativo, confirmação que lista o que será cancelado e informa que o debug será desconectado sem encerrar a aplicação. Cancelar desbloqueia as operações e mantém o repositório aberto.
+4. Ao confirmar, cancela tudo primeiro e depois aguarda cada término.
+5. Só volta à lista depois do término confirmado. Se algo falhar ou não terminar no tempo limite, informa a falha, mantém o repositório aberto e permite nova tentativa.
+6. O fechamento da janela usa o mesmo fluxo e depois aplica o encerramento definitivo do debug.
+
+Testes: `CentralDeExecucoesTests` para fechar durante a validação Git, durante a execução, com falha do `Kill` seguida de nova tentativa e com recusa de nova operação durante o fechamento; `SessaoDeDepuracao` para fechar durante a conexão, reabrir o mesmo repositório e abrir outro; view model para abrir, fechar sem operações, cancelar a confirmação, falha no encerramento e limpeza do código ao trocar de repositório. Roteiro de UI Automation e escuta com NVDA para Tab, Shift+Tab, Ctrl+Tab, teclas de acesso, foco e anúncios.
+
+## Incremento 3: ContextPath existente
+
+Estado atual: o destino é sempre calculado por `PublicacaoDoContextPath.DestinoDe(nomeOriginal, raiz)` no OneDrive, como `<nome>-context-path`. O cadastro exige o OneDrive em `AnalisarPastaAsync`. O conflito entre cadastros é verificado pelo nome original. O script prioriza `owner.json`, usa `state.json` como alternativa, compara o `repository` com a raiz local atual e recusa pasta não vazia sem nenhum dos dois registros. A limpeza do script percorre `published\content` recursivamente.
+
+### Cadastro e migração
+
+- `Repositorio` ganha `CaminhoDoContextPath`, nulo no modo automático, e `PastaDeLogs`, nula até o incremento 5 usá-la. Os dois campos entram juntos no formato 2, para que uma versão intermediária não regrave o cadastro sem um deles.
+- Um arquivo da versão 1 é lido como modo automático. Antes da primeira gravação no formato 2, o aplicativo guarda uma cópia permanente `repositorios.v1.json`, que a cópia `.bak` rotativa não substitui.
+- Voltar a um pacote anterior deixa o cadastro ilegível para ele. O `LEIA-ME` passa a descrever o retorno suportado: restaurar `repositorios.v1.json`, perdendo as configurações novas. O `atualizar.ps1` passa a avisar e pedir confirmação quando o pacote instalado for mais antigo que o formato do cadastro. Atualizadores já distribuídos não recebem essa proteção.
+
+### Destino
+
+- Uma única função resolve o destino de um repositório: o caminho explícito ou o calculado. `CentralDeExecucoes.SincronizarAsync`, a situação da função e o cadastro usam essa função.
+- Validações do modo explícito: caminho absoluto, pasta existente, separada do repositório nos dois sentidos, limite de `LimitesDeCaminho.MaximoDoDestino` pelo tamanho do hash do repositório e sem link simbólico ou junção. A mensagem de limite, no modo explícito, orienta a escolher uma pasta mais curta, não a encurtar o nome.
+- Conflito entre cadastros: recusar igualdade e contenção nos dois sentidos entre destinos resolvidos, explícitos ou automáticos. A regra vale ao adicionar, configurar e voltar ao modo automático, com a validação final feita sob o acesso exclusivo do cadastro, antes de salvar.
+- O script recebe a raiz como `-Output`, como hoje, e cria `published` dentro dela.
+
+### Associação ao repositório
+
+O aplicativo repete a precedência do script antes de chamá-lo e distingue cinco casos, sem alterar a política do script nem reescrever o dono:
+
+- `owner.json` com a raiz atual: aceita.
+- Sem `owner.json`, com `state.json` cuja raiz é a atual: aceita.
+- Registro ilegível: recusa e explica.
+- Dono com outra raiz, inclusive o mesmo repositório em outro caminho: recusa e informa a raiz registrada. Reassociar após relocalização fica como decisão futura.
+- Pasta não vazia sem nenhum registro: recusa, informando que o script não publica nela.
+
+A verificação definitiva continua no script.
+
+### Interface
+
+Caixa “Usar ContextPath existente” no diálogo de cadastro, com campo e botão Escolher pasta. Botão Configurar ContextPath na função Sincronização para cadastros existentes, com o mesmo diálogo.
+
+Proposta para D5:
+
+- Pasta explícita indisponível: a sincronização não começa e a mensagem orienta a reconectar a pasta ou desmarcar a opção. O aplicativo não cria a pasta.
+- OneDrive: exigido só no modo automático. O cadastro com caminho explícito funciona sem OneDrive.
+- Dono divergente ou pasta sem registro: o usuário confere os ContextPath reais antes da implementação, para saber se esses casos acontecem no uso dele.
+
+Testes: migração do formato 1 para 2 com a cópia permanente, recusa do formato 3; resolução e validações do destino explícito; destinos iguais e aninhados entre cadastros; os cinco casos de associação; sincronização passando a raiz explícita ao script.
+
+## Incremento 4: Instalação de uso em local fixo
+
+Estado atual: `publicar.ps1` gera `artefatos\AuxiliarDesenvolvimento-<versão>`, e `atualizar.cmd` atualiza no lugar uma pasta em uso, preservando `dados` e o script de sincronização mais novo.
+
+Mudanças:
+
+- Depois de D7, copiar uma vez a instalação atual do usuário para o caminho fixo, com confirmação dele, e seguir usando o atualizador existente. Não há instalador novo.
+- Documentar no `LEIA-ME` e no contexto para retomar o caminho fixo e o fluxo: publicar, extrair e rodar `atualizar.cmd` apontando para o caminho fixo.
+- Incluir o aviso de formato do cadastro descrito no incremento 3, se ainda não estiver no atualizador.
+
+Testes: `AtualizacaoPortatilTests` para o aviso de formato; registro manual da atualização preservando `dados` e o caminho do executável.
+
+## Incremento 5: Logs de build por repositório
+
+Estado atual: a saída do build fica só na memória de `Execucao` e na Janela de log. O script publica como conteúdo os arquivos `.txt` e `.log` rastreados ou não ignorados pelo Git dentro do repositório, e trata como evidência bruta indexada só `copilot-build-evidence/latest-gradle-build.txt` e `gradle-logs/latest.txt`. Logs fora do repositório não entram no ContextPath.
+
+Mudanças propostas, sujeitas a D6:
+
+- Usa o campo `PastaDeLogs` do formato 2.
+- No primeiro build sem pasta configurada, o aplicativo pede a pasta. O efeito de cancelar o seletor e de uma pasta sem permissão de escrita será decidido em D6; a proposta é não iniciar o build e informar o motivo.
+- A pasta é capturada no início de cada execução, então mudá-la durante um build ativo vale só para o próximo.
+- Um arquivo por execução, com comando, saída padrão, erros e resultado final, inclusive falha e cancelamento. A gravação faz parte da finalização aguardada pelo fechamento. O resultado do build e o da gravação são anunciados separadamente. Um nome já existente não é sobrescrito.
+- O nome do arquivo fica isolado em uma única classe.
+
+Questão para D6: se o log deve ficar dentro do repositório para entrar no ContextPath como conteúdo ou evidência, ou fora dele, como os `.bat` costumam fazer.
+
+Recomendação: implementar depois de receber os `.bat`.
+
+## Validação e revisão
+
+- Em cada incremento: `dotnet build AuxiliarDesenvolvimento.slnx -c Release` e `dotnet test AuxiliarDesenvolvimento.slnx -c Release`, roteiro de UI Automation quando houver, roteiro HTML de escuta com NVDA para o usuário. Cada resultado é registrado separadamente no plano de implementação da branch.
+- Revisão adversarial do Codex sobre o diff do incremento antes do commit, conforme [revisão conjunta](revisao-conjunta.md).
+- Impedimento atual: o plugin `codex@openai-codex` 1.0.6 depende do Node.js, que não está instalado nesta máquina. Até instalar o Node, a revisão usa a CLI `codex exec -s read-only`, e o plano registra essa forma de acionamento.
+
+## Revisão do plano pelo Codex
+
+Rodada 1, em 5 de dezembro de 2026, com `codex exec -s read-only` sobre o checkout `0749e30` e o rascunho anterior deste plano. Doze achados, todos procedentes após conferência no código e incorporados:
+
+1. Operações em preparação invisíveis ao fechamento (alta): registro antes das validações e bloqueio durante o fechamento.
+2. Término da tarefa sem confirmar o fim do processo (alta): término só após fim confirmado; falha mantém a execução ativa.
+3. Encerramento do debug definitivo e conexão em preparação (alta): encerramento reutilizável separado do definitivo.
+4. Código do repositório anterior após trocar (alta): limpeza no fechamento e conferência do repositório nos comandos.
+5. Destinos aninhados entre cadastros (alta): recusa de igualdade e contenção.
+6. Perda de `PastaDeLogs` entre versões do formato 2 (média): os dois campos entram juntos no formato 2.
+7. Retorno a versão anterior e `.bak` rotativa (média): cópia permanente da versão 1, aviso no atualizador e procedimento no `LEIA-ME`.
+8. Pergunta sobre a origem da pasta não resolvia a associação (média): cinco casos com a precedência do script.
+9. Afirmação errada sobre os logs publicados pelo script (média): estado atual corrigido.
+10. Gravação do log fora do término aguardado (média): gravação dentro da finalização.
+11. Contrato de teclado e foco indefinido, Escape global (média): `TabControl` nativo, sem Escape global, foco definido.
+12. Exceção por prazo contornando D6 (média): removida; instalação fixa antecipada.
+
+O escopo da próxima rodada é o diff de cada incremento.
+
+## Resultados do incremento 1
+
+Situação em 5 de dezembro de 2026: implementado na árvore de trabalho de `feature/ajustes-versao-inicial`, ainda sem commit.
+
+Escopo: `ComboBox` “Ferramenta de build” como primeiro controle da área Build, com a escolha salva por repositório. Cada botão mostra o comando real em inglês, como “Executar clean install” ou “Executar build”, sem citar `mvnw.cmd`, `gradlew.bat` nem a ferramenta. A ajuda de cada botão explica em português o que o comando faz. “Cancelar build” só aparece enquanto um build do repositório selecionado está em execução; se ele estava com o foco ao sumir, o foco vai para a situação do build. O anúncio “Iniciando …” sai no clique, antes das validações do Git, e o teste de classe anuncia “Listando as classes de teste de …”. A `CentralDeExecucoes` recebe a ferramenta escolhida. Uma reserva por repositório e tipo cobre a operação inteira, inclusive a listagem e o diálogo do teste de classe. A listagem tem prazo de 60 segundos, e o `GitCli` encerra o processo do Git que não responder em 60 segundos.
+
+Mudança em relação a D1, a pedido do usuário: os rótulos e os nomes acessíveis usam o comando real, e a ferramenta fica apenas na caixa.
+
+Limites aceitos:
+
+- `ImportantMostRecent` pode descartar o “Iniciando …” quando o resultado chega logo depois.
+- O processo do build continua sem prazo, porque o usuário dispõe de “Cancelar build”. Só as consultas ao Git têm prazo.
+
+### Build e testes automatizados
+
+- `dotnet build AuxiliarDesenvolvimento.slnx -c Release`: 0 avisos e 0 erros.
+- `AuxiliarDesenvolvimento.Aplicacao.Tests`: 161 aprovados.
+- `AuxiliarDesenvolvimento.Infraestrutura.Tests`: 82 aprovados e 1 falha ambiental em `GitCliTests.RetornaNuloParaPastaForaDeRepositorioOuInexistente`, porque a pasta do usuário nesta máquina é um repositório Git. A falha não envolve código deste incremento.
+- Nesta sessão, o build exigiu remover `NoDefaultCurrentDirectoryInExePath` do processo, porque o alvo do depurador Java chama `mvnw.cmd` pela pasta atual.
+- Não há projeto de testes da camada App. A coordenação das gravações, as reservas e a reconferência depois do diálogo no `ExecucoesViewModel` não têm teste automatizado.
+
+### UI Automation e NVDA
+
+Pendentes. A escuta deve conferir:
+
+- o anúncio da caixa com e sem ferramenta e ao trocar a ferramenta pelas setas;
+- os nomes e a ajuda dos botões;
+- as teclas de acesso: no Maven, Alt+C, I, X, T, U e A; no Gradle, Alt+C, B, I, T, K e A;
+- a leitura do nome longo do teste detalhado no Maven;
+- “Cancelar build” aparecendo só durante o build, e o foco indo para a situação do build quando ele some;
+- o atraso do anúncio de início e a ordem de Tab.
+
+### Revisão
+
+Primeira versão, com rótulos em português:
+
+- Agente `code-reviewer`: 3 achados médios e 5 baixos. Procedentes e corrigidos: sublinhado da tecla de acesso na palavra errada, troca rápida perdendo a última escolha, orientação só em botões fora do Tab, repetição de “com” nos nomes e parâmetro sem uso no `CanExecute`.
+- Codex com `codex exec -s read-only`, antes da instalação do Node.js:
+  - Rodada 1: 2 achados médios, ferramenta anterior executada durante a gravação e perda da última escolha. Corrigidos.
+  - Rodada 2: 3 achados médios, fila contaminada por exceção, escolha pendente de um repositório sumindo ao alterar outro e anúncio suprimido entre repositórios. Corrigidos com o controle por repositório.
+  - Rodada 3: sem achados procedentes.
+
+Versão atual, com o comando real nos botões, pelo plugin oficial do Codex e GPT-6.2-Sol:
+
+- Rodadas 4 a 6, em esforço baixo, padrão do Codex na época. Achados corrigidos: ferramenta passada explicitamente à central, reconferência da seleção depois do diálogo de classe, reserva cobrindo toda a operação e prazo na listagem de classes com encerramento do Git.
+- Rodada 7, revisão completa em esforço médio, thread `01a246ce-3902-7d91-8f11-07bc606eaa94`. Leitura das skills confirmada. Cinco achados, todos corrigidos:
+  - repositório desatualizado depois do diálogo de classe;
+  - reserva presa por consulta ao Git sem prazo;
+  - encerramento do Git sem confirmação;
+  - falta de anúncio imediato no teste de classe;
+  - verificação de arquivos na thread da interface.
+- Rodadas 8 a 12, confirmação em esforço médio, threads `01a246d8-66fe-7901-b707-6ce40db7f923`, `01a246dd-ee9f-75a0-a6d8-27c88f3e1deb`, `01a246e3-1cde-7822-a137-ac992abd4609`, `01a246ea-40c7-7050-aa97-3869c5a23ca2` e `01a246ef-f013-71d1-ae36-402684a31484`. As correções da rodada 7 foram confirmadas. Os novos achados, um médio e os demais baixos, foram corrigidos:
+  - `AggregateException` do encerramento da árvore de processos escapando do tratamento;
+  - classes entregues depois do prazo;
+  - ações de build habilitadas sem repositório selecionado;
+  - aviso quando um processo iniciado pelo Git pode continuar em execução;
+  - teste do prazo do Git sem corrida: um script com uma cópia do `ping` de nome único substitui o Git, e o teste encerra a cópia se ela restar. Com o encerramento restrito ao processo raiz, o teste falha.
+- Não procedente: incluir a ferramenta no nome acessível dos botões, que contraria o pedido do usuário. A escuta com NVDA confirmará se o comando basta.
+- Limites aceitos:
+  - Se o usuário trocar a ferramenta durante o diálogo de classe, o teste usa a ferramenta mais recente, depois de gravada.
+  - Uma chamada `File.Exists` bloqueada pelo sistema de arquivos mantém a reserva até retornar. A interface continua responsiva.
+  - O teste do prazo confere a árvore só ao final.
+- O ajuste da rodada 12, a limpeza do processo restante no teste, não passou por nova rodada, por ser só de teste. Ele foi verificado com o encerramento restrito ao processo raiz.
+
+## Feature adicional planejada: editor de código acessível
+
+A pedido do usuário, a evolução do visualizador para edição e salvamento está documentada no [planejamento do editor de código](planejamento-editor-de-codigo.md), com pesquisa de componentes existentes, proposta funcional, integração com debug e critérios de aceite. É uma feature adicional aos cinco incrementos acima, sem implementação iniciada e sem inclusão automática na entrega inicial de trabalho. A integração depende da navegação e do fechamento do incremento 2; o protótipo de acessibilidade precede a escolha do componente. O uso de ContextPath existente continua sendo o incremento 3 e não depende do editor.
+
+## Feature adicional planejada: chat e integração Copilot
+
+Implementar futuramente o chat descrito no [estudo do Copilot SDK e alternativas Microsoft](estudo-chat-copilot-sdk.md), com etapas C0 a C5 e critérios de aceite. Começar por conversa acessível e contexto escolhido, sem ferramentas de escrita; aplicação de sugestões depende do editor seguro. Investigar Microsoft 365 corporativo como reserva por runtime/Entra e, separadamente, Chat API Graph; a assinatura pessoal ainda exige identificação e comprovação de suporte. Foundry/BYOK é alternativa com cobrança própria.
+
+A elegibilidade, as APIs experimentais, o consumo e a escuta NVDA estão pendentes. Esta feature não altera os cinco incrementos prioritários nem bloqueia a versão inicial. Não há implementação iniciada.
