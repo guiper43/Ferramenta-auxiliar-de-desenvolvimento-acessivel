@@ -22,8 +22,24 @@ public sealed partial class ExecucoesViewModel : ObservableObject
     private static readonly TimeSpan PrazoDaListagemDeClasses = TimeSpan.FromSeconds(60);
     private readonly HashSet<(Guid, TipoDeExecucao)> operacoesEmAndamento = [];
     private Task gravacaoDaFerramenta = Task.CompletedTask;
+    private bool configurandoContextPath;
+    private Task<string?> gravacaoDoContextPath = Task.FromResult<string?>(null);
 
     public Task GravacaoDaFerramenta => gravacaoDaFerramenta;
+
+    public Task GravacaoDoContextPath => gravacaoDoContextPath;
+
+    public string? ConsumirFalhaDaGravacaoDoContextPath()
+    {
+        if (!gravacaoDoContextPath.IsCompleted)
+        {
+            return null;
+        }
+
+        var falha = gravacaoDoContextPath.Result;
+        gravacaoDoContextPath = Task.FromResult<string?>(null);
+        return falha;
+    }
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ExecutarBuildCommand))]
@@ -156,11 +172,97 @@ public sealed partial class ExecucoesViewModel : ObservableObject
             return;
         }
 
+        if (configurandoContextPath)
+        {
+            notificador.Informar($"Aguarde terminar a configuração do ContextPath de {repositorio.NomeOriginal} antes de sincronizar.");
+            return;
+        }
+
         await ExecutarUmaPorVezAsync(repositorio, TipoDeExecucao.Sincronizacao, async () =>
         {
             notificador.Informar($"Iniciando sincronização de {repositorio.NomeOriginal}.");
-            await InformarResultadoAsync(() => central.SincronizarAsync(repositorio, script.Caminho));
+            await InformarResultadoAsync(() => central.SincronizarAsync(repositorio, script.Caminho, cadastro.Repositorios));
         });
+    }
+
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private async Task ConfigurarContextPathAsync()
+    {
+        if (configurandoContextPath || ambiente is not { Fechando: false } aberto || Selecionado() is not { } repositorio)
+        {
+            return;
+        }
+
+        if (operacoesEmAndamento.Contains((repositorio.Id, TipoDeExecucao.Sincronizacao)))
+        {
+            notificador.Informar($"Aguarde terminar a sincronização de {repositorio.NomeOriginal} antes de configurar o ContextPath.");
+            return;
+        }
+
+        configurandoContextPath = true;
+        try
+        {
+            await ConfigurarContextPathAsync(aberto, repositorio);
+        }
+        finally
+        {
+            configurandoContextPath = false;
+        }
+
+        AtualizarSituacoes();
+    }
+
+    private Task ConfigurarContextPathAsync(AmbienteDoRepositorio aberto, Repositorio repositorio) =>
+        ExecutarComTratamentoAsync(async () =>
+        {
+            var preparacao = await cadastro.PrepararContextPathAsync(repositorio.Id);
+            if (!ReferenceEquals(ambiente, aberto) || aberto.Fechando)
+            {
+                return;
+            }
+
+            if (!preparacao.Sucesso)
+            {
+                notificador.Informar(preparacao.Mensagem);
+                return;
+            }
+
+            var preparado = preparacao.Valor!;
+            if (dialogos.ConfigurarContextPath(
+                    preparado.Repositorio.NomeOriginal,
+                    preparado.Repositorio.CaminhoDoContextPath,
+                    caminho => cadastro.CalcularDestino(preparado, caminho)) is not { } escolha)
+            {
+                notificador.Informar("Configuração do ContextPath não alterada.");
+                return;
+            }
+
+            var gravacao = cadastro.ConfigurarContextPathAsync(preparado, escolha.CaminhoExistente);
+            gravacaoDoContextPath = FalhaDaGravacaoAsync(gravacao);
+            try
+            {
+                notificador.Informar((await gravacao).Mensagem);
+            }
+            finally
+            {
+                if (!aberto.Fechando)
+                {
+                    gravacaoDoContextPath = Task.FromResult<string?>(null);
+                }
+            }
+        });
+
+    private static async Task<string?> FalhaDaGravacaoAsync(Task<Resultado> gravacao)
+    {
+        try
+        {
+            var resultado = await gravacao;
+            return resultado.Sucesso ? null : resultado.Mensagem;
+        }
+        catch (Exception falha)
+        {
+            return $"Não foi possível salvar a configuração do ContextPath: {falha.Message}";
+        }
     }
 
     [RelayCommand]
@@ -396,8 +498,13 @@ public sealed partial class ExecucoesViewModel : ObservableObject
 
     private string DescreverDestino(Repositorio repositorio)
     {
-        var destino = publicacao.DestinoDe(repositorio.NomeOriginal, repositorio.CaminhoLocal);
-        return destino.Sucesso ? $"{destino.Valor}." : destino.Mensagem;
+        if (repositorio.CaminhoDoContextPath is { } existente)
+        {
+            return $"{existente}, ContextPath existente. A pasta é conferida ao sincronizar.";
+        }
+
+        var destino = publicacao.DestinoDe(repositorio);
+        return destino.Sucesso ? $"{destino.Valor}, destino automático no OneDrive." : destino.Mensagem;
     }
 
     private static string Descrever(Execucao? execucao, string semExecucao) => execucao switch

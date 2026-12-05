@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Teste do incremento 3: ContextPath existente</title>
+<style>
+body { font-family: Segoe UI, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+fieldset { margin: 1.5rem 0; padding: 1rem; }
+legend { font-weight: bold; }
+textarea { width: 100%; min-height: 4rem; }
+code { background: #eee; padding: 0 .2rem; }
+</style>
+</head>
+<body>
+<main>
+<h1>Teste do incremento 3: ContextPath existente</h1>
+<p>Versão de teste: pasta <code>artefatos\AuxiliarDesenvolvimento-incremento3-contextpath</code> do repositório. Para cada passo, marque o resultado e escreva o que o NVDA leu ou o que quer mudar. No fim, use Copiar resultado e cole no chat.</p>
+<p>Decisão D5, aplicada pela recomendação e ainda aberta para você: se a pasta escolhida não estiver disponível, a sincronização não começa e o aplicativo não cria a pasta; o OneDrive só é exigido no destino automático; uma pasta que pertence a outro repositório, ou que tem arquivos mas nenhum registro de dono, é recusada, sem alterar o registro. Os passos 7 a 9 pedem sua opinião sobre essas regras.</p>
+
+<form id="roteiro">
+<fieldset>
+<legend>Passo 1: Abrir com o seu cadastro</legend>
+<p>Copie a pasta <code>dados</code> da sua instalação para a pasta desta versão e abra o <code>AuxiliarDesenvolvimento.App.exe</code>. Esperado: a lista mostra os mesmos repositórios de antes. Nada muda no arquivo até a primeira alteração do cadastro.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 2: Situação com o destino automático</legend>
+<p>Abra um repositório e vá à aba Sincronização com Ctrl+Tab. Leia o campo Situação da sincronização. Esperado: termina com o destino no OneDrive seguido de “destino automático no OneDrive”.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 3: Abrir Configurar ContextPath</legend>
+<p>Na aba Sincronização, use Alt+X ou o botão Configurar ContextPath. Esperado: o diálogo “Configurar ContextPath de” e o nome do repositório abre com o foco na caixa de seleção Usar ContextPath existente, desmarcada, com a ajuda sobre o destino automático. O campo Pasta do ContextPath existente e o botão Escolher pasta ficam indisponíveis até marcar a caixa.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 4: Escolher o ContextPath que você já usa</legend>
+<p>Marque a caixa com Espaço. Com Tab, vá ao campo ou use Alt+E (Escolher pasta) e escolha a raiz do ContextPath já gerado para esse repositório, a pasta que contém <code>published</code>. Leia Destino do ContextPath (Alt+D) e Situação (Alt+T). Esperado: o destino é exatamente a pasta escolhida e a situação diz “Pronto para salvar”.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 5: Salvar</legend>
+<p>Pressione Enter ou Alt+S. Esperado: o NVDA anuncia que o repositório vai publicar no ContextPath existente, o foco volta ao botão Configurar ContextPath e a situação da sincronização mostra a pasta escolhida e termina com “ContextPath existente. A pasta é conferida ao sincronizar.”. Na pasta <code>dados</code> desta versão aparece <code>repositorios.v1.json</code>, a cópia do cadastro antigo.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 6: Sincronizar no ContextPath existente</legend>
+<p>Use Alt+C (Sincronizar codebase) e espere o resultado. Esperado: a sincronização termina com sucesso e atualiza <code>published</code> dentro da pasta escolhida, sem criar outra pasta nem renomear a existente. Confira no Explorador de Arquivos, se quiser.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 7: Pasta de outro repositório ou sem registro (D5)</legend>
+<p>Abra de novo Configurar ContextPath, mantenha a caixa marcada e escolha uma pasta comum com arquivos, como Documentos, ou o ContextPath de outro repositório. Esperado: a situação explica que a pasta tem arquivos sem registro de dono, ou informa o repositório dono; Salvar mostra a mesma mensagem e não grava. Cancele com Esc. Escreva na observação se esses casos acontecem no seu uso e se prefere outra regra.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 8: Pasta indisponível (D5)</legend>
+<p>No Explorador, renomeie temporariamente a pasta do ContextPath configurada no passo 5. No aplicativo, use Sincronizar codebase. Esperado: a sincronização não começa e a mensagem diz que a pasta não está disponível e orienta reconectar a pasta ou desmarcar Usar ContextPath existente; nenhuma pasta é criada. Volte o nome original da pasta. Na observação, diga se preferiria que o aplicativo criasse a pasta.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 9: OneDrive só no destino automático (D5, opcional)</legend>
+<p>Só se tiver uma máquina ou conta sem OneDrive: cadastre ou abra um repositório com ContextPath existente. Esperado: o cadastro e a sincronização funcionam; no destino automático, a mensagem orienta entrar no OneDrive ou marcar Usar ContextPath existente.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 10: Voltar ao destino automático</legend>
+<p>Abra Configurar ContextPath, desmarque a caixa com Espaço e salve. Esperado: o anúncio informa o destino automático no OneDrive e a situação da sincronização volta a terminar com “destino automático no OneDrive”. Se quiser continuar usando o ContextPath existente, configure-o de novo depois deste passo.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 11: Cadastrar um repositório com ContextPath existente</legend>
+<p>Feche o repositório (Ctrl+Shift+W). Na lista, se puder, remova e cadastre de novo um repositório com Alt+A (Adicionar repositório). No diálogo, depois do nome original, ouça a caixa Usar ContextPath existente (Alt+U), o campo (Alt+H) e Escolher pasta (Alt+E). Esperado: com a caixa desmarcada, o destino é o automático; marcada, o destino é a pasta escolhida, e Salvar cadastra com ela.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 12: Retorno a uma versão anterior (opcional)</legend>
+<p>Leia a seção Voltar a uma versão anterior do <code>LEIA-ME.txt</code> desta pasta. Esperado: explica que versões anteriores não leem o novo cadastro e que basta restaurar <code>dados\repositorios.v1.json</code> como <code>repositorios.json</code>, perdendo as configurações novas. Diga na observação se o texto está claro.</p>
+</fieldset>
+</form>
+<p><button type="button" id="copiar">Copiar resultado</button></p>
+<p id="situacao" role="status" aria-live="polite"></p>
+</main>
+
+<script>
+const formulario = document.getElementById('roteiro');
+formulario.querySelectorAll('fieldset').forEach((grupo, indice) => {
+  const numero = indice + 1;
+  const resultado = document.createElement('div');
+  resultado.setAttribute('role', 'radiogroup');
+  resultado.setAttribute('aria-label', `Resultado do passo ${numero}`);
+  ['Funcionou', 'Falhou', 'Não testado'].forEach((texto, posicao) => {
+    const rotulo = document.createElement('label');
+    const opcao = document.createElement('input');
+    opcao.type = 'radio';
+    opcao.name = `resultado${numero}`;
+    opcao.value = texto;
+    if (posicao === 2) opcao.checked = true;
+    rotulo.append(opcao, ` ${texto} `);
+    resultado.append(rotulo);
+  });
+  const rotuloDaObservacao = document.createElement('label');
+  rotuloDaObservacao.htmlFor = `observacao${numero}`;
+  rotuloDaObservacao.textContent = `Observação do passo ${numero}`;
+  const observacao = document.createElement('textarea');
+  observacao.id = `observacao${numero}`;
+  grupo.append(resultado, rotuloDaObservacao, observacao);
+});
+
+document.getElementById('copiar').addEventListener('click', async () => {
+  const linhas = ['Teste do incremento 3: ContextPath existente'];
+  formulario.querySelectorAll('fieldset').forEach((grupo, indice) => {
+    const numero = indice + 1;
+    const titulo = grupo.querySelector('legend').textContent;
+    const marcado = grupo.querySelector('input:checked').value;
+    const observacao = grupo.querySelector('textarea').value.trim();
+    linhas.push(`${titulo}: ${marcado}${observacao ? '. ' + observacao : ''}`);
+  });
+  const texto = linhas.join('\n');
+  const situacao = document.getElementById('situacao');
+  try {
+    await navigator.clipboard.writeText(texto);
+    situacao.textContent = 'Resultado copiado. Cole no chat.';
+  } catch {
+    const area = document.createElement('textarea');
+    area.value = texto;
+    document.body.append(area);
+    area.select();
+    document.execCommand('copy');
+    area.remove();
+    situacao.textContent = 'Resultado copiado. Cole no chat.';
+  }
+});
+</script>
+</body>
+</html>

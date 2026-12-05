@@ -292,6 +292,53 @@ NVDA pendente, conforme o roteiro `incremento2-navegacao.html`.
 - Hipóteses aceitas como limite: os callbacks de `Cancelar()` rodam de forma síncrona, mas no fluxo atual só sinalizam o cancelamento; e o F5 descarta a tarefa do comando de conexão, cujas falhas esperadas já são anunciadas como resultado.
 - Gemini Neon e Astra não foram acionados: os achados de cada rodada eram corrigíveis e foram confirmados na rodada seguinte.
 
+## Resultados do incremento 3
+
+Situação em 5 de dezembro de 2026: implementado na árvore de trabalho de `feature/ajustes-versao-inicial`, ainda sem commit. Versão de teste em `artefatos\AuxiliarDesenvolvimento-incremento3-contextpath`, com o roteiro `roteiro-de-teste.html`, copiado de `docs/roteiros/incremento3-contextpath.html`.
+
+D5 aplicada pela recomendação, para confirmação na escuta: pasta explícita indisponível não inicia a sincronização e não é criada; OneDrive exigido só no modo automático; dono divergente e pasta não vazia sem registro são recusados com mensagem. Os passos 7 a 9 do roteiro pedem a opinião do usuário sobre esses casos.
+
+Escopo:
+
+- Formato 2 do cadastro com `CaminhoDoContextPath` e `PastaDeLogs`. Ao migrar do formato 1, o aplicativo grava antes a cópia `repositorios.v1.json` por arquivo temporário e substituição; sem a cópia, nada é gravado. O `atualizar.ps1` pede confirmação quando o pacote é mais antigo que o formato do cadastro, com `-AceitarCadastroMaisNovo` para uso sem console. O `LEIA-ME` descreve o retorno a uma versão anterior.
+- `PublicacaoDoContextPath.DestinoDe(repositorio)` resolve o destino explícito ou automático para o cadastro, a configuração e a sincronização. O modo explícito valida o nome, recusa prefixos `\\?\` e `\\.\`, caminho relativo, raiz de unidade, pasta inexistente, link simbólico ou junção no caminho e sobreposição com o repositório.
+- `ConflitoComOutrosCadastros` recusa destino igual, contido ou que contenha o de outro cadastro e, sem OneDrive, a pasta automática `<nome>-context-path` de outro cadastro. A regra vale no cadastro, sob o acesso exclusivo, e de novo antes de cada sincronização.
+- `AssociacaoDoContextPath` repete a precedência do script: `owner.json`, depois `state.json`; com os dois, ambos precisam apontar para a raiz atual. A comparação e o nome da propriedade não diferenciam maiúsculas. Registro ilegível, sem repositório ou de outra raiz e pasta não vazia sem registro são recusados.
+- Interface: caixa “Usar ContextPath existente”, campo e “Escolher pasta” no cadastro e no diálogo “Configurar ContextPath” da aba Sincronização. A conferência do destino roda fora da thread da interface e descarta resultados antigos. Salvar recusa se a escolha mudar durante a conferência. A situação da aba mostra o caminho salvo sem acessar o disco.
+- Configurar e sincronizar o mesmo repositório são mutuamente exclusivos. O fechamento aguarda a gravação do ContextPath no prazo único, mantém o repositório aberto se ela falhar e informa a falha também ao cancelar a confirmação.
+
+Limites aceitos:
+
+- Sem OneDrive, um caminho explícito que não use a pasta automática de outro cadastro só é confrontado com ela quando o OneDrive voltar; a sincronização revalida o conflito e a associação recusa a pasta de outro dono.
+- Se a `.bak` do formato 1 for recuperada logo após a migração, vale o cadastro recuperado.
+- O caminho explícito é absoluto. Em unidade removível que muda de letra, a sincronização informa a pasta indisponível.
+- Uma consulta síncrona ao disco já iniciada precisa retornar para o cancelamento concluir.
+
+### Build e testes automatizados
+
+- `dotnet build AuxiliarDesenvolvimento.slnx`: 0 avisos e 0 erros.
+- `AuxiliarDesenvolvimento.Aplicacao.Tests`: 195 aprovados, cinco execuções seguidas. Novos testes cobrem a associação (dono, estado, precedência, ilegível, sem repositório, maiúsculas), destino explícito sem OneDrive, entradas inválidas e prefixos de dispositivo, junção, conflitos entre cadastros, configuração e retorno ao automático, e a sincronização na pasta existente, indisponível, de outro dono e sobreposta a outro cadastro.
+- `AuxiliarDesenvolvimento.Infraestrutura.Tests`: 88 aprovados e a mesma falha ambiental dos incrementos anteriores. Novos testes cobrem o formato 2, a cópia do formato 1 renovada, a recusa de gravar sem a cópia e o aviso do atualizador.
+- Não há projeto de testes da camada App. A exclusão mútua, a espera do fechamento e a recusa de salvar com escolha alterada não têm teste automatizado.
+
+### UI Automation e NVDA
+
+UI Automation sobre uma cópia do aplicativo com cadastro no formato 1: ajuda do botão, situação automática, foco inicial na caixa, campo desabilitado até marcar, mensagens de caminho vazio, de outro dono e de pasta indisponível, destino e situação válidos, gravação no formato 2 com a cópia do formato 1, foco de volta em “Configurar ContextPath”, reabertura com foco no campo e cancelamento.
+
+NVDA pendente, conforme o roteiro `incremento3-contextpath.html`.
+
+### Revisão
+
+- Agente `code-reviewer`: achados procedentes corrigidos, entre eles a cópia do formato 1 sem renovação, a conferência do destino na thread da interface a cada tecla e os prefixos de dispositivo.
+- Codex pelo plugin oficial, GPT-6.2-Sol em esforço médio:
+  - Rodada 1, thread `01a247e7-b144-7a72-a762-ceaa1a8df43f`, revisão completa. Seis achados: pasta explícita recriada durante as consultas ao Git, conflito aceito sem OneDrive, comparação do dono, `state.json` divergente com `owner.json` válido, nome sem validação no modo explícito e situação com outra resolução. Corrigidos; o segundo, mitigado e registrado como limite.
+  - Rodada 2, thread `01a247f1-abf7-7150-ad0c-36bbe1e16fef`. Achados corrigidos: sobreposição não revalidada na sincronização, Salvar com escolha alterada durante a conferência e conferência final na thread da interface.
+  - Rodada 3, thread `01a247f7-e815-7152-83b9-25ee3ae239d7`. Achado corrigido: sincronização logo após salvar podia usar o destino anterior.
+  - Rodadas 4 a 7, threads `01a247fc-db7a-7162-bc3e-4a94a7b4d59d`, `01a24802-3c38-7eb1-97f3-b537c7109239`, `01a24807-b722-7f22-abdd-e6374feb7e91` e `01a2480d-3bb7-79d2-9b90-309af892d9d9`. Achados corrigidos no fechamento: espera pela gravação do ContextPath, falha da gravação mantendo o repositório aberto, consumo do resultado com outra falha simultânea ou ao cancelar e falha citada no cancelamento.
+  - Rodada 8, thread `01a24812-2ac9-7e50-8f86-1d82af490b00`, com nova verificação do diff completo. Achado corrigido: a situação consultava a pasta na thread da interface; a mesma correção foi aplicada às conferências da sincronização.
+  - Rodada 9, thread `01a24818-0d13-7563-ab46-18ea8a138ad3`: sem achados.
+- Gemini Neon e Astra não foram acionados: os achados de cada rodada eram corrigíveis e foram confirmados na rodada seguinte.
+
 ## Feature adicional planejada: editor de código acessível
 
 A pedido do usuário, a evolução do visualizador para edição e salvamento está documentada no [planejamento do editor de código](planejamento-editor-de-codigo.md), com pesquisa de componentes existentes, proposta funcional, integração com debug e critérios de aceite. É uma feature adicional aos cinco incrementos acima, sem implementação iniciada e sem inclusão automática na entrega inicial de trabalho. A integração depende da navegação e do fechamento do incremento 2; o protótipo de acessibilidade precede a escolha do componente. O uso de ContextPath existente continua sendo o incremento 3 e não depende do editor.

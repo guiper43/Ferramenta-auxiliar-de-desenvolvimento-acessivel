@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text;
+using AuxiliarDesenvolvimento.Infraestrutura.Persistencia;
 
 namespace AuxiliarDesenvolvimento.Infraestrutura.Tests.Distribuicao;
 
@@ -140,6 +141,45 @@ public sealed class AtualizacaoPortatilTests : IDisposable
         {
             Directory.Delete(Path.Combine(instalacao, "lib"));
         }
+    }
+
+    [Fact]
+    public void OAtualizadorConheceOFormatoAtualDoCadastro()
+    {
+        var atualizador = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "distribuicao", "atualizar.ps1"));
+
+        Assert.Contains($"$formatoDoCadastro = {RepositorioStoreJson.VersaoDoFormato}", atualizador);
+    }
+
+    [Fact]
+    public void CancelaSemConfirmacaoQuandoOCadastroEMaisNovoQueOPacote()
+    {
+        CriarInstalacao("1.0", "4.0.1", comManifesto: true);
+        Escrever(instalacao, Cadastro, """{ "versao": 99, "repositorios": [] }""");
+        CriarPacote("2.0", "4.0.1");
+
+        var resultado = Atualizar(instalacao);
+
+        Assert.Equal(1, resultado.Codigo);
+        Assert.Contains("usa a versão 99 do formato", resultado.Saida);
+        Assert.Contains("repositorios.v1.json", resultado.Saida);
+        Assert.Contains("-AceitarCadastroMaisNovo", resultado.Erro);
+        Assert.Equal("executável 1.0", Ler(instalacao, Executavel));
+    }
+
+    [Fact]
+    public void AtualizaComCadastroMaisNovoQuandoOUsuarioAceita()
+    {
+        CriarInstalacao("1.0", "4.0.1", comManifesto: true);
+        Escrever(instalacao, Cadastro, """{ "versao": 99, "repositorios": [] }""");
+        CriarPacote("2.0", "4.0.1");
+
+        var resultado = Atualizar(instalacao, "-AceitarCadastroMaisNovo");
+
+        Assert.Equal(0, resultado.Codigo);
+        Assert.Contains("continua porque foi executada com -AceitarCadastroMaisNovo", resultado.Saida);
+        Assert.Equal("executável 2.0", Ler(instalacao, Executavel));
+        Assert.Contains("\"versao\": 99", Ler(instalacao, Cadastro));
     }
 
     [Fact]
@@ -472,10 +512,10 @@ public sealed class AtualizacaoPortatilTests : IDisposable
 
     private static string Ler(string raiz, string relativo) => File.ReadAllText(Path.Combine(raiz, relativo));
 
-    private (int Codigo, string Saida, string Erro) Atualizar(string destino)
+    private (int Codigo, string Saida, string Erro) Atualizar(string destino, string opcoes = "")
     {
         static string Literal(string valor) => $"'{valor.Replace("'", "''")}'";
-        var comando = $"[Console]::OutputEncoding = [Text.Encoding]::UTF8; & {Literal(Path.Combine(pacote, "atualizar.ps1"))} -Destino {Literal(destino)}; exit $LASTEXITCODE";
+        var comando = $"[Console]::OutputEncoding = [Text.Encoding]::UTF8; & {Literal(Path.Combine(pacote, "atualizar.ps1"))} -Destino {Literal(destino)} {opcoes}; exit $LASTEXITCODE";
         var inicio = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe"))
         {
             UseShellExecute = false,

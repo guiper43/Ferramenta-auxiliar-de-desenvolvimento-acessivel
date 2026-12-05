@@ -14,7 +14,9 @@ public interface IDialogos
 
     string? EscolherScript(string titulo);
 
-    string? ConfirmarCadastro(PropostaDeCadastro proposta, Func<string, Resultado<string>> calcularDestino);
+    EscolhaDoCadastro? ConfirmarCadastro(PropostaDeCadastro proposta, Func<string, string?, Resultado<string>> calcularDestino);
+
+    EscolhaDeContextPath? ConfigurarContextPath(string nomeDoRepositorio, string? caminhoAtual, Func<string?, Resultado<string>> avaliar);
 
     ClasseDeTeste? EscolherClasseDeTeste(string nomeDoRepositorio, IReadOnlyList<ClasseDeTeste> classes);
 
@@ -54,10 +56,16 @@ public sealed class DialogosWpf : IDialogos
         return dialogo.ShowDialog(JanelaAtiva()) == true ? dialogo.FileName : null;
     }
 
-    public string? ConfirmarCadastro(PropostaDeCadastro proposta, Func<string, Resultado<string>> calcularDestino)
+    public EscolhaDoCadastro? ConfirmarCadastro(PropostaDeCadastro proposta, Func<string, string?, Resultado<string>> calcularDestino)
     {
         var dialogo = new DialogoDeCadastro(proposta, calcularDestino) { Owner = JanelaAtiva() };
-        return dialogo.ShowDialog() == true ? dialogo.NomeEscolhido : null;
+        return dialogo.ShowDialog() == true ? dialogo.Escolha : null;
+    }
+
+    public EscolhaDeContextPath? ConfigurarContextPath(string nomeDoRepositorio, string? caminhoAtual, Func<string?, Resultado<string>> avaliar)
+    {
+        var dialogo = new DialogoDeContextPath(nomeDoRepositorio, caminhoAtual, avaliar) { Owner = JanelaAtiva() };
+        return dialogo.ShowDialog() == true ? dialogo.Escolha : null;
     }
 
     public ClasseDeTeste? EscolherClasseDeTeste(string nomeDoRepositorio, IReadOnlyList<ClasseDeTeste> classes)

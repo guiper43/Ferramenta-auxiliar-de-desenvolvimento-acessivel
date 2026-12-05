@@ -146,7 +146,7 @@ public sealed class CentralDeExecucoesTests : IDisposable
     {
         var repositorio = Repositorio();
         var buildEmCurso = central.ExecutarBuildAsync(repositorio, FerramentaDeBuild.Gradle, AcaoDeBuild.Testar);
-        var sincronizacaoEmCurso = central.SincronizarAsync(repositorio, script);
+        var sincronizacaoEmCurso = central.SincronizarAsync(repositorio, script, []);
 
         Assert.True(central.Cancelar(repositorio.Id, TipoDeExecucao.Build).Sucesso);
         Assert.Equal(SituacaoDaExecucao.Cancelada, (await buildEmCurso).Valor!.Resumo.Situacao);
@@ -160,7 +160,7 @@ public sealed class CentralDeExecucoesTests : IDisposable
     {
         var repositorio = Repositorio();
         var tarefaDoBuild = central.ExecutarBuildAsync(repositorio, FerramentaDeBuild.Gradle, AcaoDeBuild.LimparEConstruir);
-        var tarefaDaSincronizacao = central.SincronizarAsync(repositorio, script);
+        var tarefaDaSincronizacao = central.SincronizarAsync(repositorio, script, []);
 
         Assert.Equal(2, central.EmAndamento(repositorio.Id).Count);
         build.Terminar(ResultadoDoProcesso.Encerrado(1));
@@ -224,7 +224,7 @@ public sealed class CentralDeExecucoesTests : IDisposable
         central.IniciarFechamento(repositorio.Id);
 
         var build = await central.ExecutarBuildAsync(repositorio, FerramentaDeBuild.Gradle, AcaoDeBuild.Testar);
-        var sincronizacao = await central.SincronizarAsync(repositorio, script);
+        var sincronizacao = await central.SincronizarAsync(repositorio, script, []);
         var listagem = await Assert.ThrowsAsync<FalhaDeOperacaoException>(() => central.ListarClassesDeTesteAsync(repositorio));
         central.ConcluirFechamento(repositorio.Id);
         var depois = central.ExecutarBuildAsync(repositorio, FerramentaDeBuild.Gradle, AcaoDeBuild.Testar);
@@ -259,8 +259,8 @@ public sealed class CentralDeExecucoesTests : IDisposable
     [Fact]
     public async Task SincronizacaoExigeScriptConfigurado()
     {
-        var semScript = await central.SincronizarAsync(Repositorio(), null);
-        var scriptInexistente = await central.SincronizarAsync(Repositorio(), @"C:\nao-existe.ps1");
+        var semScript = await central.SincronizarAsync(Repositorio(), null, []);
+        var scriptInexistente = await central.SincronizarAsync(Repositorio(), @"C:\nao-existe.ps1", []);
 
         Assert.Contains("Configure o script", semScript.Mensagem);
         Assert.Contains("Configure o script", scriptInexistente.Mensagem);
@@ -273,7 +273,7 @@ public sealed class CentralDeExecucoesTests : IDisposable
         const string raizLonga = @"C:\repos\longo";
         git.Adicionar(raizLonga, raizLonga, null, 40, "src/" + new string('a', 250) + ".java");
 
-        var resultado = await central.SincronizarAsync(Repositorio() with { CaminhoLocal = raizLonga }, script);
+        var resultado = await central.SincronizarAsync(Repositorio() with { CaminhoLocal = raizLonga }, script, []);
 
         Assert.False(resultado.Sucesso);
         Assert.StartsWith("A sincronização não foi iniciada.", resultado.Mensagem);
@@ -284,7 +284,7 @@ public sealed class CentralDeExecucoesTests : IDisposable
     [Fact]
     public async Task SincronizacaoNaoIniciaComDestinoAcimaDoLimite()
     {
-        var resultado = await CriarCentral(@"C:\" + new string('d', 130)).SincronizarAsync(Repositorio(), script);
+        var resultado = await CriarCentral(@"C:\" + new string('d', 130)).SincronizarAsync(Repositorio(), script, []);
 
         Assert.False(resultado.Sucesso);
         Assert.Contains("o máximo é 137", resultado.Mensagem);
@@ -293,7 +293,7 @@ public sealed class CentralDeExecucoesTests : IDisposable
     [Fact]
     public async Task SincronizacaoNaoIniciaSemOneDrive()
     {
-        var resultado = await CriarCentral(null).SincronizarAsync(Repositorio(), script);
+        var resultado = await CriarCentral(null).SincronizarAsync(Repositorio(), script, []);
 
         Assert.False(resultado.Sucesso);
         Assert.Contains("OneDrive", resultado.Mensagem);
@@ -303,11 +303,77 @@ public sealed class CentralDeExecucoesTests : IDisposable
     [Fact]
     public async Task SincronizaNoDestinoDoOneDrive()
     {
-        var tarefa = central.SincronizarAsync(Repositorio(), script);
+        var tarefa = central.SincronizarAsync(Repositorio(), script, []);
         sincronizacao.Terminar(ResultadoDoProcesso.Encerrado(0));
         await tarefa;
 
         Assert.Equal(@"C:\ctx\servico-context-path", sincronizacao.UltimoDestino);
+    }
+
+    [Fact]
+    public async Task SincronizaNaRaizDoContextPathExistenteSemOneDrive()
+    {
+        var existente = Directory.CreateTempSubdirectory("ctx-existente").FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(existente, "owner.json"), System.Text.Json.JsonSerializer.Serialize(new { repository = raiz }));
+            var tarefa = CriarCentral(null).SincronizarAsync(Repositorio() with { CaminhoDoContextPath = existente }, script, []);
+            sincronizacao.Terminar(ResultadoDoProcesso.Encerrado(0));
+            var resultado = await tarefa;
+
+            Assert.True(resultado.Sucesso);
+            Assert.Equal(existente, sincronizacao.UltimoDestino);
+        }
+        finally
+        {
+            Directory.Delete(existente, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task SincronizacaoNaoIniciaQuandoODestinoSeSobrepoeAOutroCadastro()
+    {
+        var outro = Repositorio() with { Id = Guid.NewGuid(), NomeOriginal = "outro", CaminhoLocal = @"D:\outro", CaminhoDoContextPath = @"C:\ctx" };
+        var repositorio = Repositorio();
+
+        var resultado = await central.SincronizarAsync(repositorio, script, [repositorio, outro]);
+
+        Assert.False(resultado.Sucesso);
+        Assert.Contains(@"se sobrepõe ao destino C:\ctx de outro", resultado.Mensagem);
+        Assert.Equal(0, sincronizacao.Chamadas);
+    }
+
+    [Fact]
+    public async Task SincronizacaoNaoIniciaComContextPathExistenteIndisponivel()
+    {
+        var indisponivel = Path.Combine(Path.GetTempPath(), $"ctx-removido-{Guid.NewGuid():N}");
+
+        var resultado = await central.SincronizarAsync(Repositorio() with { CaminhoDoContextPath = indisponivel }, script, []);
+
+        Assert.False(resultado.Sucesso);
+        Assert.Contains("não está disponível", resultado.Mensagem);
+        Assert.Equal(0, sincronizacao.Chamadas);
+        Assert.False(Directory.Exists(indisponivel));
+    }
+
+    [Fact]
+    public async Task SincronizacaoNaoIniciaEmContextPathDeOutroRepositorio()
+    {
+        var existente = Directory.CreateTempSubdirectory("ctx-de-outro").FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(existente, "state.json"), """{"repository":"D:\\outro"}""");
+
+            var resultado = await central.SincronizarAsync(Repositorio() with { CaminhoDoContextPath = existente }, script, []);
+
+            Assert.False(resultado.Sucesso);
+            Assert.Contains(@"pertence ao repositório em D:\outro", resultado.Mensagem);
+            Assert.Equal(0, sincronizacao.Chamadas);
+        }
+        finally
+        {
+            Directory.Delete(existente, recursive: true);
+        }
     }
 
     private sealed class ProcessoControlado : IBuildRunner, IContextPathSynchronizer

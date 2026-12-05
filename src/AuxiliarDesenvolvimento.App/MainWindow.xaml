@@ -177,13 +177,14 @@
                             <Button Content="Sincronizar _codebase" Command="{Binding Execucoes.SincronizarCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" />
                             <Button Content="Ca_ncelar sincronização" Command="{Binding Execucoes.CancelarSincronizacaoCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" />
                             <Button Content="Ver log da s_incronização" Command="{Binding Execucoes.VerLogDaSincronizacaoCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" />
+                            <Button Content="Configurar Conte_xtPath" Command="{Binding Execucoes.ConfigurarContextPathCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Escolhe entre o destino automático no OneDrive e um ContextPath existente para este repositório." />
                         </WrapPanel>
 
                         <Label Grid.Row="1" Grid.Column="0" Content="Situação da sincronização:" Target="{Binding ElementName=CampoSituacaoDaSincronizacao}" />
                         <TextBox x:Name="CampoSituacaoDaSincronizacao" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding Execucoes.SituacaoDaSincronizacao, Mode=OneWay}" Style="{StaticResource CampoSomenteLeitura}" AutomationProperties.Name="Situação da sincronização" />
 
                         <Label Grid.Row="2" Grid.Column="0" Content="Pasta de publicação:" Target="{Binding ElementName=CampoPastaDePublicacao}" VerticalAlignment="Center" Margin="0,8,0,0" />
-                        <TextBox x:Name="CampoPastaDePublicacao" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,8,0,0" Text="{Binding PastaDePublicacao, Mode=OneWay}" Style="{StaticResource CampoSomenteLeitura}" AutomationProperties.Name="Pasta de publicação" AutomationProperties.HelpText="OneDrive do usuário atual. Cada repositório publica em nome-original-context-path." />
+                        <TextBox x:Name="CampoPastaDePublicacao" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,8,0,0" Text="{Binding PastaDePublicacao, Mode=OneWay}" Style="{StaticResource CampoSomenteLeitura}" AutomationProperties.Name="Pasta de publicação" AutomationProperties.HelpText="OneDrive do usuário atual, usado no destino automático: cada repositório publica em nome-original-context-path. Um repositório com ContextPath existente publica na pasta escolhida, informada na situação." />
 
                         <Label Grid.Row="3" Grid.Column="0" Content="Script de sincronização:" Target="{Binding ElementName=CampoScript}" VerticalAlignment="Center" Margin="0,8,0,0" />
                         <TextBox x:Name="CampoScript" Grid.Row="3" Grid.Column="1" Margin="0,8,0,0" Text="{Binding Execucoes.ScriptDeSincronizacao, Mode=OneWay}" Style="{StaticResource CampoSomenteLeitura}" AutomationProperties.Name="Script de sincronização" />

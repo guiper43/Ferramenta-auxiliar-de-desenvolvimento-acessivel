@@ -9,9 +9,11 @@ namespace AuxiliarDesenvolvimento.App.Views;
 public partial class DialogoDeCadastro : Window
 {
     private readonly PropostaDeCadastro proposta;
-    private readonly Func<string, Resultado<string>> calcularDestino;
+    private readonly Func<string, string?, Resultado<string>> calcularDestino;
+    private int consulta;
+    private bool salvando;
 
-    public DialogoDeCadastro(PropostaDeCadastro proposta, Func<string, Resultado<string>> calcularDestino)
+    public DialogoDeCadastro(PropostaDeCadastro proposta, Func<string, string?, Resultado<string>> calcularDestino)
     {
         InitializeComponent();
         this.proposta = proposta;
@@ -28,27 +30,83 @@ public partial class DialogoDeCadastro : Window
         AtualizarDestino(this, null);
     }
 
-    public string? NomeEscolhido { get; private set; }
+    public EscolhaDoCadastro? Escolha { get; private set; }
 
-    private void AtualizarDestino(object sender, TextChangedEventArgs? e)
+    private async void AtualizarDestino(object? sender, EventArgs? e)
     {
-        var destino = calcularDestino(CampoNome.Text);
+        var numero = ++consulta;
+        var destino = await CalcularAsync();
+        if (numero != consulta)
+        {
+            return;
+        }
+
         CampoDestino.Text = destino.Valor ?? string.Empty;
         var situacao = destino.Sucesso ? "Pronto para salvar." : destino.Mensagem;
         CampoSituacao.Text = proposta.Origem.DescreverAviso() is { } aviso ? $"{situacao} {aviso}" : situacao;
     }
 
-    private void Salvar(object sender, RoutedEventArgs e)
+    private Task<Resultado<string>> CalcularAsync()
     {
-        var destino = calcularDestino(CampoNome.Text);
-        if (!destino.Sucesso)
+        var nome = CampoNome.Text;
+        var caminho = Seletor.CaminhoExistente;
+        return Task.Run(() => calcularDestino(nome, caminho));
+    }
+
+    private async void Salvar(object sender, RoutedEventArgs e)
+    {
+        if (salvando)
         {
-            MessageBox.Show(this, destino.Mensagem, "Não foi possível salvar", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        salvando = true;
+        try
+        {
+            await SalvarAsync();
+        }
+        finally
+        {
+            salvando = false;
+        }
+    }
+
+    private async Task SalvarAsync()
+    {
+        var numero = consulta;
+        var nome = CampoNome.Text;
+        var caminho = Seletor.CaminhoExistente;
+        var destino = await CalcularAsync();
+        if (!IsVisible)
+        {
+            return;
+        }
+
+        if (numero != consulta)
+        {
+            MessageBox.Show(this, DialogoDeContextPath.CamposAlterados, "Não foi possível salvar", MessageBoxButton.OK, MessageBoxImage.Information);
             CampoNome.Focus();
             return;
         }
 
-        NomeEscolhido = CampoNome.Text;
+        if (!destino.Sucesso)
+        {
+            MessageBox.Show(this, destino.Mensagem, "Não foi possível salvar", MessageBoxButton.OK, MessageBoxImage.Warning);
+            if (Seletor.UsaExistente && NomeOriginal.EhValido(CampoNome.Text))
+            {
+                Seletor.FocarNoPrimeiroCampoAfetado();
+            }
+            else
+            {
+                CampoNome.Focus();
+            }
+
+            return;
+        }
+
+        Escolha = new EscolhaDoCadastro(nome, caminho);
         DialogResult = true;
     }
 }
+
+public sealed record EscolhaDoCadastro(string NomeOriginal, string? CaminhoExistente);

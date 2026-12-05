@@ -1,7 +1,9 @@
 ﻿[CmdletBinding()]
 param(
     [Parameter(Position = 0)]
-    [string]$Destino
+    [string]$Destino,
+
+    [switch]$AceitarCadastroMaisNovo
 )
 
 $ErrorActionPreference = 'Stop'
@@ -9,6 +11,9 @@ $ErrorActionPreference = 'Stop'
 $nomeDoExecutavel = 'AuxiliarDesenvolvimento.App.exe'
 $nomeDoManifesto = 'manifesto.txt'
 $nomeDaVersao = 'versao.txt'
+$formatoDoCadastro = 2
+$caminhoDoCadastro = 'dados\repositorios.json'
+$caminhoDaCopiaDoFormato1 = 'dados\repositorios.v1.json'
 $caminhoDoScript = 'scripts\build-copilot-context.ps1'
 $caminhoDoScriptAnterior = 'scripts\build-copilot-context.anterior.ps1'
 $caminhoDoScriptDoPacote = 'scripts\build-copilot-context.pacote.ps1'
@@ -81,6 +86,46 @@ function Read-VersaoDoPacote([string]$pasta) {
     }
 
     return 'não identificada'
+}
+
+function Read-FormatoDoCadastro([string]$pasta) {
+    $arquivo = Join-Path $pasta $caminhoDoCadastro
+    if (-not (Test-Path -LiteralPath $arquivo -PathType Leaf)) {
+        return $null
+    }
+
+    try {
+        $versao = ([IO.File]::ReadAllText($arquivo) | ConvertFrom-Json).versao
+    }
+    catch {
+        return $null
+    }
+
+    if ($versao -is [int] -or $versao -is [long]) {
+        return [long]$versao
+    }
+
+    return $null
+}
+
+function Confirm-CadastroMaisNovo([long]$formatoInstalado) {
+    $aviso = "O cadastro em $(Join-Path $Destino $caminhoDoCadastro) usa a versão $formatoInstalado do formato, e esta versão do auxiliar só lê até a versão $formatoDoCadastro. Depois da atualização, o auxiliar não vai abrir esse cadastro. Para voltar ao cadastro do formato 1, restaure $caminhoDaCopiaDoFormato1, perdendo as configurações novas."
+    if ($AceitarCadastroMaisNovo) {
+        Write-Output "$aviso A atualização continua porque foi executada com -AceitarCadastroMaisNovo."
+        return
+    }
+
+    Write-Output $aviso
+    try {
+        $resposta = Read-Host 'Digite S e pressione Enter para atualizar mesmo assim, ou só Enter para cancelar'
+    }
+    catch {
+        Stop-Atualizacao 'Atualização cancelada porque não foi possível pedir a confirmação. Para continuar mesmo assim, execute com -AceitarCadastroMaisNovo. Nada foi alterado.'
+    }
+
+    if ($resposta -notmatch '^\s*[sS]\s*$') {
+        Stop-Atualizacao 'Atualização cancelada. Nada foi alterado.'
+    }
 }
 
 function Get-VersaoDoGerador([string]$arquivo) {
@@ -303,6 +348,11 @@ foreach ($entrada in @($manifestoNovo) + $obsoletos + $arquivosDoScript + @($nom
     if ($conflito) {
         Stop-Atualizacao "Não é possível atualizar porque $conflito. Corrija o caminho e execute a atualização de novo. Nada foi alterado."
     }
+}
+
+$formatoInstalado = Read-FormatoDoCadastro $Destino
+if ($null -ne $formatoInstalado -and $formatoInstalado -gt $formatoDoCadastro) {
+    Confirm-CadastroMaisNovo $formatoInstalado
 }
 
 $versaoAnterior = Read-VersaoDoPacote $Destino

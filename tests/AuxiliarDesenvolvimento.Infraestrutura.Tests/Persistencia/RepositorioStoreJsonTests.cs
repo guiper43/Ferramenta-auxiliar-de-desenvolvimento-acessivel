@@ -50,7 +50,7 @@ public sealed class RepositorioStoreJsonTests : IDisposable
         File.Copy(Path.Combine(aplicativo, "dados", "repositorios.json"), Path.Combine(copia, "dados", "repositorios.json"));
         var carregado = (await CriarStore(copia).CarregarAsync()).Repositorios.Single();
 
-        Assert.Contains("\"versao\": 1", conteudo);
+        Assert.Contains("\"versao\": 2", conteudo);
         Assert.Contains(@"repos\\interno", conteudo);
         Assert.DoesNotContain(aplicativo.Replace(@"\", @"\\"), conteudo);
         Assert.Equal(Path.Combine(copia, "repos", "interno"), carregado.CaminhoLocal);
@@ -61,13 +61,70 @@ public sealed class RepositorioStoreJsonTests : IDisposable
     {
         var aplicativo = pasta.Combinar("app");
         Directory.CreateDirectory(Path.Combine(aplicativo, "dados"));
-        await File.WriteAllTextAsync(Path.Combine(aplicativo, "dados", "repositorios.json"), """{ "versao": 2, "repositorios": [] }""");
+        await File.WriteAllTextAsync(Path.Combine(aplicativo, "dados", "repositorios.json"), """{ "versao": 3, "repositorios": [] }""");
 
         var falha = await Assert.ThrowsAsync<FalhaDeOperacaoException>(() => CriarStore(aplicativo).CarregarAsync());
 
-        Assert.Contains("versão 2", falha.Message);
+        Assert.Contains("versão 3", falha.Message);
         await Assert.ThrowsAsync<FalhaDeOperacaoException>(() => CriarStore(aplicativo).SalvarAsync([]));
-        Assert.Contains("\"versao\": 2", await File.ReadAllTextAsync(Path.Combine(aplicativo, "dados", "repositorios.json")));
+        Assert.Contains("\"versao\": 3", await File.ReadAllTextAsync(Path.Combine(aplicativo, "dados", "repositorios.json")));
+    }
+
+    [Fact]
+    public async Task ConservaOContextPathExistenteEAPastaDeLogs()
+    {
+        var aplicativo = pasta.Combinar("app");
+        var repositorio = new Repositorio(
+            Guid.NewGuid(),
+            "servico",
+            @"C:\repos\servico",
+            null,
+            ConfiguracaoDeDebug.Padrao,
+            @"D:\ctx\servico",
+            @"D:\logs\servico");
+
+        await CriarStore(aplicativo).SalvarAsync([repositorio]);
+        var carregado = await CriarStore(aplicativo).CarregarAsync();
+
+        Assert.Equal(repositorio, carregado.Repositorios.Single());
+    }
+
+    [Fact]
+    public async Task MigraDoFormato1GuardandoUmaCopiaPermanente()
+    {
+        var aplicativo = pasta.Combinar("app");
+        var dados = Path.Combine(aplicativo, "dados");
+        Directory.CreateDirectory(dados);
+        const string formato1 = """{ "versao": 1, "repositorios": [ { "id": "6f1c3a52-6a7e-4d0e-9d7b-1c2d3e4f5a6b", "nomeOriginal": "x", "caminhoLocal": "C:\\r\\x" } ] }""";
+        await File.WriteAllTextAsync(Path.Combine(dados, "repositorios.json"), formato1);
+        await File.WriteAllTextAsync(Path.Combine(dados, RepositorioStoreJson.NomeDaCopiaDoFormato1), "cópia antiga");
+        var store = CriarStore(aplicativo);
+        var carregado = (await store.CarregarAsync()).Repositorios.Single();
+
+        await store.SalvarAsync([carregado with { CaminhoDoContextPath = @"D:\ctx\x" }]);
+        await store.SalvarAsync([carregado]);
+
+        Assert.Equal(formato1, await File.ReadAllTextAsync(Path.Combine(dados, RepositorioStoreJson.NomeDaCopiaDoFormato1)));
+        Assert.Contains("\"versao\": 2", await File.ReadAllTextAsync(Path.Combine(dados, "repositorios.json")));
+        Assert.DoesNotContain("\"versao\": 1", await File.ReadAllTextAsync(Path.Combine(dados, "repositorios.json.bak")));
+    }
+
+    [Fact]
+    public async Task NaoGravaSemConseguirGuardarACopiaDoFormato1()
+    {
+        var aplicativo = pasta.Combinar("app");
+        var dados = Path.Combine(aplicativo, "dados");
+        Directory.CreateDirectory(dados);
+        const string formato1 = """{ "versao": 1, "repositorios": [] }""";
+        await File.WriteAllTextAsync(Path.Combine(dados, "repositorios.json"), formato1);
+        var store = CriarStore(aplicativo);
+        await store.CarregarAsync();
+        File.Delete(Path.Combine(dados, "repositorios.json"));
+        Directory.CreateDirectory(Path.Combine(dados, "repositorios.json"));
+
+        var falha = await Assert.ThrowsAsync<FalhaDeOperacaoException>(() => store.SalvarAsync([]));
+
+        Assert.Contains(RepositorioStoreJson.NomeDaCopiaDoFormato1, falha.Message);
     }
 
     [Fact]

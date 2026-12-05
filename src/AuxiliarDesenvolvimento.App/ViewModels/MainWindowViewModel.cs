@@ -117,7 +117,8 @@ public sealed partial class MainWindowViewModel(
             {
                 if (!ConfirmarFechamento(item.Nome, operacoes, depuracaoAtiva))
                 {
-                    Informar($"Fechamento cancelado. {item.Nome} continua aberto.");
+                    var falhaPendente = execucoes.ConsumirFalhaDaGravacaoDoContextPath() is { } falha ? $" {falha}" : string.Empty;
+                    Informar($"Fechamento cancelado. {item.Nome} continua aberto.{falhaPendente}");
                     return false;
                 }
 
@@ -125,11 +126,16 @@ public sealed partial class MainWindowViewModel(
             }
 
             var inicio = Stopwatch.StartNew();
-            var encerramentoDoRestante = Task.WhenAll(depuracao.FecharRepositorioAsync(), execucoes.GravacaoDaFerramenta);
+            var encerramentoDoRestante = Task.WhenAll(depuracao.FecharRepositorioAsync(), execucoes.GravacaoDaFerramenta, execucoes.GravacaoDoContextPath);
             var resultado = await central.CancelarEAguardarAsync(aberto.IdDoRepositorio, Restante(PrazoDoFechamento - inicio.Elapsed));
             if (resultado.Sucesso)
             {
                 resultado = await AguardarEncerramentoAsync(encerramentoDoRestante, Restante(PrazoDoFechamento - inicio.Elapsed));
+            }
+
+            if (execucoes.ConsumirFalhaDaGravacaoDoContextPath() is { } falhaDoContextPath)
+            {
+                resultado = Resultado.Falha(resultado.Sucesso ? falhaDoContextPath : $"{resultado.Mensagem} {falhaDoContextPath}");
             }
 
             if (!resultado.Sucesso)
@@ -163,7 +169,7 @@ public sealed partial class MainWindowViewModel(
     {
         if (await Task.WhenAny(encerramento, Task.Delay(prazoRestante)) != encerramento)
         {
-            return Resultado.Falha($"A desconexão da depuração ou a gravação da ferramenta de build não terminou em {PrazoDoFechamento.TotalSeconds} segundos.");
+            return Resultado.Falha($"A desconexão da depuração ou a gravação da ferramenta de build ou do ContextPath não terminou em {PrazoDoFechamento.TotalSeconds} segundos.");
         }
 
         try
@@ -173,7 +179,7 @@ public sealed partial class MainWindowViewModel(
         }
         catch (Exception falha)
         {
-            return Resultado.Falha($"A desconexão da depuração ou a gravação da ferramenta de build falhou: {falha.Message}");
+            return Resultado.Falha($"A desconexão da depuração ou a gravação da ferramenta de build ou do ContextPath falhou: {falha.Message}");
         }
     }
 
@@ -209,13 +215,13 @@ public sealed partial class MainWindowViewModel(
             }
 
             var proposta = analise.Valor!;
-            if (dialogos.ConfirmarCadastro(proposta, nome => cadastro.CalcularDestino(proposta, nome)) is not { } nomeOriginal)
+            if (dialogos.ConfirmarCadastro(proposta, (nome, caminho) => cadastro.CalcularDestino(proposta, nome, caminho)) is not { } escolha)
             {
                 Informar("Cadastro cancelado.");
                 return;
             }
 
-            var adicionado = await cadastro.AdicionarAsync(proposta, nomeOriginal);
+            var adicionado = await cadastro.AdicionarAsync(proposta, escolha.NomeOriginal, escolha.CaminhoExistente);
             Informar(adicionado.Mensagem);
             if (adicionado.Sucesso)
             {

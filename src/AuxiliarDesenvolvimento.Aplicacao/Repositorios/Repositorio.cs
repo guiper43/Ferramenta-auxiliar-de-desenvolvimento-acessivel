@@ -7,7 +7,9 @@ public sealed record Repositorio(
     string NomeOriginal,
     string CaminhoLocal,
     FerramentaDeBuild? FerramentaDeBuild,
-    ConfiguracaoDeDebug ConfiguracaoDeDebug);
+    ConfiguracaoDeDebug ConfiguracaoDeDebug,
+    string? CaminhoDoContextPath = null,
+    string? PastaDeLogs = null);
 
 public sealed record ConfiguracaoDeDebug(int Porta)
 {

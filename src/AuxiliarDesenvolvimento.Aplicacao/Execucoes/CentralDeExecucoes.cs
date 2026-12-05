@@ -139,7 +139,21 @@ public sealed class CentralDeExecucoes(
         }
     }
 
-    public async Task<Resultado<Execucao>> SincronizarAsync(Repositorio repositorio, string? caminhoDoScript)
+    private Resultado<string> ValidarDestino(Repositorio repositorio, int tamanhoDoHash, IReadOnlyList<Repositorio> cadastrados)
+    {
+        var calculado = publicacao.DestinoDe(repositorio);
+        if (!calculado.Sucesso)
+        {
+            return calculado;
+        }
+
+        var destino = calculado.Valor!;
+        var erro = LimitesDeCaminho.ValidarDestino(destino, tamanhoDoHash, repositorio.CaminhoDoContextPath is not null)
+            ?? publicacao.ConflitoComOutrosCadastros(destino, repositorio.Id, cadastrados)
+            ?? AssociacaoDoContextPath.Verificar(destino, repositorio.CaminhoLocal);
+        return erro is null ? Resultado<string>.Ok(destino, destino) : Resultado<string>.Falha(erro, destino);
+    }
+    public async Task<Resultado<Execucao>> SincronizarAsync(Repositorio repositorio, string? caminhoDoScript, IReadOnlyList<Repositorio> cadastrados)
     {
         if (Reservar(repositorio, TipoDeExecucao.Sincronizacao, $"preparação da sincronização de {repositorio.NomeOriginal}") is not { } operacao)
         {
@@ -153,23 +167,10 @@ public sealed class CentralDeExecucoes(
                 return Resultado<Execucao>.Falha("Configure o script de sincronização antes de sincronizar.");
             }
 
-            var calculado = publicacao.DestinoDe(repositorio.NomeOriginal, repositorio.CaminhoLocal);
-            if (!calculado.Sucesso)
-            {
-                return Resultado<Execucao>.Falha($"A sincronização não foi iniciada. {calculado.Mensagem}");
-            }
-
-            var destino = calculado.Valor!;
-
             if (await git.ObterAsync(repositorio.CaminhoLocal, operacao.Token) is not { } informacoes ||
                 !Caminhos.SaoIguais(informacoes.Raiz, repositorio.CaminhoLocal))
             {
                 return Resultado<Execucao>.Falha(PastaNaoEncontrada(repositorio));
-            }
-
-            if (LimitesDeCaminho.ValidarDestino(destino, informacoes.TamanhoDoHash) is { } erroDoDestino)
-            {
-                return Resultado<Execucao>.Falha($"A sincronização não foi iniciada. {erroDoDestino}");
             }
 
             var origem = LimitesDeCaminho.VerificarOrigem(informacoes.Raiz, await git.ListarArquivosAsync(informacoes.Raiz, operacao.Token));
@@ -178,6 +179,14 @@ public sealed class CentralDeExecucoes(
                 return Resultado<Execucao>.Falha($"A sincronização não foi iniciada. {aviso}");
             }
 
+            var validado = await Task.Run(() => ValidarDestino(repositorio, informacoes.TamanhoDoHash, cadastrados), operacao.Token);
+            operacao.Token.ThrowIfCancellationRequested();
+            if (!validado.Sucesso)
+            {
+                return Resultado<Execucao>.Falha($"A sincronização não foi iniciada. {validado.Mensagem}");
+            }
+
+            var destino = validado.Valor!;
             var execucao = Registrar(repositorio, TipoDeExecucao.Sincronizacao, operacao, $"sincronização de {repositorio.NomeOriginal}");
             return await ExecutarEConcluirAsync(
                 execucao,
