@@ -1,6 +1,12 @@
 # Contexto para retomar o trabalho
 
-Resumo para continuar o desenvolvimento em outra máquina ou numa sessão nova de agente. Atualizado em 4 de dezembro de 2026, ao fim da implementação dos itens 1 e 2 da fase 6.
+Resumo para continuar o desenvolvimento em outra máquina ou numa sessão nova de agente. Atualizado em 5 de dezembro de 2026 com as decisões para a versão inicial após a fase 6; o estado de implementação abaixo continua sendo o dos itens 1 e 2 da fase 6.
+
+## Decisões mais recentes
+
+Antes de continuar, leia as [decisões após a fase 6](decisoes-pos-fase6.md). O usuário quer ajustar as funções existentes antes da integração à `main`: seleção Maven/Gradle, navegação dentro de um repositório, ContextPath existente, logs de build por repositório e instalação de uso com caminho fixo. Executar aplicação fica para uma feature futura. O Claude implementa e o Codex auxilia na documentação, especificação e revisão, sem alterar diretamente o código.
+
+O usuário informou ter testado a fase 6 em máquina limpa. Os resultados detalhados e a escuta do atualizador com NVDA ainda precisam ser registrados; as pendências abaixo são o histórico anterior e não significam que o teste não ocorreu. O roteiro usa pastas por versão para teste, mas as próximas entregas de uso devem atualizar um local fixo, conforme `AGENTS.md`.
 
 ## Onde está o código
 

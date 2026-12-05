@@ -11,6 +11,8 @@ Os resultados das fases 4 e 5 foram registrados na branch de depuração. Para c
 
 ## Consulta
 
+Para os requisitos da próxima entrega, consulte também as [decisões após a fase 6](../decisoes-pos-fase6.md). São decisões de produto e pendências de especificação, não evidências de implementação ou validação.
+
 Antes da implementação e na primeira revisão, leia este índice e comece pelas entradas diretamente ligadas à mudança. Abra a fonte quando precisar recuperar o roteiro, conferir uma dúvida ou verificar a validade da evidência no código atual. A revisão usa os requisitos, o diff e as evidências. O parecer de quem implementou pode entrar depois da primeira análise.
 
 ## Atualização

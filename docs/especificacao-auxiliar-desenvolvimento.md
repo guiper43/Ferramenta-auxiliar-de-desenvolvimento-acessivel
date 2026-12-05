@@ -2,6 +2,8 @@
 
 Especificação funcional e técnica da primeira versão
 
+As [decisões após a fase 6](decisoes-pos-fase6.md), registradas em 5 de dezembro de 2026, complementam esta especificação para a próxima entrega: navegação por repositório, seleção Maven/Gradle, ContextPath existente, logs por repositório e instalação de uso fixa. Nos pontos explicitamente alterados, as decisões confirmadas desse complemento substituem as regras anteriores. Os detalhes marcados como pendentes ainda não são critérios fechados de implementação.
+
 Aplicativo nativo e portátil para Windows, operável com teclado e NVDA. A primeira versão reúne cadastro de repositórios, execução de build, sincronização do ContextPath e depuração Java local. A lista de repositórios é o ponto de partida para todas essas ações.
 
 ## 1. Cadastro de repositórios

@@ -2,6 +2,8 @@
 
 @AGENTS.md
 
+As regras de colaboração com o Codex e de entrega em uma instalação de uso com caminho fixo estão em `AGENTS.md`, na seção Colaboração e entrega para uso. Aplique-as em cada fase. Consulte também as [decisões após a fase 6](docs/decisoes-pos-fase6.md) antes da próxima implementação.
+
 ## Integração com o Claude Code
 
 - Use as entradas em `.claude/skills` para descobrir as skills. Cada entrada indica onde ler as instruções canônicas antes de executar a tarefa.

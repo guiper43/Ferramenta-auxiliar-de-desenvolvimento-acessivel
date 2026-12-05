@@ -1,5 +1,9 @@
 # Plano de implementação inicial
 
+## Ajustes acordados após a fase 6
+
+Em 5 de dezembro de 2026, o usuário definiu os [ajustes da versão inicial](decisoes-pos-fase6.md), a implementar sobre `feature/distribuicao-portatil` antes da integração à `main`. O documento separa decisões confirmadas, propostas e pendências. Executar aplicação fica para uma feature futura. O usuário relatou teste da fase 6 em máquina limpa, ainda sem resultados por passo ou confirmação específica de escuta com NVDA. Esta atualização é documental, sem implementação ou nova validação de código; o histórico completo das fases 3 a 6 permanece na branch de distribuição.
+
 Plano para entregar a primeira versão descrita na [especificação](especificacao-auxiliar-desenvolvimento.md). A ordem das fases ataca primeiro os riscos que podem mudar a arquitetura: a acessibilidade do visualizador de código com NVDA e o contrato do script de sincronização.
 
 ## Decisões técnicas
