@@ -565,6 +565,14 @@ Itens 1 e 2 implementados na branch `feature/distribuicao-portatil`, criada a pa
 - Item 3: critérios de aceite completos em uma máquina limpa, a partir do zip.
 - Comportamento do aplicativo sob `ConstrainedLanguage` ou `AllSigned` por GPO, que afeta a sincronização e a validação de Instalar nova versão do script. Isso já existia antes desta fase.
 
+## Ajustes para a versão inicial após a fase 6
+
+Branch `feature/ajustes-versao-inicial`, criada a partir de `feature/distribuicao-portatil`. O planejamento, as decisões D1 a D7 e o registro completo de cada incremento, com escopo, validações e rodadas de revisão, estão no [plano dos ajustes pós-fase 6](plano-ajustes-pos-fase6.md). Resumo em 5 de dezembro de 2026:
+
+- **Incremento 1, Build com seleção da ferramenta.** Commit `44804f5`. Caixa Ferramenta de build como primeiro controle, botões com o comando real em inglês e ajuda em português, Cancelar build visível só durante o build e anúncio de início no clique. Build sem avisos e testes aprovados, exceto a falha ambiental conhecida de `GitCliTests`. Codex sem achados procedentes na última rodada. UI Automation e escuta com NVDA pendentes; roteiro em `docs/roteiros/incremento1-build.html`.
+- **Incremento 2, Navegação por repositório.** Lista de repositórios como entrada, ambiente do repositório aberto com abas nativas, Fechar repositório com Ctrl+Shift+W e confirmação do que será cancelado. Fechamento cancela e aguarda build, sincronização, listagem de classes e depuração, com prazo único de 30 segundos. Build sem avisos, 168 testes de aplicação aprovados e UI Automation do fluxo de abrir e fechar aprovada. Sete rodadas do Codex com GPT-6.2-Sol em esforço médio; a última sem achados procedentes. Escuta com NVDA pendente; roteiro em `docs/roteiros/incremento2-navegacao.html`.
+- **Incrementos 3 a 5.** ContextPath existente, instalação em local fixo e logs de build ainda não implementados. O incremento 5 aguarda os `.bat` do Sicredi (D6).
+
 ## Pontos em aberto na especificação
 
 - **Configurações globais.** A pasta de publicação passou a ser o OneDrive do usuário e o script passou a ser embutido, então `dados\configuracoes.json` deixou de existir. O caminho do JDK, quando chegar a fase de debug, volta a precisar de um lugar para ser guardado.
@@ -573,3 +581,9 @@ Itens 1 e 2 implementados na branch `feature/distribuicao-portatil`, criada a pa
 - **Caminhos longos no Windows.** Ligar `LongPathsEnabled` exige administrador e não foi testado. O Windows PowerShell 5.1 pode continuar limitado mesmo com a opção ligada, então a proteção não depende dela.
 - **Política de execução.** O `-ExecutionPolicy Bypass` resolve a política local, mas uma política definida por GPO em `MachinePolicy` ou `UserPolicy` prevalece sobre ele. Nas máquinas da equipe, isso precisa ser verificado com `Get-ExecutionPolicy -List`. Se a GPO exigir `AllSigned`, o script precisará ser assinado.
 - **Localização do JDK.** A depuração exige um JDK com o módulo `jdk.jdi`. Decidido com o usuário em 4 de dezembro de 2026: a primeira versão usa `JAVA_HOME` ou o `java` do `PATH`, sem configuração própria. O `LEIA-ME.txt` do pacote informa o requisito.
+
+## Próximas features planejadas: editor e chat com Copilot
+
+O [editor de código acessível](planejamento-editor-de-codigo.md) e o [chat com Copilot SDK](estudo-chat-copilot-sdk.md) são entregas futuras, sem inclusão automática na versão inicial de trabalho. O estudo do chat registra integração .NET, acessibilidade, contexto do editor, consumo e opções de reserva Microsoft 365, incluindo diferenças entre conta corporativa e pessoal.
+
+Sequência planejada: C0, viabilidade e elegibilidade das contas; C1, chat WPF acessível; C2, contexto escolhido do editor; C3, controle de consumo e reserva explícita; C4, aplicação de sugestões após edição segura; C5, distribuição e aceite. Os critérios completos e dependências estão no estudo. C0 pode anteceder o editor; C1/C2 dependem do ciclo de repositório pós-fase 6; C4 depende de E1/E2 do editor. Nenhuma etapa C foi implementada ou testada nesta pesquisa.

@@ -1,6 +1,6 @@
 # Contexto para retomar o trabalho
 
-Resumo para continuar o desenvolvimento em outra máquina ou numa sessão nova de agente. Atualizado em 4 de dezembro de 2026, ao fim da implementação dos itens 1 e 2 da fase 6.
+Resumo para continuar o desenvolvimento em outra máquina ou numa sessão nova de agente. Atualizado em 5 de dezembro de 2026, ao fim dos incrementos 1 e 2 dos ajustes pós-fase 6.
 
 ## Onde está o código
 
@@ -12,27 +12,29 @@ As fases são entregues em branches encadeadas. Nenhuma delas foi integrada à `
 | `feature/visualizador-de-codigo` | Fase 3: aba Código. |
 | `feature/depurador-java` | Fase 4: processo auxiliar Java com JDI. |
 | `feature/sessao-de-debug` | Fase 5: aba Debug. |
-| `feature/distribuicao-portatil` | Fase 6, itens 1 e 2: publicação portátil e atualização. É a branch atual de trabalho e contém todas as anteriores. |
+| `feature/distribuicao-portatil` | Fase 6, itens 1 e 2: publicação portátil e atualização. Contém todas as anteriores. |
+| `feature/ajustes-versao-inicial` | Ajustes pós-fase 6, incrementos 1 e 2: seleção da ferramenta de build e navegação por repositório. É a branch atual de trabalho e contém todas as anteriores. |
 
-Para continuar, clone o repositório e use a branch da fase 6:
+Para continuar, clone o repositório e use a branch dos ajustes:
 
 ```powershell
 git clone https://github.com/guiper43/Ferramenta-auxiliar-de-desenvolvimento-acessivel.git
 ```
 
 ```powershell
-git switch feature/distribuicao-portatil
+git switch feature/ajustes-versao-inicial
 ```
 
-O registro completo de cada fase, com decisões, achados de revisão e validações, está em `docs/plano-de-implementacao.md` dessa branch. Na `main`, o plano ainda não tem as fases 3 a 6.
+O registro completo de cada fase, com decisões, achados de revisão e validações, está em `docs/plano-de-implementacao.md` dessa branch. Os ajustes pós-fase 6 ficam em `docs/plano-ajustes-pos-fase6.md`. Na `main`, o plano ainda não tem as fases 3 a 6.
 
 ## Como trabalhamos
 
 - As regras estão em `AGENTS.md` e `CLAUDE.md`: commits em Conventional Commits em português, sem o assistente como coautor; nomes do domínio em português; nenhum comentário no código; a solução mais simples que atenda aos requisitos.
-- Toda feature ou correção passa pela revisão adversarial do Codex antes do commit, em rodadas até não restarem achados procedentes. O fluxo, inclusive o comando, está em `docs/revisao-conjunta.md`. Cada achado é avaliado antes de ser aplicado, e os recusados ou aceitos como limite são justificados no plano.
+- Toda feature ou correção passa pela revisão adversarial do Codex antes do commit, em rodadas até não restarem achados procedentes. A coordenação, com a escolha de modelos e esforços, está na skill `.agents/skills/revisao-multi-ia/SKILL.md`, e o fluxo documental em `docs/revisao-conjunta.md`. Cada achado é avaliado antes de ser aplicado, e os recusados ou aceitos como limite são justificados no plano.
 - A memória técnica do projeto fica em `docs/memoria-do-projeto/indice.md`. O pedido "vamos atualizar" aciona o fechamento descrito em `docs/revisao-conjunta.md`.
 - O usuário é cego e trabalha com o NVDA. Prefere o aplicativo desktop do Claude ao CLI interativo, cuja tela o NVDA não lê bem. Comandos devem ser executados pelo agente de forma não interativa sempre que possível, e as respostas devem ser texto simples, sem depender de layout visual.
 - A escuta com NVDA é feita pelo usuário e registrada separadamente dos testes automatizados. O roteiro é entregue como página HTML acessível e preenchível, com resultado por passo (Funcionou, Falhou ou Não testado), campo de observação e botão para copiar o resultado e colar no chat.
+- Quando algo depende de decisão ou teste do usuário, o agente segue com a recomendação, publica a versão com `.\distribuicao\publicar.ps1 -Versao <incremento>` e coloca o roteiro `roteiro-de-teste.html` dentro da pasta publicada em `artefatos`, com cópia em `docs/roteiros/`. O usuário testa as versões depois e pede correções de interface uma a uma.
 
 ## Requisitos da máquina
 
@@ -50,7 +52,9 @@ dotnet build AuxiliarDesenvolvimento.slnx -c Release
 dotnet test AuxiliarDesenvolvimento.slnx -c Release
 ```
 
-Na última execução passaram 147 testes de aplicação e 81 de infraestrutura, com o build sem avisos.
+Na última execução passaram 168 testes de aplicação e 82 de infraestrutura, com o build sem avisos. Falha `GitCliTests.RetornaNuloParaPastaForaDeRepositorioOuInexistente` quando a pasta temporária fica dentro de um repositório Git, como na pasta do usuário desta máquina. É uma falha do ambiente.
+
+Nesta máquina, o build e os testes exigem remover antes a variável do processo: `Remove-Item Env:NoDefaultCurrentDirectoryInExePath`.
 
 ## O que foi feito na fase 6
 
@@ -61,7 +65,17 @@ Detalhes em `docs/plano-de-implementacao.md`, seção Resultados da fase 6.
 - Decisões do usuário: atualização por script incluído no pacote; o script de sincronização mais novo prevalece; o JDK continua vindo de `JAVA_HOME` ou do `PATH`.
 - A revisão do Codex teve sete rodadas. Ficaram dois pontos justificados no plano: a perda da troca do script depois de duas falhas de E/S seguidas e a assinatura dos scripts sob uma GPO `AllSigned`.
 
+## O que foi feito nos ajustes pós-fase 6
+
+Detalhes em `docs/plano-ajustes-pos-fase6.md`.
+
+- Incremento 1, commit `44804f5`: caixa Ferramenta de build, botões com o comando real em inglês, ajuda em português, Cancelar build só durante o build e anúncio de início no clique. Versão de teste em `artefatos\AuxiliarDesenvolvimento-incremento1-build`.
+- Incremento 2: lista de repositórios como entrada, ambiente do repositório aberto com abas nativas, Ctrl+Shift+W para fechar e confirmação do que será cancelado. O fechamento cancela e aguarda as operações e a depuração. Versão de teste em `artefatos\AuxiliarDesenvolvimento-incremento2-navegacao`.
+- A escuta com NVDA dos dois incrementos está pendente, com os roteiros em `docs/roteiros/`.
+
 ## Próximos passos
+
+0. **Ajustes pós-fase 6.** Escuta com NVDA dos incrementos 1 e 2 pelos roteiros publicados. Depois, incremento 3 (ContextPath existente, decisão D5), incremento 4 (instalação em local fixo, D7) e incremento 5 (logs de build, aguardando os `.bat` do Sicredi, D6).
 
 1. **Escuta com NVDA da fase 6.** O roteiro está em `docs/roteiros/escuta-fase6.html`. Prepare as pastas antes:
    1. Gere uma versão base com `.\distribuicao\publicar.ps1 -Versao base`.
@@ -71,3 +85,11 @@ Detalhes em `docs/plano-de-implementacao.md`, seção Resultados da fase 6.
 2. **Item 3 da fase 6.** Executar os critérios de aceite da especificação numa máquina limpa a partir do zip: cadastro portátil, build e ContextPath e debug acessível.
 3. **Pontos em aberto.** Verificar com `Get-ExecutionPolicy -List` se as máquinas da equipe têm política de execução por GPO. Se houver `AllSigned` ou modo de linguagem restrito, a sincronização e o atualizador precisarão de scripts assinados.
 4. **Integração.** Decidir com o usuário como as branches das fases 3 a 6 chegam à `main`.
+
+## Editor de código planejado
+
+O usuário solicitou planejar edição e salvamento na aba Código reaproveitando componentes existentes. Consulte o [planejamento do editor acessível](planejamento-editor-de-codigo.md) antes de implementar. A feature está documentada, com escolha técnica condicionada a protótipo e NVDA; não foi implementada nem incluída automaticamente na versão inicial de trabalho.
+
+## Chat com Copilot planejado
+
+O [estudo do chat com Copilot SDK](estudo-chat-copilot-sdk.md), de 5 de dezembro de 2026, registra pesquisa oficial e etapas C0 a C5. O usuário possui Microsoft 365 Copilot corporativo e uma assinatura pessoal, ainda sem SKU confirmado. A reserva corporativa pelo runtime é candidata a protótipo; Graph beta, Copilot Studio e Foundry têm requisitos e cobranças próprios. Não houve autenticação, execução do SDK ou consumo de créditos na pesquisa. Consultar o estudo antes de implementar e revalidar licenças e APIs.

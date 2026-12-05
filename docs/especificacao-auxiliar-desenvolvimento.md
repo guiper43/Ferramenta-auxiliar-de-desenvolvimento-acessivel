@@ -10,7 +10,7 @@ Aplicativo nativo e portátil para Windows, operável com teclado e NVDA. A prim
 
 - **Nome do pacote.** O destino é fixo: `<OneDrive do usuário atual>\<nome-original>-context-path`, o mesmo padrão do fluxo atual com os .bat. Por exemplo, seguros-auto-simulacao gera seguros-auto-simulacao-context-path no OneDrive de quem está usando o aplicativo. O destino é calculado a cada uso e não é gravado no cadastro. Cada cadastro tem um identificador próprio. O aplicativo detecta cadastro repetido da mesma pasta e sinaliza se outro repositório já usa o mesmo nome original, e portanto o mesmo destino.
 
-- **Repositórios salvos.** O cadastro aparece na tela principal logo após ser salvo. Com um repositório selecionado, o usuário pode acionar Sincronizar codebase, as ações de build ou Depurar Java sem escolher a pasta novamente.
+- **Repositórios salvos.** O cadastro aparece na lista da tela inicial logo após ser salvo. Enter ou Abrir repositório abre o ambiente do repositório, com as funções Build, Sincronização, Debug e Código, sem escolher a pasta novamente.
 
 ## 2. Portabilidade e persistência
 
@@ -22,7 +22,7 @@ A gravação usa um arquivo temporário no mesmo diretório e substituição do 
 
 ## 3. Build e sincronização
 
-- **Executar build.** A aba Build oferece Maven, com o mvnw.cmd, e Gradle, com o gradlew.bat. A ferramenta é detectada pelo wrapper presente na raiz e pode ser escolhida pelo usuário, e a escolha fica no cadastro. As ações são clean install, install, build detalhado, testes, testes detalhados e teste de uma única classe. No Gradle, clean install e install equivalem a clean build e build. O teste de uma classe abre a lista das classes de teste encontradas em src/test/java e src/test/kotlin, com filtro por nome. A pasta de trabalho é a raiz cadastrada.
+- **Executar build.** A aba Build oferece Maven, com o mvnw.cmd, e Gradle, com o gradlew.bat. O primeiro controle da aba é a caixa Ferramenta de build. A ferramenta é detectada pelo wrapper presente na raiz quando não há escolha salva, pode ser trocada pelo usuário, e a escolha fica no cadastro. As ações são clean install, install, build detalhado, testes, testes detalhados e teste de uma única classe. No Gradle, clean install e install equivalem a clean build e build. Cada botão mostra o comando real em inglês, como Executar clean install ou Executar build, e a ajuda explica em português o que ele faz. Cancelar build só aparece enquanto um build do repositório aberto está em execução. O teste de uma classe abre a lista das classes de teste encontradas em src/test/java e src/test/kotlin, com filtro por nome. A pasta de trabalho é a raiz cadastrada.
 
 - **Sincronizar codebase.** Inicia o PowerShell diretamente com o build-copilot-context.ps1 e os argumentos do cadastro, sem passar por um .bat. O adaptador usa o contrato real do script para informar origem e destino. O script é distribuído com o aplicativo, na pasta scripts ao lado do executável, e não precisa ser configurado. Para evoluí-lo, Instalar nova versão do script substitui o arquivo embutido por outro .ps1 que declare os parâmetros Repository e Output e guarda a versão anterior. A pasta de publicação é o OneDrive do usuário atual, lido das variáveis OneDriveCommercial ou OneDrive, e não pode ser alterada pela interface. Sem OneDrive, a sincronização e o cadastro avisam e não prosseguem. O aplicativo também recusa a publicação quando a origem e o destino coincidem ou quando uma pasta contém a outra.
 
@@ -34,7 +34,7 @@ Build e sincronização têm status próprios por repositório. O aplicativo cap
 
 ## 4. Fluxo de teclado e NVDA
 
-A tela inicial oferece uma lista com nome acessível e uma ordem de Tab previsível. As ações ficam próximas à lista. Cada painel oferece um comando para voltar ao repositório atual. Nenhuma informação necessária depende apenas de cor.
+A tela inicial oferece uma lista com nome acessível e uma ordem de Tab previsível. As ações ficam próximas à lista. Ao abrir um repositório, a janela troca a lista pelo ambiente daquele repositório: o título mostra o nome, o foco vai para a aba Build e as funções ficam em abas nativas, navegáveis com Ctrl+Tab. Os atalhos de código e depuração só valem com um repositório aberto. Fechar repositório, ou Ctrl+Shift+W, volta à lista com o foco no item do repositório. Se houver build, sincronização ou depuração em andamento, uma confirmação lista o que será cancelado, com o foco em Não; ao confirmar, o aplicativo cancela tudo e só volta à lista depois do término confirmado. A depuração apenas se desconecta, e a aplicação depurada continua em execução. Fechar a janela segue o mesmo fluxo. Nenhuma informação necessária depende apenas de cor.
 
 O NVDA anuncia conclusão, falha ou breakpoint uma vez por evento. A mensagem fica disponível para consulta sob demanda. A atualização da saída em segundo plano preserva o foco, a seleção e a posição de leitura. Mudanças de foco ocorrem quando o usuário aciona um comando de navegação.
 
@@ -53,6 +53,8 @@ Um processo auxiliar Java conecta à JVM via JDWP usando a JDI do JDK. O WPF rec
 - **Localização.** O app anuncia arquivo, linha e método ao parar. Se o código local estiver ausente, ambíguo ou sem correspondência de linha, informa a condição e mantém a inspeção disponível quando a JVM fornecer os dados. A ação Ir ao ponto de parada abre o local resolvido e move o cursor para a linha.
 
 ## 6. Visualizador de código integrado
+
+Evolução planejada: o usuário solicitou edição e salvamento de código, documentados no [planejamento do editor acessível](planejamento-editor-de-codigo.md). A seleção do componente depende de protótipo com NVDA. Os parágrafos abaixo descrevem o comportamento atual de somente leitura, que permanece até a implementação e o aceite da nova feature.
 
 Arquivos locais do repositório abrem em modo somente leitura na aba Código. A margem exibe números de linha. O conteúdo mantém a navegação por caracteres e linhas do leitor de telas, com numeração falada sob demanda. O atalho de localização informa linha, coluna e estado do breakpoint.
 
@@ -87,3 +89,7 @@ Os casos de uso podem ser exercitados com substitutos em memória e resultados d
 - **Debug acessível.** Conectar ao Spring Boot local, abrir código, marcar breakpoint, disparar a requisição, consultar variável e pilha, voltar à linha e continuar usando teclado e NVDA.
 
 Antes da implementação, conferir o caminho, a versão de PowerShell, os parâmetros e o código de saída do script atual com um repositório de teste. Validar também o anúncio de posição no controle de código com NVDA.
+
+## Evolução planejada: chat integrado ao editor
+
+O chat com GitHub Copilot via SDK e a investigação de uma reserva Microsoft 365 estão especificados como proposta no [estudo de integração](estudo-chat-copilot-sdk.md). São próximos passos, não recursos da primeira versão já implementados. A proposta começa com leitura e explicação de contexto escolhido; sugestões aplicáveis dependem do editor seguro. Provedor, identidade e destino do contexto devem ser explícitos; troca por esgotamento exige alternativa elegível e não transfere automaticamente histórico entre serviços. APIs experimentais e elegibilidade corporativa/pessoal precisam de prova antes da implementação correspondente.
