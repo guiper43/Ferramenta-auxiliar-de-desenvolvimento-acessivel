@@ -1,31 +1,8 @@
-# Revisão conjunta com o Codex
+# Revisão conjunta entre agentes
 
-## Antes de chamar
+O procedimento de preparação, acionamento do Codex pelo plugin da OpenAI, escalonamento para Gemini e Astra e tratamento dos pareceres está na skill canônica [revisao-multi-ia](../.agents/skills/revisao-multi-ia/SKILL.md). As responsabilidades e regras permanentes estão em [AGENTS.md](../AGENTS.md).
 
-1. Faça o build e os testes pertinentes. Em mudanças de interface, registre a execução do roteiro de UI Automation quando disponível. Identifique separadamente o que passou, falhou ou ficou pendente. A escuta real com NVDA continua com o usuário.
-2. Confirme o checkout, o `HEAD`, a branch base e os arquivos em análise, incluindo os novos. Antes do commit, use `--scope working-tree`. Esse modo inclui mudanças em stage, fora de stage e arquivos novos. Se houver alterações de outra entrega, revise uma cópia isolada da alteração ou aguarde separar o escopo sem modificar o trabalho do usuário. Para revisar commits já feitos, use `--base <branch-base>` sem `--scope working-tree`. Mantenha a versão do diff estável até receber o parecer.
-
-## Primeira rodada
-
-Passe o objetivo, os critérios de aceite, o escopo e os caminhos da especificação, da skill `.agents/skills/code-reviewer/SKILL.md` e de `docs/memoria-do-projeto/indice.md`. Informe resultados objetivos dos testes, com comando ou referência quando disponível. Guarde a justificativa do implementador e as conclusões da própria revisão para a rodada seguinte, caso sejam relevantes.
-
-Peça ao Codex para inspecionar o diff, os arquivos novos pertinentes e os chamadores afetados, especialmente quando a saída do plugin traz só o resumo do diff. Peça achados em português, com severidade, arquivo, linha, sequência que causa a falha e impacto. Peça que explicite hipóteses e pontos ainda não verificados. A revisão é somente leitura.
-
-### Como acionar
-
-Na sessão acompanhada, o usuário pode usar `/codex:adversarial-review --wait --scope working-tree` seguido do foco. O comando do plugin é reservado ao usuário. Quando o Claude já estiver autorizado a executar a revisão, ele pode chamar o script diretamente em primeiro plano. Resolva o arquivo `scripts/codex-companion.mjs` a partir do `installPath` da instalação habilitada de `codex@openai-codex`, registrado em `plugins/installed_plugins.json` no diretório de configuração do Claude Code. Use o checkout da entrega como diretório de trabalho e passe o foco como um único argumento.
-
-```text
-node <caminho-do-script> adversarial-review --wait --scope working-tree --json <foco>
-```
-
-O `--background` do comando oficial usa o executor do Claude Code. Passar essa opção diretamente ao script não o despacha em segundo plano na versão 1.0.6. Na execução direta, confira o código de saída e o resultado estruturado. Falha de execução, `parseError`, ausência de parecer ou escopo incorreto deixam a revisão pendente. Se houver impedimento técnico, siga a exceção registrada no `CLAUDE.md`.
-
-## Correções e nova rodada
-
-O Claude mantém o parecer do Codex identificável e registra o destino de cada achado. Corrige os procedentes, executa as verificações afetadas e documenta o motivo para recusar ou aceitar como limite um achado. Quando a correção mudar comportamento, a nova rodada recebe os achados relevantes, a correção aplicada, o diff atual e os resultados das verificações. Peça confirmação do cenário original e inspeção de regressões na correção.
-
-Encerre a revisão quando os achados procedentes que bloqueiam a entrega forem resolvidos e os limites aceitos estiverem justificados. Registre no plano o escopo, o identificador da execução quando disponível, o destino dos achados e a validação ainda pendente. Registre na memória apenas o aprendizado reutilizável, com referência à evidência.
+Este documento mantém o fechamento documental. Os resultados de cada entrega continuam no plano de implementação e os aprendizados reutilizáveis na memória do projeto.
 
 ## Fechamento da atualização
 

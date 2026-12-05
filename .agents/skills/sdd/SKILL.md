@@ -5,6 +5,8 @@ description: Planeja, implementa e audita incrementos do auxiliar de desenvolvim
 
 # Desenvolvimento guiado por especificação
 
+Antes de iniciar ou retomar a entrega e de preparar revisão ou commit, leia a [coordenação de revisão](../revisao-multi-ia/SKILL.md). Aplique apenas a etapa atribuída; não inicie uma cadeia de revisores a partir de uma revisão delegada.
+
 Use a [especificação funcional e técnica](../../../docs/especificacao-auxiliar-desenvolvimento.md) para definir o comportamento. Quando houver um plano de implementação no checkout, use-o para identificar a fase e a ordem de validação.
 
 1. Delimite o incremento. Vincule cada entrega à seção e ao critério de aceite correspondente e liste as dependências que precisam ser confirmadas.
