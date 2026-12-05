@@ -18,7 +18,8 @@ public sealed partial class DepuracaoViewModel : ObservableObject
     private readonly CadastroDeRepositorios cadastro;
     private readonly CodigoViewModel codigo;
     private readonly Notificador notificador;
-    private Guid? idSelecionado;
+    private AmbienteDoRepositorio? ambiente;
+    private bool fechando;
     private int geracaoDaPausa;
 
     [ObservableProperty]
@@ -45,21 +46,42 @@ public sealed partial class DepuracaoViewModel : ObservableObject
 
     public ObservableCollection<VariavelViewModel> Variaveis { get; } = [];
 
-    public void Selecionar(Guid? id)
+    public bool HaSessaoAtiva => sessao.Estado != EstadoDaSessao.Desconectada;
+
+    public void Exibir(AmbienteDoRepositorio? aberto)
     {
-        idSelecionado = id;
-        if (id is { } valor && cadastro.Buscar(valor) is { } repositorio)
+        ambiente = aberto;
+        if (aberto is not null && cadastro.Buscar(aberto.IdDoRepositorio) is { } repositorio)
         {
             Porta = repositorio.ConfiguracaoDeDebug.Porta.ToString(CultureInfo.InvariantCulture);
+        }
+    }
+
+    public void IniciarFechamento() => fechando = true;
+
+    public void ConcluirFechamento() => fechando = false;
+
+    public async Task FecharRepositorioAsync()
+    {
+        await sessao.FecharRepositorioAsync();
+        if (ConectarCommand.ExecutionTask is { } conexao)
+        {
+            await conexao.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         }
     }
 
     [RelayCommand(CanExecute = nameof(PodeConectar))]
     private async Task ConectarAsync()
     {
-        if (idSelecionado is not { } id || cadastro.Buscar(id) is not { } repositorio)
+        if (fechando)
         {
-            notificador.Informar("Selecione um repositório antes de conectar.");
+            notificador.Informar("O repositório está sendo fechado. A depuração não será iniciada.");
+            return;
+        }
+
+        if (ambiente is not { } aberto || cadastro.Buscar(aberto.IdDoRepositorio) is not { } repositorio)
+        {
+            notificador.Informar("Abra um repositório antes de conectar.");
             return;
         }
 
@@ -86,6 +108,12 @@ public sealed partial class DepuracaoViewModel : ObservableObject
                 notificador.Informar(salvo.Mensagem);
                 return;
             }
+        }
+
+        if (fechando || !ReferenceEquals(ambiente, aberto))
+        {
+            notificador.Informar("O repositório foi fechado. A depuração não será iniciada.");
+            return;
         }
 
         Situacao = $"Conectando a {repositorio.NomeOriginal} na porta {numero}.";

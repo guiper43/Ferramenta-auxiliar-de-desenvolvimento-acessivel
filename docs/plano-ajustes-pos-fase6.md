@@ -1,6 +1,6 @@
 # Plano dos ajustes para a versão inicial após a fase 6
 
-Rascunho de 5 de dezembro de 2026, revisado com o Codex (rodada 1). Fonte dos requisitos: [decisões após a fase 6](decisoes-pos-fase6.md). O mapeamento do código foi feito em `origin/feature/distribuicao-portatil` (`0749e30`). Este documento ainda não é uma implementação nem um registro de validação.
+Plano de 5 de dezembro de 2026, revisado com o Codex (rodada 1). Fonte dos requisitos: `docs/decisoes-pos-fase6.md` da branch `main`, commit `ef07220`. O mapeamento do código foi feito em `origin/feature/distribuicao-portatil` (`0749e30`). Os incrementos 1 e 2 estão implementados; os resultados ficam nas seções [Resultados do incremento 1](#resultados-do-incremento-1) e [Resultados do incremento 2](#resultados-do-incremento-2). Os incrementos 3 a 5 seguem como plano.
 
 ## Base e entrega
 
@@ -11,7 +11,7 @@ Rascunho de 5 de dezembro de 2026, revisado com o Codex (rodada 1). Fonte dos re
 
 ## Decisões pendentes
 
-Cada item traz uma recomendação para o usuário confirmar ou trocar. Em 5 de dezembro de 2026 o usuário aprovou as recomendações de D1 a D4. Na implementação de D1, o nome acessível usa "com" antes da ferramenta, como "Instalar com Maven", para não soar como instalar o Maven.
+Cada item traz uma recomendação para o usuário confirmar ou trocar. Em 5 de dezembro de 2026 o usuário aprovou as recomendações de D1 a D4. Depois, a pedido do usuário, os botões de D1 passaram a mostrar só o comando real em inglês, sem a ferramenta, conforme os [resultados do incremento 1](#resultados-do-incremento-1).
 
 | Id | Decisão | Bloqueia | Recomendação |
 |---|---|---|---|
@@ -153,7 +153,8 @@ Recomendação: implementar depois de receber os `.bat`.
 
 - Em cada incremento: `dotnet build AuxiliarDesenvolvimento.slnx -c Release` e `dotnet test AuxiliarDesenvolvimento.slnx -c Release`, roteiro de UI Automation quando houver, roteiro HTML de escuta com NVDA para o usuário. Cada resultado é registrado separadamente no plano de implementação da branch.
 - Revisão adversarial do Codex sobre o diff do incremento antes do commit, conforme [revisão conjunta](revisao-conjunta.md).
-- Impedimento atual: o plugin `codex@openai-codex` 1.0.6 depende do Node.js, que não está instalado nesta máquina. Até instalar o Node, a revisão usa a CLI `codex exec -s read-only`, e o plano registra essa forma de acionamento.
+- O plugin `codex@openai-codex` 1.0.6 passou a funcionar depois da instalação do Node.js, a partir da rodada 4 do incremento 1. As rodadas anteriores usaram a CLI `codex exec -s read-only`. A coordenação segue a skill `revisao-multi-ia`, com GPT-6.2-Sol em esforço médio.
+- Cada incremento termina com uma versão publicada em `artefatos\AuxiliarDesenvolvimento-<incremento>` e o roteiro `roteiro-de-teste.html` dentro dela, copiado de `docs/roteiros/`. O usuário escuta as versões com NVDA depois e pede correções de interface uma a uma.
 
 ## Revisão do plano pelo Codex
 
@@ -176,7 +177,7 @@ O escopo da próxima rodada é o diff de cada incremento.
 
 ## Resultados do incremento 1
 
-Situação em 5 de dezembro de 2026: implementado na árvore de trabalho de `feature/ajustes-versao-inicial`, ainda sem commit.
+Situação em 5 de dezembro de 2026: commit `44804f5` em `feature/ajustes-versao-inicial`. Versão de teste em `artefatos\AuxiliarDesenvolvimento-incremento1-build`, com o roteiro `roteiro-de-teste.html`.
 
 Escopo: `ComboBox` “Ferramenta de build” como primeiro controle da área Build, com a escolha salva por repositório. Cada botão mostra o comando real em inglês, como “Executar clean install” ou “Executar build”, sem citar `mvnw.cmd`, `gradlew.bat` nem a ferramenta. A ajuda de cada botão explica em português o que o comando faz. “Cancelar build” só aparece enquanto um build do repositório selecionado está em execução; se ele estava com o foco ao sumir, o foco vai para a situação do build. O anúncio “Iniciando …” sai no clique, antes das validações do Git, e o teste de classe anuncia “Listando as classes de teste de …”. A `CentralDeExecucoes` recebe a ferramenta escolhida. Uma reserva por repositório e tipo cobre a operação inteira, inclusive a listagem e o diálogo do teste de classe. A listagem tem prazo de 60 segundos, e o `GitCli` encerra o processo do Git que não responder em 60 segundos.
 
@@ -237,6 +238,59 @@ Versão atual, com o comando real nos botões, pelo plugin oficial do Codex e GP
   - Uma chamada `File.Exists` bloqueada pelo sistema de arquivos mantém a reserva até retornar. A interface continua responsiva.
   - O teste do prazo confere a árvore só ao final.
 - O ajuste da rodada 12, a limpeza do processo restante no teste, não passou por nova rodada, por ser só de teste. Ele foi verificado com o encerramento restrito ao processo raiz.
+
+## Resultados do incremento 2
+
+Situação em 5 de dezembro de 2026: implementado na árvore de trabalho de `feature/ajustes-versao-inicial`, ainda sem commit. Versão de teste em `artefatos\AuxiliarDesenvolvimento-incremento2-navegacao`, com o roteiro `roteiro-de-teste.html`, copiado de `docs/roteiros/incremento2-navegacao.html`.
+
+Escopo:
+
+- A janela abre na lista de repositórios. Enter ou “Abrir repositório” abre o ambiente, com o nome do repositório no título e no topo, “Fechar repositório” e as abas Build, Sincronização, Debug e Código. O foco vai para a aba Build.
+- Saíram o `ComboBox` de repositório, a aba Repositórios e Ctrl+1 a Ctrl+5. Ctrl+Shift+W fecha o repositório. Ctrl+P, Ctrl+G e as teclas F de depuração só valem com um repositório aberto.
+- Cada abertura cria um `AmbienteDoRepositorio`. Busca de arquivo, posicionamento no código e teste de classe conferem o ambiente antes de agir. Os callbacks de foco conferem se ainda há repositório aberto.
+- A `CentralDeExecucoes` reserva a operação antes das validações do Git, recusa novas operações do repositório durante o fechamento e expõe `CancelarEAguardarAsync`, que cancela tudo e aguarda cada término.
+- O `ExecutorDeProcessos` tenta encerrar a árvore do processo a cada 5 segundos até o fim confirmado. Enquanto isso, a execução continua ativa e pode ser cancelada de novo.
+- A `SessaoDeDepuracao` ganhou o fechamento reutilizável, que invalida a conexão em preparação por geração e aguarda conexão e descarte pendentes. O fechamento do aplicativo continua definitivo.
+- Fechamento: sem atividade, volta direto à lista, com foco no item do repositório. Com atividade, a confirmação lista o que será cancelado, com “Não” como padrão. O cancelamento e a espera têm prazo único de 30 segundos. Se algo não terminar, o repositório continua aberto, a mensagem diz o que restou e o usuário pode tentar de novo. A caixa da ferramenta de build fica bloqueada durante o fechamento, que aguarda a gravação pendente. Alt+F4 usa o mesmo fluxo.
+
+Limites aceitos:
+
+- Um processo descendente que o Windows recusa encerrar pode continuar em execução. A janela de log mostra o aviso.
+- `ImportantMostRecent` pode descartar um anúncio quando outro chega logo depois.
+
+### Build e testes automatizados
+
+- `dotnet build AuxiliarDesenvolvimento.slnx -c Release`: 0 avisos e 0 erros.
+- `AuxiliarDesenvolvimento.Aplicacao.Tests`: 168 aprovados. Novos testes cobrem o fechamento durante a validação do Git e durante a execução, a recusa de operações durante o fechamento, o processo que não termina com nova tentativa, o fechamento durante a conexão de depuração, a reabertura e a falha no descarte do depurador.
+- `AuxiliarDesenvolvimento.Infraestrutura.Tests`: 82 aprovados e a mesma falha ambiental do incremento 1.
+- Não há projeto de testes da camada App. Abertura, fechamento e foco foram conferidos por UI Automation.
+
+### UI Automation e NVDA
+
+UI Automation, com um repositório falso cujo `gradlew.bat` espera 40 segundos:
+
+- título inicial sem repositório e foco na lista;
+- abrir: título com o nome do repositório, foco na aba Build, lista oculta e ajuda do Fechar com Ctrl+Shift+W;
+- fechar sem atividade: volta à lista com foco no item do repositório;
+- Ctrl+Shift+W com build em execução: confirmação com “Não” focado e o texto do que será cancelado;
+- “Não”: repositório aberto, foco de volta em “Executar build” e build em execução;
+- “Sim”: build cancelado, volta à lista com foco no item, status “… fechado.” e nenhum processo restante;
+- fechar a janela encerra o aplicativo.
+
+NVDA pendente, conforme o roteiro `incremento2-navegacao.html`.
+
+### Revisão
+
+- Agente `code-reviewer`: achados procedentes corrigidos, entre eles depuração liberada durante o fechamento, conclusão do fechamento fora do `finally`, HelpText com Ctrl+1 e guardas nos callbacks de foco.
+- Codex pelo plugin oficial, GPT-6.2-Sol em esforço médio:
+  - Rodada 1, thread `01a247ae-6c33-7d23-bde6-b29d1c6e2bb9`, revisão completa. Achados corrigidos: prazo sem cobrir a depuração, gravação da ferramenta sem espera e troca da ferramenta durante o fechamento, diálogos abertos sobre a confirmação, laço de encerramento do processo saindo cedo ou esperando duas vezes, mensagens e restauração do foco no Alt+F4.
+  - Rodadas 2 e 3, threads `01a247b4-336e-7d62-b0e0-ecf6d574d8ac` e `01a247ba-4da8-77d1-91e0-ac33424ed185`, confirmação. Achados corrigidos: prazos consecutivos em vez de um prazo global, descarte da depuração não aguardado e mensagem que afirmava desconexão.
+  - Rodada 4, thread `01a247bf-0156-7331-a34e-36512c7d97a7`. Achados corrigidos: espera da central iniciada depois dos cancelamentos, descarte com falha contaminando fechamentos posteriores e mensagem vazia quando tudo terminava logo depois do prazo.
+  - Rodada 5, thread `01a247c5-f6a7-7c73-ad52-4b7919306ce5`. Correções da rodada 4 confirmadas. Achados corrigidos: conexão com falha no descarte repetindo a exceção em todo fechamento posterior, coberta pelo teste `FalhaNoDescarteNaoImpedeFecharDeNovo`, e exceção do descarte escapando do fechamento sem mensagem, inclusive no Alt+F4.
+  - Rodada 6, thread `01a247cb-e71c-71b3-9753-da14514823ac`. Achado corrigido: a tarefa do comando de conexão repetia a mesma falha nas novas tentativas de fechar. A hipótese de uma `TimeoutException` da própria tarefa ser lida como prazo vencido também foi tratada.
+  - Rodada 7, thread `01a247d0-1eb4-73f3-a04e-5830b5ad1320`: sem achados procedentes.
+- Hipóteses aceitas como limite: os callbacks de `Cancelar()` rodam de forma síncrona, mas no fluxo atual só sinalizam o cancelamento; e o F5 descarta a tarefa do comando de conexão, cujas falhas esperadas já são anunciadas como resultado.
+- Gemini Neon e Astra não foram acionados: os achados de cada rodada eram corrigíveis e foram confirmados na rodada seguinte.
 
 ## Feature adicional planejada: editor de código acessível
 

@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Teste do incremento 2: navegação por repositório</title>
+<style>
+body { font-family: Segoe UI, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+fieldset { margin: 1.5rem 0; padding: 1rem; }
+legend { font-weight: bold; }
+textarea { width: 100%; min-height: 4rem; }
+code { background: #eee; padding: 0 .2rem; }
+</style>
+</head>
+<body>
+<main>
+<h1>Teste do incremento 2: navegação por repositório</h1>
+<p>Versão de teste: pasta <code>artefatos\AuxiliarDesenvolvimento-incremento2-navegacao</code> do repositório. Decisões aplicadas (aprovadas por você): abas nativas sem atalhos numéricos e Fechar repositório com Ctrl+Shift+W (D2); confirmação com foco em Não e saída direta sem atividade (D3); ao fechar, a depuração só desconecta (D4). Para cada passo, marque o resultado e escreva o que o NVDA leu ou o que quer mudar. No fim, use Copiar resultado e cole no chat.</p>
+
+<form id="roteiro">
+<fieldset>
+<legend>Passo 1: Abrir a versão de teste</legend>
+<p>Abra o <code>AuxiliarDesenvolvimento.App.exe</code> desta pasta. Para usar seus repositórios, copie antes a pasta <code>dados</code> da sua instalação para cá. Esperado: a janela mostra só a lista Repositórios cadastrados, com os botões Abrir repositório, Adicionar repositório, Localizar repositório e Remover cadastro. A caixa Repositório do topo não existe mais.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 2: Abrir com Enter</legend>
+<p>Na lista, escolha um repositório com as setas e pressione Enter. Esperado: o NVDA anuncia a aba Build e o nome do repositório aberto; o título da janela (NVDA+T) começa com o nome do repositório.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 3: Abrir pelo botão</legend>
+<p>Feche o repositório (passo 5), escolha outro na lista e use Alt+B (Abrir repositório). Esperado: mesmo comportamento do passo 2.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 4: Navegar entre as funções</legend>
+<p>Com o foco na aba Build, use Ctrl+Tab e Ctrl+Shift+Tab, e também as setas na lista de abas. Esperado: percorre Build, Sincronização, Debug e Código. Shift+Tab a partir da aba chega ao botão Fechar repositório. Ctrl+1 a Ctrl+5 não fazem mais nada.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 5: Fechar sem nada em andamento</legend>
+<p>Sem build, sincronização ou debug ativos, pressione Ctrl+Shift+W (ou o botão Fechar repositório). Esperado: volta à lista direto, sem pergunta; o foco fica no repositório que estava aberto e o NVDA anuncia que ele foi fechado.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 6: Atalhos só com repositório aberto</legend>
+<p>Na lista, pressione Ctrl+P, Ctrl+G e F5. Esperado: nada acontece. Abra um repositório e confira que Ctrl+P busca arquivo e F5 volta a funcionar na aba Debug.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 7: Fechar com build em andamento e desistir</legend>
+<p>Inicie um build demorado e pressione Ctrl+Shift+W. Esperado: confirmação com o foco em Não, dizendo o que será cancelado. Pressione Enter (Não). Esperado: o build continua, o repositório segue aberto e o foco volta ao controle onde você estava.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 8: Fechar com build em andamento e confirmar</legend>
+<p>Pressione Ctrl+Shift+W de novo e escolha Sim (Shift+Tab até Sim e Enter). Esperado: o build é cancelado, o NVDA anuncia o fechamento e a lista volta com o foco no repositório. Diga se algum anúncio se perdeu ou ficou confuso.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 9: Fechar com debug conectado</legend>
+<p>Conecte o debug a uma aplicação (aba Debug, F5) e feche o repositório. Esperado: a confirmação avisa que a depuração será desconectada e que a aplicação continua em execução; ao confirmar, a aplicação depurada continua rodando.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 10: Fechar a janela</legend>
+<p>Com um build em andamento, feche a janela com Alt+F4. Esperado: a mesma confirmação; Não mantém a janela e o foco; Sim cancela e fecha o aplicativo.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 11: Código ao reabrir</legend>
+<p>Abra um arquivo na aba Código (Ctrl+P), feche o repositório e abra outro. Esperado: a aba Código não mostra o arquivo do repositório anterior.</p>
+</fieldset>
+
+</form>
+
+<p><button type="button" id="copiar">Copiar resultado</button></p>
+<p id="situacao" role="status" aria-live="polite"></p>
+</main>
+
+<script>
+const formulario = document.getElementById('roteiro');
+formulario.querySelectorAll('fieldset').forEach((grupo, indice) => {
+  const numero = indice + 1;
+  const resultado = document.createElement('div');
+  resultado.setAttribute('role', 'radiogroup');
+  resultado.setAttribute('aria-label', `Resultado do passo ${numero}`);
+  ['Funcionou', 'Falhou', 'Não testado'].forEach((texto, posicao) => {
+    const rotulo = document.createElement('label');
+    const opcao = document.createElement('input');
+    opcao.type = 'radio';
+    opcao.name = `resultado${numero}`;
+    opcao.value = texto;
+    if (posicao === 2) opcao.checked = true;
+    rotulo.append(opcao, ` ${texto} `);
+    resultado.append(rotulo);
+  });
+  const rotuloDaObservacao = document.createElement('label');
+  rotuloDaObservacao.htmlFor = `observacao${numero}`;
+  rotuloDaObservacao.textContent = `Observação do passo ${numero}`;
+  const observacao = document.createElement('textarea');
+  observacao.id = `observacao${numero}`;
+  grupo.append(resultado, rotuloDaObservacao, observacao);
+});
+
+document.getElementById('copiar').addEventListener('click', async () => {
+  const linhas = ['Teste do incremento 2: navegação por repositório'];
+  formulario.querySelectorAll('fieldset').forEach((grupo, indice) => {
+    const numero = indice + 1;
+    const titulo = grupo.querySelector('legend').textContent;
+    const marcado = grupo.querySelector('input:checked').value;
+    const observacao = grupo.querySelector('textarea').value.trim();
+    linhas.push(`${titulo}: ${marcado}${observacao ? '. ' + observacao : ''}`);
+  });
+  const texto = linhas.join('\n');
+  const situacao = document.getElementById('situacao');
+  try {
+    await navigator.clipboard.writeText(texto);
+    situacao.textContent = 'Resultado copiado. Cole no chat.';
+  } catch {
+    const area = document.createElement('textarea');
+    area.value = texto;
+    document.body.append(area);
+    area.select();
+    document.execCommand('copy');
+    area.remove();
+    situacao.textContent = 'Resultado copiado. Cole no chat.';
+  }
+});
+</script>
+</body>
+</html>

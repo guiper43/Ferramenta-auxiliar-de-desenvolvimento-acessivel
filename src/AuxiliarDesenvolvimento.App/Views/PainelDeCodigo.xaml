@@ -25,6 +25,6 @@
                  VerticalScrollBarVisibility="Auto"
                  PreviewKeyDown="AoPressionarTecla"
                  AutomationProperties.Name="{Binding NomeAcessivel}"
-                 AutomationProperties.HelpText="Ctrl+P busca arquivo. Ctrl+G vai para linha. Ctrl+L informa linha, coluna e breakpoint. F9 marca ou remove breakpoint. Ctrl+1 volta ao repositório." />
+                 AutomationProperties.HelpText="Ctrl+P busca arquivo. Ctrl+G vai para linha. Ctrl+L informa linha, coluna e breakpoint. F9 marca ou remove breakpoint. Ctrl+Shift+W fecha o repositório." />
     </Grid>
 </UserControl>

@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Teste do incremento 1: Build com a escolha da ferramenta</title>
+<style>
+body { font-family: Segoe UI, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+fieldset { margin: 1.5rem 0; padding: 1rem; }
+legend { font-weight: bold; }
+textarea { width: 100%; min-height: 4rem; }
+code { background: #eee; padding: 0 .2rem; }
+</style>
+</head>
+<body>
+<main>
+<h1>Teste do incremento 1: Build com a escolha da ferramenta</h1>
+<p>Versão de teste: pasta <code>artefatos\AuxiliarDesenvolvimento-incremento1-build</code> do repositório, commit 44804f5. Para cada passo, marque o resultado e escreva o que o NVDA leu ou o que quer mudar. No fim, use o botão Copiar resultado e cole no chat. Correções de interface são feitas uma a uma, conforme você indicar.</p>
+
+<form id="roteiro">
+<fieldset>
+<legend>Passo 1: Abrir a versão de teste</legend>
+<p>Abra o <code>AuxiliarDesenvolvimento.App.exe</code> desta pasta. Ela não traz a pasta <code>dados</code>; se quiser usar seus repositórios cadastrados, copie a pasta <code>dados</code> da sua instalação para cá antes de abrir. Selecione um repositório Maven ou Gradle e vá para a aba Build com Ctrl+2. Esperado: o primeiro controle com Tab é a caixa Ferramenta de build, e o NVDA lê o nome, a ferramenta escolhida e a ajuda.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 2: Trocar a ferramenta</legend>
+<p>Na caixa Ferramenta de build, troque entre Maven e Gradle com as setas. Esperado: o NVDA anuncia a ferramenta e a mensagem de que a escolha foi salva; os nomes dos botões mudam para os comandos da ferramenta. Volte para a ferramenta correta do repositório no fim. Alt+F leva à caixa.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 3: Nomes e ajudas dos botões, Maven</legend>
+<p>Com Maven escolhido, percorra os botões com Tab. Esperado: Executar clean install, Executar install, Executar install -e -X, Executar test, Executar test -e -DtrimStackTrace=false -Dsurefire.useFile=false e Executar test de uma classe, sem citar mvnw nem Maven, e cada um com uma explicação curta em português na ajuda (NVDA+Tab ou a leitura automática da descrição). Diga se o nome longo do teste detalhado incomoda.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 4: Nomes e ajudas dos botões, Gradle</legend>
+<p>Com Gradle escolhido, percorra os botões com Tab. Esperado: Executar clean build, Executar build, Executar build --info --stacktrace, Executar test, Executar test --info --stacktrace e Executar test de uma classe, sem citar gradlew nem Gradle, com a explicação em português.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 5: Teclas de acesso</legend>
+<p>Teste as teclas Alt sem ter o foco nos botões. Maven: Alt+C clean install, Alt+I install, Alt+X install -e -X, Alt+T test, Alt+U teste detalhado, Alt+A teste de uma classe. Gradle: Alt+C clean build, Alt+B build, Alt+I build detalhado, Alt+T test, Alt+K teste detalhado, Alt+A teste de uma classe. Alt+G abre o log do build. Esperado: cada tecla aciona o botão certo e não há duas ações na mesma tecla. Se preferir, só confira as letras sem deixar o build rodar até o fim.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 6: Anúncio de início</legend>
+<p>Acione Executar build (ou install). Esperado: o NVDA fala Iniciando, o comando e o nome do repositório logo no clique, sem atraso perceptível. Diga se o atraso melhorou em relação à versão anterior.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 7: Cancelar build só durante o build</legend>
+<p>Antes do build, percorra os botões com Tab. Esperado: Cancelar build não aparece. Durante o build, ele aparece depois dos botões de execução e Alt+N cancela. Pare o foco em Cancelar build e deixe o build terminar (ou cancele). Esperado: o botão some e o foco vai para o campo Situação do build, com leitura do resultado.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 8: Build repetido</legend>
+<p>Com um build em execução, acione outra ação de build do mesmo repositório. Esperado: o NVDA avisa que já existe um build em andamento, e nada novo começa.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 9: Teste de uma classe</legend>
+<p>Acione Executar test de uma classe (Alt+A). Esperado: o NVDA fala Listando as classes de teste logo no clique; abre a lista de classes; ao escolher uma, fala Iniciando test da classe e o nome; Esc no diálogo fala Teste de classe cancelado.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 10: Sem repositório ou sem ferramenta</legend>
+<p>Na lista de repositórios, deixe nenhum selecionado (ou use um repositório sem mvnw.cmd e sem gradlew.bat) e vá à aba Build. Esperado: a ajuda da caixa explica que é preciso escolher Maven ou Gradle, e os botões de execução ficam indisponíveis até haver repositório e ferramenta.</p>
+</fieldset>
+
+</form>
+
+<p><button type="button" id="copiar">Copiar resultado</button></p>
+<p id="situacao" role="status" aria-live="polite"></p>
+</main>
+
+<script>
+const formulario = document.getElementById('roteiro');
+formulario.querySelectorAll('fieldset').forEach((grupo, indice) => {
+  const numero = indice + 1;
+  const resultado = document.createElement('div');
+  resultado.setAttribute('role', 'radiogroup');
+  resultado.setAttribute('aria-label', `Resultado do passo ${numero}`);
+  ['Funcionou', 'Falhou', 'Não testado'].forEach((texto, posicao) => {
+    const rotulo = document.createElement('label');
+    const opcao = document.createElement('input');
+    opcao.type = 'radio';
+    opcao.name = `resultado${numero}`;
+    opcao.value = texto;
+    if (posicao === 2) opcao.checked = true;
+    rotulo.append(opcao, ` ${texto} `);
+    resultado.append(rotulo);
+  });
+  const rotuloDaObservacao = document.createElement('label');
+  rotuloDaObservacao.htmlFor = `observacao${numero}`;
+  rotuloDaObservacao.textContent = `Observação do passo ${numero}`;
+  const observacao = document.createElement('textarea');
+  observacao.id = `observacao${numero}`;
+  grupo.append(resultado, rotuloDaObservacao, observacao);
+});
+
+document.getElementById('copiar').addEventListener('click', async () => {
+  const linhas = ['Teste do incremento 1: Build com a escolha da ferramenta'];
+  formulario.querySelectorAll('fieldset').forEach((grupo, indice) => {
+    const numero = indice + 1;
+    const titulo = grupo.querySelector('legend').textContent;
+    const marcado = grupo.querySelector('input:checked').value;
+    const observacao = grupo.querySelector('textarea').value.trim();
+    linhas.push(`${titulo}: ${marcado}${observacao ? '. ' + observacao : ''}`);
+  });
+  const texto = linhas.join('\n');
+  const situacao = document.getElementById('situacao');
+  try {
+    await navigator.clipboard.writeText(texto);
+    situacao.textContent = 'Resultado copiado. Cole no chat.';
+  } catch {
+    const area = document.createElement('textarea');
+    area.value = texto;
+    document.body.append(area);
+    area.select();
+    document.execCommand('copy');
+    area.remove();
+    situacao.textContent = 'Resultado copiado. Cole no chat.';
+  }
+});
+</script>
+</body>
+</html>

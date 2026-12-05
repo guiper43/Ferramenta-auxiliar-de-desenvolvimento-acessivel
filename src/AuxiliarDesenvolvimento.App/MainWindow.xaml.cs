@@ -10,15 +10,15 @@ namespace AuxiliarDesenvolvimento.App;
 
 public partial class MainWindow : Window
 {
-    private bool encerrandoDepuracao;
-    private bool depuracaoEncerrada;
-
+    private bool fechandoJanela;
+    private bool podeFechar;
 
     public MainWindow(MainWindowViewModel viewModel)
     {
         InitializeComponent();
         DataContext = viewModel;
         viewModel.FocoNaListaSolicitado += (_, item) => FocarNaLista(item);
+        viewModel.AmbienteAberto += (_, _) => FocarNaAbaBuild();
         viewModel.Codigo.PosicaoSolicitada += (_, posicao) => ExibirCodigo(() => PainelDeCodigo.Posicionar(posicao));
         ListaDaPilha.GotKeyboardFocus += (_, e) => FocarItemDaPilha(e);
         ArvoreDeVariaveis.GotKeyboardFocus += (_, e) => FocarPrimeiraVariavel(e);
@@ -29,21 +29,59 @@ public partial class MainWindow : Window
 
     private async void AoFechar(object? sender, CancelEventArgs e)
     {
-        if (depuracaoEncerrada)
+        if (podeFechar)
         {
             return;
         }
 
         e.Cancel = true;
-        if (encerrandoDepuracao)
+        if (fechandoJanela)
         {
             return;
         }
 
-        encerrandoDepuracao = true;
-        await ViewModel.Depuracao.EncerrarAsync();
-        depuracaoEncerrada = true;
-        _ = Dispatcher.BeginInvoke(Close);
+        fechandoJanela = true;
+        try
+        {
+            if (!await FecharRepositorioAsync())
+            {
+                return;
+            }
+
+            await ViewModel.Depuracao.EncerrarAsync();
+            podeFechar = true;
+            _ = Dispatcher.BeginInvoke(Close);
+        }
+        finally
+        {
+            fechandoJanela = false;
+        }
+    }
+
+    private void AoClicarEmFecharRepositorio(object sender, RoutedEventArgs e) => _ = FecharRepositorioAsync();
+
+    private async Task<bool> FecharRepositorioAsync()
+    {
+        var focoAnterior = Keyboard.FocusedElement as UIElement;
+        var fechado = await ViewModel.FecharRepositorioAsync();
+        if (!fechado && focoAnterior is { IsVisible: true })
+        {
+            focoAnterior.Focus();
+        }
+
+        return fechado;
+    }
+
+    private void FocarNaAbaBuild()
+    {
+        Abas.SelectedItem = AbaBuild;
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+        {
+            if (ViewModel.TemRepositorioAberto)
+            {
+                AbaBuild.Focus();
+            }
+        });
     }
 
     private void DevolverFocoAoOcultarCancelarBuild()
@@ -78,6 +116,18 @@ public partial class MainWindow : Window
 
     private void AoPressionarTecla(object sender, KeyEventArgs e)
     {
+        if (!ViewModel.TemRepositorioAberto)
+        {
+            return;
+        }
+
+        if (Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && e.Key == Key.W)
+        {
+            _ = FecharRepositorioAsync();
+            e.Handled = true;
+            return;
+        }
+
         if (AtalhoDeDepuracao(e) is { } comando)
         {
             _ = ViewModel.Depuracao.ExecutarAtalhoAsync(comando);
@@ -98,17 +148,8 @@ public partial class MainWindow : Window
             case Key.G:
                 ExibirCodigo(PainelDeCodigo.IrParaLinha);
                 break;
-            case Key.D5 or Key.NumPad5:
-                ExibirCodigo(PainelDeCodigo.FocarEditor);
-                break;
             default:
-                if (AbaDoAtalho(e.Key) is not { } aba)
-                {
-                    return;
-                }
-
-                FocarAba(aba);
-                break;
+                return;
         }
 
         e.Handled = true;
@@ -145,32 +186,15 @@ public partial class MainWindow : Window
         Dispatcher.BeginInvoke(DispatcherPriority.Loaded, acaoNoPainel);
     }
 
-    private void FocarAba(TabItem aba)
-    {
-        if (aba == AbaRepositorios)
-        {
-            ViewModel.VoltarAoRepositorio();
-            return;
-        }
-
-        Abas.SelectedItem = aba;
-        Dispatcher.BeginInvoke(DispatcherPriority.Input, () => aba.Focus());
-    }
-
-    private TabItem? AbaDoAtalho(Key tecla) => tecla switch
-    {
-        Key.D1 or Key.NumPad1 => AbaRepositorios,
-        Key.D2 or Key.NumPad2 => AbaBuild,
-        Key.D3 or Key.NumPad3 => AbaSincronizacao,
-        Key.D4 or Key.NumPad4 => AbaDebug,
-        _ => null,
-    };
-
     private void FocarNaLista(RepositorioItemViewModel? item)
     {
         Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
         {
-            Abas.SelectedItem = AbaRepositorios;
+            if (ViewModel.TemRepositorioAberto)
+            {
+                return;
+            }
+
             if (item is null)
             {
                 ListaDeRepositorios.Focus();

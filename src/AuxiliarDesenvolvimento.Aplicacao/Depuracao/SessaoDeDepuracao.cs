@@ -16,6 +16,7 @@ public sealed record ParadaAtual(ExecucaoParada Evento, LocalNoRepositorio Local
 public sealed class SessaoDeDepuracao(IFabricaDeDepurador fabrica, PontosDeParada pontosDeParada, ArquivosDeCodigo arquivos)
 {
     private const string MensagemDeFechamento = "O aplicativo está fechando. A depuração não será iniciada.";
+    private const string MensagemDeInterrupcao = "A conexão de depuração foi interrompida porque o repositório foi fechado.";
 
     private readonly Dictionary<(string Arquivo, int Linha), BreakpointAtualizado> estados = [];
     private readonly HashSet<(string Arquivo, int Linha)> emEnvio = [];
@@ -24,6 +25,9 @@ public sealed class SessaoDeDepuracao(IFabricaDeDepurador fabrica, PontosDeParad
     private bool sincronizandoBreakpoints;
     private bool encerrandoPeloUsuario;
     private bool aplicativoFechando;
+    private int geracao;
+    private Task conexaoEmAndamento = Task.CompletedTask;
+    private Task descarteEmAndamento = Task.CompletedTask;
 
     public event EventHandler? EstadoMudou;
 
@@ -37,42 +41,52 @@ public sealed class SessaoDeDepuracao(IFabricaDeDepurador fabrica, PontosDeParad
 
     public ParadaAtual? Parada { get; private set; }
 
-    public async Task<Resultado> ConectarAsync(Repositorio repositorio, int porta)
+    public Task<Resultado> ConectarAsync(Repositorio repositorio, int porta)
     {
         if (aplicativoFechando)
         {
-            return Resultado.Falha(MensagemDeFechamento);
+            return Task.FromResult(Resultado.Falha(MensagemDeFechamento));
         }
 
         if (Estado != EstadoDaSessao.Desconectada)
         {
-            return Resultado.Falha($"Já existe uma sessão de depuração com {Repositorio?.NomeOriginal}. Desconecte antes de conectar de novo.");
+            return Task.FromResult(Resultado.Falha($"Já existe uma sessão de depuração com {Repositorio?.NomeOriginal}. Desconecte antes de conectar de novo."));
         }
 
+        var conexao = ConectarNaGeracaoAsync(repositorio, porta, geracao);
+        conexaoEmAndamento = conexao;
+        return conexao;
+    }
+
+    private async Task<Resultado> ConectarNaGeracaoAsync(Repositorio repositorio, int porta, int geracaoDaConexao)
+    {
         Repositorio = repositorio;
         MudarEstado(EstadoDaSessao.Conectando);
         try
         {
             arquivosDoRepositorio = await arquivos.ListarAsync(repositorio);
-            if (aplicativoFechando)
+            if (geracaoDaConexao != geracao)
             {
-                await DescartarAsync();
-                return Resultado.Falha(MensagemDeFechamento);
+                return Resultado.Falha(MotivoDaInterrupcao());
             }
 
             var criado = fabrica.Criar();
             depurador = criado;
             criado.EventoRecebido += AoReceberEvento;
             var jvm = await criado.ConectarAsync(porta);
-            if (aplicativoFechando)
+            if (geracaoDaConexao != geracao)
             {
-                await DescartarAsync();
-                return Resultado.Falha(MensagemDeFechamento);
+                return Resultado.Falha(MotivoDaInterrupcao());
             }
 
             sincronizandoBreakpoints = true;
             await SincronizarBreakpointsAsync(criado, repositorio.Id);
             sincronizandoBreakpoints = false;
+            if (geracaoDaConexao != geracao)
+            {
+                return Resultado.Falha(MotivoDaInterrupcao());
+            }
+
             if (!ReferenceEquals(depurador, criado))
             {
                 return Resultado.Falha("A aplicação encerrou a conexão de depuração logo após conectar.");
@@ -87,6 +101,11 @@ public sealed class SessaoDeDepuracao(IFabricaDeDepurador fabrica, PontosDeParad
         }
         catch (FalhaDeOperacaoException falha)
         {
+            if (geracaoDaConexao != geracao)
+            {
+                return Resultado.Falha(MotivoDaInterrupcao());
+            }
+
             await DescartarAsync();
             return Resultado.Falha(falha.Message);
         }
@@ -95,6 +114,8 @@ public sealed class SessaoDeDepuracao(IFabricaDeDepurador fabrica, PontosDeParad
             sincronizandoBreakpoints = false;
         }
     }
+
+    private string MotivoDaInterrupcao() => aplicativoFechando ? MensagemDeFechamento : MensagemDeInterrupcao;
 
     public async Task<Resultado> AlternarBreakpointAsync(Repositorio repositorio, string arquivo, int linha, string textoDaLinha)
     {
@@ -199,18 +220,37 @@ public sealed class SessaoDeDepuracao(IFabricaDeDepurador fabrica, PontosDeParad
         return Resultado.Ok("Depuração encerrada. A aplicação continua em execução.");
     }
 
-    public async Task EncerrarAsync()
+    public async Task FecharRepositorioAsync()
     {
-        aplicativoFechando = true;
+        geracao++;
         encerrandoPeloUsuario = true;
         try
         {
+            if (depurador is { } ativo && Estado is EstadoDaSessao.EmExecucao or EstadoDaSessao.Pausada)
+            {
+                try
+                {
+                    await ativo.DesconectarAsync();
+                }
+                catch (FalhaDeOperacaoException)
+                {
+                }
+            }
+
             await DescartarAsync();
+            await conexaoEmAndamento.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            await descarteEmAndamento;
         }
         finally
         {
             encerrandoPeloUsuario = false;
         }
+    }
+
+    public Task EncerrarAsync()
+    {
+        aplicativoFechando = true;
+        return FecharRepositorioAsync();
     }
 
     public LocalNoRepositorio Resolver(LocalDeExecucao local) =>
@@ -444,7 +484,9 @@ public sealed class SessaoDeDepuracao(IFabricaDeDepurador fabrica, PontosDeParad
         if (anterior is not null)
         {
             anterior.EventoRecebido -= AoReceberEvento;
-            await anterior.DisposeAsync();
+            var descarte = anterior.DisposeAsync().AsTask();
+            descarteEmAndamento = Task.WhenAll(descarteEmAndamento, descarte).ContinueWith(static _ => { }, TaskScheduler.Default);
+            await descarte;
         }
     }
 

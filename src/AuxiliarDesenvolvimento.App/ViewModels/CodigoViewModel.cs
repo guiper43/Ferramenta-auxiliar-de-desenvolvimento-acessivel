@@ -17,7 +17,7 @@ public sealed partial class CodigoViewModel(
     Notificador notificador) : ObservableObject
 {
     private const string MensagemSemArquivo = "Nenhum arquivo aberto. Use Ctrl+P para buscar um arquivo do repositório selecionado.";
-    private Guid? idSelecionado;
+    private AmbienteDoRepositorio? ambiente;
     private PontoDeParada? pausa;
     private bool alternandoBreakpoint;
 
@@ -38,21 +38,30 @@ public sealed partial class CodigoViewModel(
 
     public event EventHandler<PosicaoNoCodigo>? PosicaoSolicitada;
 
-    public void Selecionar(Guid? id) => idSelecionado = id;
+    public void Exibir(AmbienteDoRepositorio? aberto)
+    {
+        ambiente = aberto;
+        pausa = null;
+        ArquivoAberto = null;
+        Conteudo = MensagemSemArquivo;
+        NomeAcessivel = "Código, nenhum arquivo aberto";
+        LinhasComBreakpoint = new HashSet<int>();
+        LinhaPausada = null;
+    }
 
     [RelayCommand]
     private async Task BuscarArquivoAsync()
     {
-        if (idSelecionado is not { } id || cadastro.Buscar(id) is not { } repositorio)
+        if (ambiente is not { } ambienteDaBusca || cadastro.Buscar(ambienteDaBusca.IdDoRepositorio) is not { } repositorio)
         {
-            notificador.Informar("Selecione um repositório antes de buscar um arquivo.");
+            notificador.Informar("Abra um repositório antes de buscar um arquivo.");
             return;
         }
 
         try
         {
             var lista = await arquivos.ListarAsync(repositorio);
-            if (SelecaoMudou(repositorio))
+            if (SelecaoMudou(ambienteDaBusca, repositorio))
             {
                 return;
             }
@@ -69,13 +78,13 @@ public sealed partial class CodigoViewModel(
                 return;
             }
 
-            if (SelecaoMudou(repositorio))
+            if (SelecaoMudou(ambienteDaBusca, repositorio))
             {
                 return;
             }
 
             var aberto = await arquivos.AbrirAsync(repositorio, escolhido);
-            if (SelecaoMudou(repositorio))
+            if (SelecaoMudou(ambienteDaBusca, repositorio))
             {
                 return;
             }
@@ -93,16 +102,19 @@ public sealed partial class CodigoViewModel(
         }
     }
 
-    private bool SelecaoMudou(Repositorio repositorioDaBusca)
+    private bool SelecaoMudou(AmbienteDoRepositorio ambienteDaBusca, Repositorio repositorioDaBusca)
     {
-        if (idSelecionado == repositorioDaBusca.Id
+        if (ReferenceEquals(ambiente, ambienteDaBusca)
+            && !ambienteDaBusca.Fechando
             && cadastro.Buscar(repositorioDaBusca.Id) is { } atual
             && Caminhos.SaoIguais(atual.CaminhoLocal, repositorioDaBusca.CaminhoLocal))
         {
             return false;
         }
 
-        notificador.Informar("Busca de arquivo descartada porque o repositório selecionado mudou.");
+        notificador.Informar(ambienteDaBusca.Fechando
+            ? "Busca de arquivo descartada porque o repositório está sendo fechado."
+            : "Busca de arquivo descartada porque o repositório aberto mudou.");
         return true;
     }
 
@@ -180,7 +192,18 @@ public sealed partial class CodigoViewModel(
 
     public async Task<Resultado> AbrirNaLinhaAsync(Repositorio repositorio, string caminhoRelativo, int linha, Func<bool> continuaValido)
     {
+        if (ambiente?.IdDoRepositorio != repositorio.Id)
+        {
+            return Resultado.Falha($"{repositorio.NomeOriginal} não está aberto.");
+        }
+
+        var ambienteDaAbertura = ambiente;
         var aberto = await arquivos.AbrirAsync(repositorio, caminhoRelativo);
+        if (!ReferenceEquals(ambiente, ambienteDaAbertura))
+        {
+            return Resultado.Falha($"{repositorio.NomeOriginal} foi fechado antes de o código ser aberto.");
+        }
+
         if (!continuaValido())
         {
             return Resultado.Falha("A pausa mudou antes de o código ser aberto.");

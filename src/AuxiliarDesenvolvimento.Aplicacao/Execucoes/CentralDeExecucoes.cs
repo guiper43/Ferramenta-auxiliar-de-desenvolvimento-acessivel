@@ -25,6 +25,8 @@ public sealed class CentralDeExecucoes(
     PublicacaoDoContextPath publicacao)
 {
     private readonly Dictionary<(Guid, TipoDeExecucao), Execucao> execucoes = [];
+    private readonly Dictionary<(Guid, TipoDeExecucao), Operacao> operacoes = [];
+    private readonly HashSet<Guid> fechando = [];
     private readonly Lock trava = new();
 
     public bool HaSincronizacaoEmAndamento
@@ -33,7 +35,7 @@ public sealed class CentralDeExecucoes(
         {
             lock (trava)
             {
-                return execucoes.Values.Any(execucao => execucao.Tipo == TipoDeExecucao.Sincronizacao && execucao.EmExecucao);
+                return operacoes.Keys.Any(chave => chave.Item2 == TipoDeExecucao.Sincronizacao);
             }
         }
     }
@@ -50,11 +52,11 @@ public sealed class CentralDeExecucoes(
         }
     }
 
-    public IReadOnlyList<Execucao> EmAndamento(Guid idDoRepositorio)
+    public IReadOnlyList<string> EmAndamento(Guid idDoRepositorio)
     {
         lock (trava)
         {
-            return [.. execucoes.Values.Where(execucao => execucao.IdDoRepositorio == idDoRepositorio && execucao.EmExecucao)];
+            return [.. DoRepositorio(idDoRepositorio).Select(operacao => operacao.Descricao)];
         }
     }
 
@@ -63,16 +65,30 @@ public sealed class CentralDeExecucoes(
 
     public async Task<IReadOnlyList<ClasseDeTeste>> ListarClassesDeTesteAsync(Repositorio repositorio, CancellationToken cancelamento = default)
     {
-        if (await git.ObterAsync(repositorio.CaminhoLocal, cancelamento) is not { } informacoes ||
-            !Caminhos.SaoIguais(informacoes.Raiz, repositorio.CaminhoLocal))
+        var operacao = Reservar(repositorio, TipoDeExecucao.Build, $"listagem das classes de teste de {repositorio.NomeOriginal}")
+            ?? throw new FalhaDeOperacaoException(Recusa(repositorio, TipoDeExecucao.Build));
+        using var vinculado = CancellationTokenSource.CreateLinkedTokenSource(cancelamento, operacao.Token);
+        try
         {
-            throw new FalhaDeOperacaoException(PastaNaoEncontrada(repositorio));
-        }
+            if (await git.ObterAsync(repositorio.CaminhoLocal, vinculado.Token) is not { } informacoes ||
+                !Caminhos.SaoIguais(informacoes.Raiz, repositorio.CaminhoLocal))
+            {
+                throw new FalhaDeOperacaoException(PastaNaoEncontrada(repositorio));
+            }
 
-        var arquivos = await git.ListarArquivosAsync(informacoes.Raiz, cancelamento);
-        var classes = await Task.Run(() => ClasseDeTeste.Extrair(arquivos.Where(arquivo => Existe(informacoes.Raiz, arquivo, cancelamento))), cancelamento);
-        cancelamento.ThrowIfCancellationRequested();
-        return classes;
+            var arquivos = await git.ListarArquivosAsync(informacoes.Raiz, vinculado.Token);
+            var classes = await Task.Run(() => ClasseDeTeste.Extrair(arquivos.Where(arquivo => Existe(informacoes.Raiz, arquivo, vinculado.Token))), vinculado.Token);
+            vinculado.Token.ThrowIfCancellationRequested();
+            return classes;
+        }
+        catch (OperationCanceledException) when (operacao.Token.IsCancellationRequested && !cancelamento.IsCancellationRequested)
+        {
+            throw new FalhaDeOperacaoException($"A listagem das classes de teste de {repositorio.NomeOriginal} foi cancelada.");
+        }
+        finally
+        {
+            Liberar(repositorio.Id, TipoDeExecucao.Build, operacao);
+        }
     }
 
     private static bool Existe(string raiz, string arquivo, CancellationToken cancelamento)
@@ -87,126 +103,228 @@ public sealed class CentralDeExecucoes(
         AcaoDeBuild acao,
         ClasseDeTeste? classe = null)
     {
-        if (Obter(repositorio.Id, TipoDeExecucao.Build) is { EmExecucao: true } emExecucao)
-        {
-            return Resultado<Execucao>.Falha($"Já existe um build em execução: {emExecucao.Descricao}.");
-        }
-
-        if (await git.ObterAsync(repositorio.CaminhoLocal) is not { } informacoes ||
-            !Caminhos.SaoIguais(informacoes.Raiz, repositorio.CaminhoLocal))
-        {
-            return Resultado<Execucao>.Falha(PastaNaoEncontrada(repositorio));
-        }
-
         var comando = ComandosDeBuild.Montar(ferramenta, acao, classe);
-        if (!File.Exists(Path.Combine(repositorio.CaminhoLocal, comando.Wrapper)))
+        var descricao = $"{comando.Descricao} de {repositorio.NomeOriginal}";
+        if (Reservar(repositorio, TipoDeExecucao.Build, $"preparação do {descricao}") is not { } operacao)
         {
-            return Resultado<Execucao>.Falha($"O {comando.Wrapper} não foi encontrado na raiz de {repositorio.NomeOriginal}. Confira se o repositório usa {ferramenta}.");
+            return Resultado<Execucao>.Falha(Recusa(repositorio, TipoDeExecucao.Build));
         }
 
-        if (TentarRegistrar(repositorio, TipoDeExecucao.Build, $"{comando.Descricao} de {repositorio.NomeOriginal}", comando.Texto) is not { } execucao)
+        try
         {
-            return Resultado<Execucao>.Falha($"Já existe um build de {repositorio.NomeOriginal} em execução.");
-        }
+            if (await git.ObterAsync(repositorio.CaminhoLocal, operacao.Token) is not { } informacoes ||
+                !Caminhos.SaoIguais(informacoes.Raiz, repositorio.CaminhoLocal))
+            {
+                return Resultado<Execucao>.Falha(PastaNaoEncontrada(repositorio));
+            }
 
-        return await ExecutarEConcluirAsync(
-            execucao,
-            () => buildRunner.ExecutarAsync(repositorio.CaminhoLocal, comando, execucao, execucao.TokenDeCancelamento),
-            resultado => InterpretadorDeBuild.Interpretar(execucao.Descricao, resultado, execucao.Linhas));
+            if (!File.Exists(Path.Combine(repositorio.CaminhoLocal, comando.Wrapper)))
+            {
+                return Resultado<Execucao>.Falha($"O {comando.Wrapper} não foi encontrado na raiz de {repositorio.NomeOriginal}. Confira se o repositório usa {ferramenta}.");
+            }
+
+            var execucao = Registrar(repositorio, TipoDeExecucao.Build, operacao, descricao, comando.Texto);
+            return await ExecutarEConcluirAsync(
+                execucao,
+                () => buildRunner.ExecutarAsync(repositorio.CaminhoLocal, comando, execucao, execucao.TokenDeCancelamento),
+                resultado => InterpretadorDeBuild.Interpretar(execucao.Descricao, resultado, execucao.Linhas));
+        }
+        catch (OperationCanceledException) when (operacao.Token.IsCancellationRequested)
+        {
+            return Resultado<Execucao>.Falha($"O {descricao} foi cancelado antes de começar.");
+        }
+        finally
+        {
+            Liberar(repositorio.Id, TipoDeExecucao.Build, operacao);
+        }
     }
 
     public async Task<Resultado<Execucao>> SincronizarAsync(Repositorio repositorio, string? caminhoDoScript)
     {
-        if (Obter(repositorio.Id, TipoDeExecucao.Sincronizacao) is { EmExecucao: true })
+        if (Reservar(repositorio, TipoDeExecucao.Sincronizacao, $"preparação da sincronização de {repositorio.NomeOriginal}") is not { } operacao)
         {
-            return Resultado<Execucao>.Falha($"A sincronização de {repositorio.NomeOriginal} já está em execução.");
+            return Resultado<Execucao>.Falha(Recusa(repositorio, TipoDeExecucao.Sincronizacao));
         }
 
-        if (string.IsNullOrWhiteSpace(caminhoDoScript) || !File.Exists(caminhoDoScript))
+        try
         {
-            return Resultado<Execucao>.Falha("Configure o script de sincronização antes de sincronizar.");
-        }
+            if (string.IsNullOrWhiteSpace(caminhoDoScript) || !File.Exists(caminhoDoScript))
+            {
+                return Resultado<Execucao>.Falha("Configure o script de sincronização antes de sincronizar.");
+            }
 
-        var calculado = publicacao.DestinoDe(repositorio.NomeOriginal, repositorio.CaminhoLocal);
-        if (!calculado.Sucesso)
+            var calculado = publicacao.DestinoDe(repositorio.NomeOriginal, repositorio.CaminhoLocal);
+            if (!calculado.Sucesso)
+            {
+                return Resultado<Execucao>.Falha($"A sincronização não foi iniciada. {calculado.Mensagem}");
+            }
+
+            var destino = calculado.Valor!;
+
+            if (await git.ObterAsync(repositorio.CaminhoLocal, operacao.Token) is not { } informacoes ||
+                !Caminhos.SaoIguais(informacoes.Raiz, repositorio.CaminhoLocal))
+            {
+                return Resultado<Execucao>.Falha(PastaNaoEncontrada(repositorio));
+            }
+
+            if (LimitesDeCaminho.ValidarDestino(destino, informacoes.TamanhoDoHash) is { } erroDoDestino)
+            {
+                return Resultado<Execucao>.Falha($"A sincronização não foi iniciada. {erroDoDestino}");
+            }
+
+            var origem = LimitesDeCaminho.VerificarOrigem(informacoes.Raiz, await git.ListarArquivosAsync(informacoes.Raiz, operacao.Token));
+            if (origem.DescreverAviso() is { } aviso)
+            {
+                return Resultado<Execucao>.Falha($"A sincronização não foi iniciada. {aviso}");
+            }
+
+            var execucao = Registrar(repositorio, TipoDeExecucao.Sincronizacao, operacao, $"sincronização de {repositorio.NomeOriginal}");
+            return await ExecutarEConcluirAsync(
+                execucao,
+                () => sincronizador.SincronizarAsync(repositorio, caminhoDoScript, destino, execucao, execucao.TokenDeCancelamento),
+                resultado => InterpretadorDeSincronizacao.Interpretar(repositorio.NomeOriginal, resultado, execucao.Linhas));
+        }
+        catch (OperationCanceledException) when (operacao.Token.IsCancellationRequested)
         {
-            return Resultado<Execucao>.Falha($"A sincronização não foi iniciada. {calculado.Mensagem}");
+            return Resultado<Execucao>.Falha($"A sincronização de {repositorio.NomeOriginal} foi cancelada antes de começar.");
         }
-
-        var destino = calculado.Valor!;
-
-        if (await git.ObterAsync(repositorio.CaminhoLocal) is not { } informacoes ||
-            !Caminhos.SaoIguais(informacoes.Raiz, repositorio.CaminhoLocal))
+        finally
         {
-            return Resultado<Execucao>.Falha(PastaNaoEncontrada(repositorio));
+            Liberar(repositorio.Id, TipoDeExecucao.Sincronizacao, operacao);
         }
-
-        if (LimitesDeCaminho.ValidarDestino(destino, informacoes.TamanhoDoHash) is { } erroDoDestino)
-        {
-            return Resultado<Execucao>.Falha($"A sincronização não foi iniciada. {erroDoDestino}");
-        }
-
-        var origem = LimitesDeCaminho.VerificarOrigem(informacoes.Raiz, await git.ListarArquivosAsync(informacoes.Raiz));
-        if (origem.DescreverAviso() is { } aviso)
-        {
-            return Resultado<Execucao>.Falha($"A sincronização não foi iniciada. {aviso}");
-        }
-
-        if (TentarRegistrar(repositorio, TipoDeExecucao.Sincronizacao, $"sincronização de {repositorio.NomeOriginal}") is not { } execucao)
-        {
-            return Resultado<Execucao>.Falha($"A sincronização de {repositorio.NomeOriginal} já está em execução.");
-        }
-
-        return await ExecutarEConcluirAsync(
-            execucao,
-            () => sincronizador.SincronizarAsync(repositorio, caminhoDoScript, destino, execucao, execucao.TokenDeCancelamento),
-            resultado => InterpretadorDeSincronizacao.Interpretar(repositorio.NomeOriginal, resultado, execucao.Linhas));
     }
 
     public Resultado Cancelar(Guid idDoRepositorio)
     {
-        var emAndamento = EmAndamento(idDoRepositorio);
-        if (emAndamento.Count == 0)
+        List<Operacao> canceladas;
+        lock (trava)
         {
-            return Resultado.Falha("Não há build nem sincronização em execução para este repositório.");
+            canceladas = [.. DoRepositorio(idDoRepositorio)];
         }
 
-        foreach (var execucao in emAndamento)
+        if (canceladas.Count == 0)
         {
-            execucao.Cancelar();
+            return Resultado.Falha("Não há build nem sincronização em andamento para este repositório.");
         }
 
-        return Resultado.Ok($"Cancelamento solicitado: {string.Join(" e ", emAndamento.Select(execucao => execucao.Descricao))}.");
+        foreach (var operacao in canceladas)
+        {
+            operacao.Cancelar();
+        }
+
+        return Resultado.Ok($"Cancelamento solicitado: {string.Join(" e ", canceladas.Select(operacao => operacao.Descricao))}.");
     }
 
     public Resultado Cancelar(Guid idDoRepositorio, TipoDeExecucao tipo)
     {
-        var execucao = Obter(idDoRepositorio, tipo);
-        if (execucao?.Cancelar() != true)
-        {
-            return Resultado.Falha(tipo == TipoDeExecucao.Build
-                ? "Não há build em execução para este repositório."
-                : "Não há sincronização em execução para este repositório.");
-        }
-
-        return Resultado.Ok($"Cancelamento solicitado: {execucao.Descricao}.");
-    }
-
-    private Execucao? TentarRegistrar(Repositorio repositorio, TipoDeExecucao tipo, string descricao, string? comando = null)
-    {
-        Execucao execucao;
+        Operacao? operacao;
         lock (trava)
         {
-            var chave = (repositorio.Id, tipo);
-            if (execucoes.GetValueOrDefault(chave) is { EmExecucao: true })
+            operacao = operacoes.GetValueOrDefault((idDoRepositorio, tipo));
+        }
+
+        if (operacao is null)
+        {
+            return Resultado.Falha(tipo == TipoDeExecucao.Build
+                ? "Não há build em andamento para este repositório."
+                : "Não há sincronização em andamento para este repositório.");
+        }
+
+        operacao.Cancelar();
+        return Resultado.Ok($"Cancelamento solicitado: {operacao.Descricao}.");
+    }
+
+    public IReadOnlyList<string> IniciarFechamento(Guid idDoRepositorio)
+    {
+        lock (trava)
+        {
+            fechando.Add(idDoRepositorio);
+            return [.. DoRepositorio(idDoRepositorio).Select(operacao => operacao.Descricao)];
+        }
+    }
+
+    public void ConcluirFechamento(Guid idDoRepositorio)
+    {
+        lock (trava)
+        {
+            fechando.Remove(idDoRepositorio);
+        }
+    }
+
+    public async Task<Resultado> CancelarEAguardarAsync(Guid idDoRepositorio, TimeSpan prazo)
+    {
+        var limite = Task.Delay(prazo);
+        List<Operacao> ativas;
+        lock (trava)
+        {
+            ativas = [.. DoRepositorio(idDoRepositorio)];
+        }
+
+        foreach (var operacao in ativas)
+        {
+            operacao.Cancelar();
+        }
+
+        await Task.WhenAny(Task.WhenAll(ativas.Select(operacao => operacao.Termino)), limite);
+        var restantes = ativas.Where(operacao => !operacao.Termino.IsCompleted).Select(operacao => operacao.Descricao).ToList();
+        return restantes.Count == 0
+            ? Resultado.Ok("Operações encerradas.")
+            : Resultado.Falha($"Ainda não terminou: {string.Join(" e ", restantes)}.");
+    }
+
+    private IEnumerable<Operacao> DoRepositorio(Guid idDoRepositorio) =>
+        operacoes.Where(par => par.Key.Item1 == idDoRepositorio).Select(par => par.Value);
+
+    private Operacao? Reservar(Repositorio repositorio, TipoDeExecucao tipo, string descricao)
+    {
+        lock (trava)
+        {
+            if (fechando.Contains(repositorio.Id) || operacoes.ContainsKey((repositorio.Id, tipo)))
             {
                 return null;
             }
 
-            execucao = new Execucao(repositorio.Id, repositorio.NomeOriginal, tipo, descricao, comando);
-            execucoes[chave] = execucao;
+            var operacao = new Operacao(descricao);
+            operacoes[(repositorio.Id, tipo)] = operacao;
+            return operacao;
+        }
+    }
+
+    private string Recusa(Repositorio repositorio, TipoDeExecucao tipo)
+    {
+        lock (trava)
+        {
+            if (fechando.Contains(repositorio.Id))
+            {
+                return $"{repositorio.NomeOriginal} está sendo fechado. Nenhuma operação nova foi iniciada.";
+            }
+
+            var emAndamento = operacoes.GetValueOrDefault((repositorio.Id, tipo))?.Descricao;
+            return tipo == TipoDeExecucao.Build
+                ? $"Já existe um build de {repositorio.NomeOriginal} em andamento: {emAndamento}."
+                : $"A sincronização de {repositorio.NomeOriginal} já está em andamento.";
+        }
+    }
+
+    private void Liberar(Guid idDoRepositorio, TipoDeExecucao tipo, Operacao operacao)
+    {
+        lock (trava)
+        {
+            operacoes.Remove((idDoRepositorio, tipo));
         }
 
+        operacao.Concluir();
+    }
+
+    private Execucao Registrar(Repositorio repositorio, TipoDeExecucao tipo, Operacao operacao, string descricao, string? comando = null)
+    {
+        var execucao = new Execucao(repositorio.Id, repositorio.NomeOriginal, tipo, descricao, comando);
+        lock (trava)
+        {
+            execucoes[(repositorio.Id, tipo)] = execucao;
+        }
+
+        operacao.Iniciar(execucao);
         ExecucaoIniciada?.Invoke(this, execucao);
         return execucao;
     }
@@ -242,4 +360,42 @@ public sealed class CentralDeExecucoes(
 
     private static string PastaNaoEncontrada(Repositorio repositorio) =>
         $"A pasta de {repositorio.NomeOriginal} não foi encontrada ou não é um repositório Git. Use Localizar repositório.";
+
+    private sealed class Operacao(string descricao)
+    {
+        private readonly CancellationTokenSource cancelamento = new();
+        private readonly TaskCompletionSource termino = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly Lock trava = new();
+        private Execucao? execucao;
+
+        public string Descricao { get; private set; } = descricao;
+
+        public CancellationToken Token => cancelamento.Token;
+
+        public Task Termino => termino.Task;
+
+        public void Iniciar(Execucao iniciada)
+        {
+            lock (trava)
+            {
+                execucao = iniciada;
+                Descricao = iniciada.Descricao;
+                if (cancelamento.IsCancellationRequested)
+                {
+                    iniciada.Cancelar();
+                }
+            }
+        }
+
+        public void Cancelar()
+        {
+            lock (trava)
+            {
+                cancelamento.Cancel();
+                execucao?.Cancelar();
+            }
+        }
+
+        public void Concluir() => termino.TrySetResult();
+    }
 }

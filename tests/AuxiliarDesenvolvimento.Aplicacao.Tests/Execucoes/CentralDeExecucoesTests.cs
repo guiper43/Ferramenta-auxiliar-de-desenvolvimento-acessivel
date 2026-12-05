@@ -118,7 +118,7 @@ public sealed class CentralDeExecucoesTests : IDisposable
         await primeira;
 
         Assert.False(segunda.Sucesso);
-        Assert.Contains("Já existe um build em execução", segunda.Mensagem);
+        Assert.Contains("Já existe um build de servico em andamento", segunda.Mensagem);
         Assert.Equal(1, build.Chamadas);
     }
 
@@ -127,7 +127,7 @@ public sealed class CentralDeExecucoesTests : IDisposable
     {
         var repositorio = Repositorio();
         var liberarGit = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        git.AntesDeObterAsync = () => liberarGit.Task;
+        git.AntesDeObterAsync = _ => liberarGit.Task;
 
         var primeira = central.ExecutarBuildAsync(repositorio, FerramentaDeBuild.Gradle, AcaoDeBuild.Testar);
         var segunda = central.ExecutarBuildAsync(repositorio, FerramentaDeBuild.Gradle, AcaoDeBuild.Testar);
@@ -150,7 +150,7 @@ public sealed class CentralDeExecucoesTests : IDisposable
 
         Assert.True(central.Cancelar(repositorio.Id, TipoDeExecucao.Build).Sucesso);
         Assert.Equal(SituacaoDaExecucao.Cancelada, (await buildEmCurso).Valor!.Resumo.Situacao);
-        Assert.Equal(TipoDeExecucao.Sincronizacao, central.EmAndamento(repositorio.Id).Single().Tipo);
+        Assert.Equal("sincronização de servico", central.EmAndamento(repositorio.Id).Single());
         sincronizacao.Terminar(ResultadoDoProcesso.Encerrado(0));
         Assert.Equal(SituacaoDaExecucao.Concluida, (await sincronizacaoEmCurso).Valor!.Resumo.Situacao);
     }
@@ -183,6 +183,77 @@ public sealed class CentralDeExecucoesTests : IDisposable
         Assert.True(cancelamento.Sucesso);
         Assert.Equal(SituacaoDaExecucao.Cancelada, resultado.Valor!.Resumo.Situacao);
         Assert.False(central.Cancelar(repositorio.Id).Sucesso);
+    }
+
+    [Fact]
+    public async Task FechamentoCancelaOBuildDuranteAValidacaoDoGit()
+    {
+        var repositorio = Repositorio();
+        git.AntesDeObterAsync = cancelamento => Task.Delay(Timeout.Infinite, cancelamento);
+        var tarefa = central.ExecutarBuildAsync(repositorio, FerramentaDeBuild.Gradle, AcaoDeBuild.Testar);
+
+        var atividades = central.IniciarFechamento(repositorio.Id);
+        var fechamento = await central.CancelarEAguardarAsync(repositorio.Id, TimeSpan.FromSeconds(5));
+        var resultado = await tarefa;
+
+        Assert.Equal(["preparação do test de servico"], atividades);
+        Assert.True(fechamento.Sucesso);
+        Assert.Contains("foi cancelado antes de começar", resultado.Mensagem);
+        Assert.Equal(0, build.Chamadas);
+        Assert.Empty(central.EmAndamento(repositorio.Id));
+    }
+
+    [Fact]
+    public async Task FechamentoCancelaEAguardaAExecucao()
+    {
+        var repositorio = Repositorio();
+        var tarefa = central.ExecutarBuildAsync(repositorio, FerramentaDeBuild.Gradle, AcaoDeBuild.LimparEConstruir);
+
+        Assert.Equal(["clean build de servico"], central.IniciarFechamento(repositorio.Id));
+        var fechamento = await central.CancelarEAguardarAsync(repositorio.Id, TimeSpan.FromSeconds(5));
+
+        Assert.True(fechamento.Sucesso);
+        Assert.True(tarefa.IsCompleted);
+        Assert.Equal(SituacaoDaExecucao.Cancelada, (await tarefa).Valor!.Resumo.Situacao);
+    }
+
+    [Fact]
+    public async Task DuranteOFechamentoRecusaNovasOperacoes()
+    {
+        var repositorio = Repositorio();
+        central.IniciarFechamento(repositorio.Id);
+
+        var build = await central.ExecutarBuildAsync(repositorio, FerramentaDeBuild.Gradle, AcaoDeBuild.Testar);
+        var sincronizacao = await central.SincronizarAsync(repositorio, script);
+        var listagem = await Assert.ThrowsAsync<FalhaDeOperacaoException>(() => central.ListarClassesDeTesteAsync(repositorio));
+        central.ConcluirFechamento(repositorio.Id);
+        var depois = central.ExecutarBuildAsync(repositorio, FerramentaDeBuild.Gradle, AcaoDeBuild.Testar);
+        this.build.Terminar(ResultadoDoProcesso.Encerrado(0));
+
+        Assert.Contains("está sendo fechado", build.Mensagem);
+        Assert.Contains("está sendo fechado", sincronizacao.Mensagem);
+        Assert.Contains("está sendo fechado", listagem.Message);
+        Assert.True((await depois).Sucesso);
+    }
+
+    [Fact]
+    public async Task ProcessoQueNaoTerminaMantemAExecucaoAtivaEPermiteNovaTentativa()
+    {
+        var repositorio = Repositorio();
+        build.IgnorarCancelamento = true;
+        var tarefa = central.ExecutarBuildAsync(repositorio, FerramentaDeBuild.Gradle, AcaoDeBuild.Testar);
+        central.IniciarFechamento(repositorio.Id);
+
+        var primeira = await central.CancelarEAguardarAsync(repositorio.Id, TimeSpan.FromMilliseconds(100));
+        var aindaAtivas = central.EmAndamento(repositorio.Id);
+        build.Terminar(ResultadoDoProcesso.Cancelado());
+        var segunda = await central.CancelarEAguardarAsync(repositorio.Id, TimeSpan.FromSeconds(5));
+
+        Assert.False(primeira.Sucesso);
+        Assert.Contains("test de servico", primeira.Mensagem);
+        Assert.Equal(["test de servico"], aindaAtivas);
+        Assert.True(segunda.Sucesso);
+        Assert.Equal(SituacaoDaExecucao.Cancelada, (await tarefa).Valor!.Resumo.Situacao);
     }
 
     [Fact]
@@ -246,6 +317,8 @@ public sealed class CentralDeExecucoesTests : IDisposable
 
         public int Chamadas { get; private set; }
 
+        public bool IgnorarCancelamento { get; set; }
+
         public string? UltimoDestino { get; private set; }
 
         public ComandoDeBuild? UltimoComando { get; private set; }
@@ -270,7 +343,11 @@ public sealed class CentralDeExecucoesTests : IDisposable
         {
             Chamadas++;
             saida = saidaDoProcesso;
-            cancelamento.Register(() => termino.TrySetResult(ResultadoDoProcesso.Cancelado()));
+            if (!IgnorarCancelamento)
+            {
+                cancelamento.Register(() => termino.TrySetResult(ResultadoDoProcesso.Cancelado()));
+            }
+
             return termino.Task;
         }
     }

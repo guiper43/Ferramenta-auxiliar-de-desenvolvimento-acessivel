@@ -1,5 +1,7 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using AuxiliarDesenvolvimento.Aplicacao;
+using AuxiliarDesenvolvimento.Aplicacao.Execucoes;
 using AuxiliarDesenvolvimento.Aplicacao.Repositorios;
 using AuxiliarDesenvolvimento.App.Servicos;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -9,6 +11,7 @@ namespace AuxiliarDesenvolvimento.App.ViewModels;
 
 public sealed partial class MainWindowViewModel(
     CadastroDeRepositorios cadastro,
+    CentralDeExecucoes central,
     PublicacaoDoContextPath publicacao,
     IDialogos dialogos,
     Notificador notificador,
@@ -16,13 +19,29 @@ public sealed partial class MainWindowViewModel(
     CodigoViewModel codigo,
     DepuracaoViewModel depuracao) : ObservableObject
 {
+    private const string TituloDoAplicativo = "Auxiliar de desenvolvimento acessível";
+    private static readonly TimeSpan PrazoDoFechamento = TimeSpan.FromSeconds(30);
+
+    private AmbienteDoRepositorio? ambiente;
+    private bool fechandoRepositorio;
+
     [ObservableProperty]
     private RepositorioItemViewModel? repositorioSelecionado;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TemRepositorioAberto), nameof(Titulo))]
+    private RepositorioItemViewModel? repositorioAberto;
 
     [ObservableProperty]
     private string descricaoDaLista = string.Empty;
 
     public event EventHandler<RepositorioItemViewModel?>? FocoNaListaSolicitado;
+
+    public event EventHandler? AmbienteAberto;
+
+    public bool TemRepositorioAberto => RepositorioAberto is not null;
+
+    public string Titulo => RepositorioAberto is { } aberto ? $"{aberto.Nome} - {TituloDoAplicativo}" : TituloDoAplicativo;
 
     public ObservableCollection<RepositorioItemViewModel> Repositorios { get; } = [];
 
@@ -35,13 +54,6 @@ public sealed partial class MainWindowViewModel(
     public CodigoViewModel Codigo => codigo;
 
     public DepuracaoViewModel Depuracao => depuracao;
-
-    partial void OnRepositorioSelecionadoChanged(RepositorioItemViewModel? value)
-    {
-        execucoes.Selecionar(value?.Id);
-        codigo.Selecionar(value?.Id);
-        depuracao.Selecionar(value?.Id);
-    }
 
     [RelayCommand]
     private async Task CarregarAsync()
@@ -59,7 +71,125 @@ public sealed partial class MainWindowViewModel(
         });
     }
 
-    public void VoltarAoRepositorio() => SolicitarFocoNaLista();
+    [RelayCommand]
+    private void AbrirRepositorio()
+    {
+        if (RepositorioAberto is not null)
+        {
+            return;
+        }
+
+        if (RepositorioSelecionado is not { } selecionado)
+        {
+            Informar("Selecione um repositório na lista antes de abri-lo.");
+            return;
+        }
+
+        ambiente = new AmbienteDoRepositorio(selecionado.Id);
+        RepositorioAberto = selecionado;
+        ExibirAmbiente(ambiente);
+        AmbienteAberto?.Invoke(this, EventArgs.Empty);
+        Informar($"{selecionado.Nome} aberto.");
+    }
+
+    public async Task<bool> FecharRepositorioAsync()
+    {
+        if (ambiente is not { } aberto || RepositorioAberto is not { } item)
+        {
+            return true;
+        }
+
+        if (fechandoRepositorio)
+        {
+            Informar($"{item.Nome} já está sendo fechado.");
+            return false;
+        }
+
+        fechandoRepositorio = true;
+        aberto.Fechando = true;
+        var operacoes = central.IniciarFechamento(aberto.IdDoRepositorio);
+        depuracao.IniciarFechamento();
+        execucoes.PodeEscolherFerramenta = false;
+        try
+        {
+            var depuracaoAtiva = depuracao.HaSessaoAtiva;
+            if (operacoes.Count > 0 || depuracaoAtiva)
+            {
+                if (!ConfirmarFechamento(item.Nome, operacoes, depuracaoAtiva))
+                {
+                    Informar($"Fechamento cancelado. {item.Nome} continua aberto.");
+                    return false;
+                }
+
+                Informar($"Fechando {item.Nome}.");
+            }
+
+            var inicio = Stopwatch.StartNew();
+            var encerramentoDoRestante = Task.WhenAll(depuracao.FecharRepositorioAsync(), execucoes.GravacaoDaFerramenta);
+            var resultado = await central.CancelarEAguardarAsync(aberto.IdDoRepositorio, Restante(PrazoDoFechamento - inicio.Elapsed));
+            if (resultado.Sucesso)
+            {
+                resultado = await AguardarEncerramentoAsync(encerramentoDoRestante, Restante(PrazoDoFechamento - inicio.Elapsed));
+            }
+
+            if (!resultado.Sucesso)
+            {
+                var depuracaoDesconectada = depuracaoAtiva && !depuracao.HaSessaoAtiva ? " A depuração não está mais ativa." : string.Empty;
+                Informar($"{item.Nome} continua aberto. {resultado.Mensagem}{depuracaoDesconectada} Tente fechar de novo.");
+                return false;
+            }
+
+            ambiente = null;
+            RepositorioAberto = null;
+            ExibirAmbiente(null);
+            RepositorioSelecionado = Repositorios.FirstOrDefault(repositorio => repositorio.Id == item.Id) ?? Repositorios.FirstOrDefault();
+            SolicitarFocoNaLista();
+            Informar($"{item.Nome} fechado.");
+            return true;
+        }
+        finally
+        {
+            aberto.Fechando = false;
+            execucoes.PodeEscolherFerramenta = true;
+            central.ConcluirFechamento(aberto.IdDoRepositorio);
+            depuracao.ConcluirFechamento();
+            fechandoRepositorio = false;
+        }
+    }
+
+    private static TimeSpan Restante(TimeSpan prazo) => prazo > TimeSpan.Zero ? prazo : TimeSpan.Zero;
+
+    private static async Task<Resultado> AguardarEncerramentoAsync(Task encerramento, TimeSpan prazoRestante)
+    {
+        if (await Task.WhenAny(encerramento, Task.Delay(prazoRestante)) != encerramento)
+        {
+            return Resultado.Falha($"A desconexão da depuração ou a gravação da ferramenta de build não terminou em {PrazoDoFechamento.TotalSeconds} segundos.");
+        }
+
+        try
+        {
+            await encerramento;
+            return Resultado.Ok("Encerramento concluído.");
+        }
+        catch (Exception falha)
+        {
+            return Resultado.Falha($"A desconexão da depuração ou a gravação da ferramenta de build falhou: {falha.Message}");
+        }
+    }
+
+    private bool ConfirmarFechamento(string nome, IReadOnlyList<string> operacoes, bool depuracaoAtiva)
+    {
+        var emAndamento = operacoes.Count > 0 ? $" Serão cancelados: {string.Join(" e ", operacoes)}." : string.Empty;
+        var desconexao = depuracaoAtiva ? " A depuração será desconectada; a aplicação depurada continua em execução." : string.Empty;
+        return dialogos.Confirmar("Fechar repositório", $"{nome} tem atividades em andamento.{emAndamento}{desconexao} Fechar o repositório mesmo assim?");
+    }
+
+    private void ExibirAmbiente(AmbienteDoRepositorio? aberto)
+    {
+        execucoes.Exibir(aberto);
+        codigo.Exibir(aberto);
+        depuracao.Exibir(aberto);
+    }
 
     [RelayCommand]
     private async Task AdicionarAsync()
@@ -168,12 +298,9 @@ public sealed partial class MainWindowViewModel(
         }
 
         RepositorioSelecionado = Repositorios.FirstOrDefault(item => item.Id == idSelecionado) ?? Repositorios.FirstOrDefault();
-        execucoes.Selecionar(RepositorioSelecionado?.Id);
-        codigo.Selecionar(RepositorioSelecionado?.Id);
-        depuracao.Selecionar(RepositorioSelecionado?.Id);
         DescricaoDaLista = Repositorios.Count == 0
             ? "Nenhum repositório cadastrado. Use Adicionar repositório."
-            : "Delete remove o cadastro selecionado.";
+            : "Enter abre o repositório selecionado. Delete remove o cadastro.";
     }
 
     private void SolicitarFocoNaLista() => FocoNaListaSolicitado?.Invoke(this, RepositorioSelecionado);

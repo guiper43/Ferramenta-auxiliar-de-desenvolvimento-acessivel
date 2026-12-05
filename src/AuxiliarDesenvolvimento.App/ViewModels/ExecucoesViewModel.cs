@@ -16,12 +16,14 @@ public sealed partial class ExecucoesViewModel : ObservableObject
     private readonly IScriptDeSincronizacao script;
     private readonly IDialogos dialogos;
     private readonly Notificador notificador;
-    private Guid? idSelecionado;
+    private AmbienteDoRepositorio? ambiente;
     private bool atualizandoFerramenta;
     private readonly Dictionary<Guid, EscolhaPendente> escolhasPendentes = [];
     private static readonly TimeSpan PrazoDaListagemDeClasses = TimeSpan.FromSeconds(60);
     private readonly HashSet<(Guid, TipoDeExecucao)> operacoesEmAndamento = [];
     private Task gravacaoDaFerramenta = Task.CompletedTask;
+
+    public Task GravacaoDaFerramenta => gravacaoDaFerramenta;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ExecutarBuildCommand))]
@@ -29,6 +31,9 @@ public sealed partial class ExecucoesViewModel : ObservableObject
 
     [ObservableProperty]
     private string ajudaDaFerramenta = string.Empty;
+
+    [ObservableProperty]
+    private bool podeEscolherFerramenta = true;
 
     [ObservableProperty]
     private string situacaoDoBuild = string.Empty;
@@ -66,9 +71,11 @@ public sealed partial class ExecucoesViewModel : ObservableObject
     public IReadOnlyList<AcaoDeBuildViewModel> AcoesDeBuild { get; } =
         [.. ComandosDeBuild.Acoes.Select(acao => new AcaoDeBuildViewModel(acao))];
 
-    public void Selecionar(Guid? id)
+    private Guid? IdAberto => ambiente?.IdDoRepositorio;
+
+    public void Exibir(AmbienteDoRepositorio? aberto)
     {
-        idSelecionado = id;
+        ambiente = aberto;
         AtualizarSituacoes();
         ExecutarBuildCommand.NotifyCanExecuteChanged();
     }
@@ -76,7 +83,7 @@ public sealed partial class ExecucoesViewModel : ObservableObject
     public void AtualizarSituacoes()
     {
         ScriptDeSincronizacao = script.Descrever();
-        if (idSelecionado is not { } id || cadastro.Buscar(id) is not { } repositorio)
+        if (IdAberto is not { } id || cadastro.Buscar(id) is not { } repositorio)
         {
             MostrarFerramenta(null);
             BuildEmExecucao = false;
@@ -99,7 +106,7 @@ public sealed partial class ExecucoesViewModel : ObservableObject
     [RelayCommand(AllowConcurrentExecutions = true, CanExecute = nameof(PodeExecutarBuild))]
     private async Task ExecutarBuildAsync(AcaoDeBuild? acao)
     {
-        if (acao is null || FerramentaSelecionada is not { } ferramenta || Selecionado() is not { } repositorio)
+        if (acao is null || FerramentaSelecionada is not { } ferramenta || ambiente is not { } aberto || Selecionado() is not { } repositorio)
         {
             return;
         }
@@ -108,7 +115,7 @@ public sealed partial class ExecucoesViewModel : ObservableObject
             repositorio,
             TipoDeExecucao.Build,
             acao == AcaoDeBuild.TestarClasse
-                ? () => TestarClasseAsync(repositorio)
+                ? () => TestarClasseAsync(repositorio, aberto)
                 : () => IniciarBuildAsync(repositorio, ferramenta, acao.Value));
     }
 
@@ -139,7 +146,7 @@ public sealed partial class ExecucoesViewModel : ObservableObject
     }
 
     private bool PodeExecutarBuild() =>
-        FerramentaSelecionada is not null && idSelecionado is { } id && !escolhasPendentes.ContainsKey(id);
+        FerramentaSelecionada is not null && IdAberto is { } id && !escolhasPendentes.ContainsKey(id);
 
     [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task SincronizarAsync()
@@ -184,7 +191,7 @@ public sealed partial class ExecucoesViewModel : ObservableObject
         }
     }
 
-    private async Task TestarClasseAsync(Repositorio repositorio)
+    private async Task TestarClasseAsync(Repositorio repositorio, AmbienteDoRepositorio ambienteDoTeste)
     {
         ClasseDeTeste? classe = null;
         notificador.Informar($"Listando as classes de teste de {repositorio.NomeOriginal}.");
@@ -201,8 +208,14 @@ public sealed partial class ExecucoesViewModel : ObservableObject
                 return;
             }
 
-            if (idSelecionado != repositorio.Id)
+            if (!ReferenceEquals(ambiente, ambienteDoTeste))
             {
+                return;
+            }
+
+            if (ambienteDoTeste.Fechando)
+            {
+                notificador.Informar("Teste de classe descartado porque o repositório está sendo fechado.");
                 return;
             }
 
@@ -213,7 +226,7 @@ public sealed partial class ExecucoesViewModel : ObservableObject
             }
         });
 
-        if (classe is null || idSelecionado != repositorio.Id)
+        if (classe is null || !ReferenceEquals(ambiente, ambienteDoTeste))
         {
             return;
         }
@@ -334,19 +347,19 @@ public sealed partial class ExecucoesViewModel : ObservableObject
 
     private Repositorio? Selecionado()
     {
-        if (idSelecionado is { } id && cadastro.Buscar(id) is { } repositorio)
+        if (IdAberto is { } id && cadastro.Buscar(id) is { } repositorio)
         {
             return repositorio;
         }
 
-        notificador.Informar("Selecione um repositório na lista.");
+        notificador.Informar("Abra um repositório.");
         return null;
     }
 
     partial void OnFerramentaSelecionadaChanged(FerramentaDeBuild? value)
     {
         AtualizarAcoesDeBuild();
-        if (!atualizandoFerramenta && value is { } ferramenta && idSelecionado is { } id)
+        if (!atualizandoFerramenta && value is { } ferramenta && IdAberto is { } id)
         {
             gravacaoDaFerramenta = GravarFerramentaAsync(gravacaoDaFerramenta, id, ferramenta);
         }

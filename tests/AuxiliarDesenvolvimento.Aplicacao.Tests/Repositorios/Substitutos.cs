@@ -35,13 +35,13 @@ internal sealed class GitSimulado : IGitRepositoryInfo
         arquivos[raiz] = arquivosRelativos;
     }
 
-    public Func<Task>? AntesDeObterAsync { get; set; }
+    public Func<CancellationToken, Task>? AntesDeObterAsync { get; set; }
 
     public async Task<InformacoesDoGit?> ObterAsync(string pasta, CancellationToken cancelamento = default)
     {
         if (AntesDeObterAsync is { } antes)
         {
-            await antes();
+            await antes(cancelamento);
         }
 
         return repositorios.GetValueOrDefault(pasta);

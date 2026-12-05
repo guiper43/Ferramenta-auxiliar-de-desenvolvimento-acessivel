@@ -404,6 +404,53 @@ public sealed class SessaoDeDepuracaoTests : IDisposable
         Assert.Empty(avisos);
     }
 
+    [Fact]
+    public async Task FecharORepositorioDuranteAConexaoInterrompeEPermiteConectarDeNovo()
+    {
+        fabrica.Depurador.SegurarConexao = true;
+        var conexao = sessao.ConectarAsync(repositorio, 5005);
+
+        await sessao.FecharRepositorioAsync();
+        var interrompida = await conexao;
+        fabrica.Depurador.SegurarConexao = false;
+        var nova = await sessao.ConectarAsync(repositorio, 5005);
+
+        Assert.False(interrompida.Sucesso);
+        Assert.Contains("repositório foi fechado", interrompida.Mensagem);
+        Assert.True(fabrica.Depurador.Descartado);
+        Assert.True(nova.Sucesso);
+        Assert.Equal(EstadoDaSessao.EmExecucao, sessao.Estado);
+    }
+
+    [Fact]
+    public async Task FecharORepositorioDesconectaSemAvisoEPermiteAbrirOutro()
+    {
+        await sessao.ConectarAsync(repositorio, 5005);
+
+        await sessao.FecharRepositorioAsync();
+        var outro = repositorio with { Id = Guid.NewGuid() };
+        var conectado = await sessao.ConectarAsync(outro, 5006);
+
+        Assert.Contains("desconectar", fabrica.Depurador.Comandos);
+        Assert.Empty(avisos);
+        Assert.True(conectado.Sucesso);
+        Assert.Same(outro, sessao.Repositorio);
+    }
+
+    [Fact]
+    public async Task FalhaNoDescarteNaoImpedeFecharDeNovo()
+    {
+        fabrica.Depurador.FalhaAoConectar = "Porta recusada.";
+        fabrica.Depurador.FalhaAoDescartar = new InvalidOperationException("Processo preso.");
+        await Assert.ThrowsAsync<InvalidOperationException>(() => sessao.ConectarAsync(repositorio, 5005));
+        fabrica.Depurador.FalhaAoDescartar = null;
+
+        await sessao.FecharRepositorioAsync();
+        await sessao.FecharRepositorioAsync();
+
+        Assert.Equal(EstadoDaSessao.Desconectada, sessao.Estado);
+    }
+
     private sealed class LeitorVazio : ILeitorDeCodigo
     {
         public Task<string> LerAsync(string caminho, CancellationToken cancelamento = default) => Task.FromResult(string.Empty);
@@ -434,11 +481,19 @@ public sealed class SessaoDeDepuracaoTests : IDisposable
 
         public void Emitir(EventoDeDepuracao evento) => EventoRecebido?.Invoke(this, evento);
 
+        public bool SegurarConexao { get; set; }
+
         public Task<string> ConectarAsync(int porta, CancellationToken cancelamento = default)
         {
             Comandos.Add("conectar");
             Porta = porta;
             AoConectar?.Invoke();
+            if (SegurarConexao)
+            {
+                conexaoSegura = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+                return conexaoSegura.Task;
+            }
+
             return FalhaAoConectar is { } falha
                 ? Task.FromException<string>(new FalhaDeOperacaoException(falha))
                 : Task.FromResult("OpenJDK 21");
@@ -481,10 +536,15 @@ public sealed class SessaoDeDepuracaoTests : IDisposable
             return Task.CompletedTask;
         }
 
+        private TaskCompletionSource<string>? conexaoSegura;
+
+        public Exception? FalhaAoDescartar { get; set; }
+
         public ValueTask DisposeAsync()
         {
             Descartado = true;
-            return ValueTask.CompletedTask;
+            conexaoSegura?.TrySetException(new FalhaDeOperacaoException("O depurador foi encerrado."));
+            return FalhaAoDescartar is null ? ValueTask.CompletedTask : ValueTask.FromException(FalhaAoDescartar);
         }
 
         public Action? AoRetomar { get; set; }
