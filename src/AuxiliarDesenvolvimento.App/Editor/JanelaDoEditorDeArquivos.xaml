@@ -1,0 +1,82 @@
+<Window x:Class="AuxiliarDesenvolvimento.App.Editor.JanelaDoEditorDeArquivos"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="clr-namespace:AuxiliarDesenvolvimento.App.Editor.Views"
+        Title="{Binding Titulo}"
+        Width="1120"
+        Height="760"
+        MinWidth="640"
+        MinHeight="480"
+        PreviewKeyDown="AoPressionarTecla"
+        FocusManager.FocusedElement="{Binding ElementName=BotaoAbrir}">
+    <Window.Resources>
+        <Style x:Key="BotaoDeBarra" TargetType="Button">
+            <Setter Property="Padding" Value="10,5" />
+            <Setter Property="Margin" Value="0,0,8,6" />
+        </Style>
+        <Style x:Key="CampoSomenteLeitura" TargetType="TextBox">
+            <Setter Property="IsReadOnly" Value="True" />
+            <Setter Property="IsReadOnlyCaretVisible" Value="True" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <WrapPanel Grid.Row="0" Margin="0,0,0,6">
+            <Button x:Name="BotaoSalvar" Content="Sa_lvar (Ctrl+S)" Style="{StaticResource BotaoDeBarra}" Click="AoSalvar" />
+            <Button x:Name="BotaoAbrir" Content="_Abrir arquivo (Ctrl+P)" Style="{StaticResource BotaoDeBarra}" Click="AoAbrirArquivo" AutomationProperties.HelpText="Busca um arquivo do repositório aberto para editar nesta janela." />
+            <Button Content="_Ir para linha (Ctrl+G)" Style="{StaticResource BotaoDeBarra}" Click="AoIrParaLinha" />
+            <Button Content="Co_nsultar posição (Ctrl+L)" Style="{StaticResource BotaoDeBarra}" Click="AoConsultarPosicao" />
+            <Button Content="Alternar modo de _Tab (Ctrl+M)" Style="{StaticResource BotaoDeBarra}" Click="AoAlternarModoTab" AutomationProperties.HelpText="Alterna a tecla Tab entre mover o foco e inserir indentação." />
+            <Button Content="_Buscar (Ctrl+F)" Style="{StaticResource BotaoDeBarra}" Click="AoBuscar" />
+            <Button Content="Substit_uir (Ctrl+H)" Style="{StaticResource BotaoDeBarra}" Click="AoSubstituir" />
+            <Button Content="Des_fazer (Ctrl+Z)" Style="{StaticResource BotaoDeBarra}" Click="AoDesfazer" />
+            <Button Content="Refa_zer (Ctrl+Y)" Style="{StaticResource BotaoDeBarra}" Click="AoRefazer" />
+            <Button Content="Focar e_ditor" Style="{StaticResource BotaoDeBarra}" Click="AoFocarEditor" AutomationProperties.HelpText="Move o foco para o texto do arquivo. Alt+S volta para esta barra." />
+        </WrapPanel>
+
+        <Grid Grid.Row="1" Margin="0,0,0,8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="220" />
+            </Grid.ColumnDefinitions>
+            <Label Grid.Column="0" Content="Arqui_vo:" Target="{Binding ElementName=CampoEstado}" VerticalAlignment="Center" />
+            <TextBox x:Name="CampoEstado"
+                     Grid.Column="1"
+                     Margin="0,0,12,0"
+                     Text="{Binding Estado, Mode=OneWay}"
+                     Style="{StaticResource CampoSomenteLeitura}"
+                     AutomationProperties.Name="Arquivo e estado" />
+            <Label Grid.Column="2" Content="Modo de Tab:" Target="{Binding ElementName=CampoModoTab}" VerticalAlignment="Center" />
+            <TextBox x:Name="CampoModoTab"
+                     Grid.Column="3"
+                     Style="{StaticResource CampoSomenteLeitura}"
+                     AutomationProperties.Name="Modo atual da tecla Tab" />
+        </Grid>
+
+        <views:PainelMonacoWebView2 x:Name="Painel" Grid.Row="2" />
+
+        <Grid Grid.Row="3" Margin="0,8,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Label Grid.Column="0" Content="Últim_o status:" Target="{Binding ElementName=CampoUltimoStatus}" VerticalAlignment="Center" />
+            <TextBox x:Name="CampoUltimoStatus"
+                     Grid.Column="1"
+                     Text="{Binding UltimoStatus, Mode=OneWay}"
+                     Style="{StaticResource CampoSomenteLeitura}"
+                     AutomationProperties.Name="Último status" />
+        </Grid>
+    </Grid>
+</Window>

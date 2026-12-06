@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Teste da janela do editor de arquivos (editor, incremento 3)</title>
+<style>
+body { font-family: Segoe UI, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+fieldset { margin: 1.5rem 0; padding: 1rem; }
+legend { font-weight: bold; }
+textarea { width: 100%; min-height: 4rem; }
+code { background: #eee; padding: 0 .2rem; }
+</style>
+</head>
+<body>
+<main>
+<h1>Teste da janela do editor de arquivos (editor, incremento 3)</h1>
+<p>Versão de teste: pasta <code>artefatos\FADDA-editor-incremento3-janela-de-edicao</code> do repositório. Atualize a instalação da pasta padrão com o <code>atualizar.cmd</code> dessa pasta, pressionando só Enter. Para cada passo, marque o resultado e escreva o que o NVDA leu ou o que quer mudar. No fim, use Copiar resultado e cole no chat.</p>
+<p>Esta versão grava arquivos de verdade. Use um repositório de teste ou um arquivo cujas alterações você possa desfazer com o Git. O salvamento mantém uma cópia de segurança com a extensão <code>.fadda-bak</code> ao lado do arquivo.</p>
+<p>Decisões aplicadas: arquivos com codificação incerta ou quebras de linha misturadas abrem somente para leitura; a depuração não bloqueia a edição, só gera um aviso ao salvar; não há recuperação após travamento. Limite conhecido: o código mostrado na aba Código só é atualizado depois de salvar no incremento 4. Por enquanto, feche e reabra o arquivo na aba Código para ver a versão salva.</p>
+
+<form id="roteiro">
+<fieldset>
+<legend>Passo 1: Abrir pela aba Código com arquivo aberto</legend>
+<p>Abra um repositório e um arquivo na aba Código. Com o foco no código, pressione Ctrl+Shift+E. Esperado: abre a janela “nome do arquivo — Editor do FADDA: repositório”, o NVDA anuncia que o arquivo foi aberto e, quando o editor fica pronto, o foco vai para o texto, lido como “Editor de código: nome do arquivo”. Diga se algum anúncio se repetiu ou faltou.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 2: Abrir sem arquivo e pelo botão</legend>
+<p>Volte à janela principal com Alt+Tab, feche o arquivo com Ctrl+F4 e feche a janela do editor com Alt+F4. Na aba Código, acione o botão Editar em janela separada (Alt+E ou Tab até ele). Esperado: a janela abre e mostra a busca de arquivo do Ctrl+P; escolha um arquivo e o foco vai para o texto. Cancelando a busca, a janela fica aberta sem arquivo, com o foco em Abrir arquivo.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 3: Leitura e navegação no texto</legend>
+<p>No texto, use setas, Home, End, Ctrl+setas e Ctrl+Home. Confira se o NVDA lê linha, palavra e caractere sem repetições e sem precisar trocar de modo com Insert+Espaço. Pressione Ctrl+L. Esperado: linha, total de linhas, coluna, nome do arquivo, estado (Sem alterações) e modo de Tab. Pressione Ctrl+G, digite uma linha e confirme. Esperado: o cursor vai para a linha e o anúncio confirma.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 4: Modo de Tab e saída do editor</legend>
+<p>Com Tab movendo o foco (padrão), pressione Tab no texto. Esperado: o foco vai para Último status; Shift+Tab a partir do texto vai para Modo de Tab. Pressione Ctrl+M no texto. Esperado: anúncio “Tab agora insere indentação…” e Tab passa a indentar. Pressione Alt+S. Esperado: o foco vai para o botão Salvar e o NVDA anuncia a barra de botões. Pressione Ctrl+M de novo para voltar ao padrão.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 5: Editar, desfazer e salvar</legend>
+<p>Digite algo e pressione Ctrl+L. Esperado: “Modificado, não salvo”, e o título da janela ganha “(modificado)”. Desfaça com Ctrl+Z até o texto original e pressione Ctrl+L. Esperado: “Sem alterações”. Digite de novo e pressione Ctrl+S. Esperado: anúncio de que o arquivo foi salvo, o título perde “(modificado)” e o foco continua no texto. Confira no Git ou em outro editor que a alteração foi gravada, com a mesma codificação e quebra de linha do original.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 6: Buscar e substituir</legend>
+<p>Pressione Ctrl+F, digite um termo e use Enter e Shift+Enter para percorrer. Escape volta ao texto. Pressione Ctrl+H e substitua uma ocorrência. Esperado: o NVDA lê os campos de busca e o resultado; a substituição marca o arquivo como modificado. Diga se a leitura da busca do Monaco ficou clara.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 7: Fechar com alterações</legend>
+<p>Com alterações não salvas, pressione Alt+F4. Esperado: diálogo “Alterações não salvas” com o foco em Salvar e a mensagem lida pelo NVDA; os botões são Salvar, Descartar alterações e Cancelar. Pressione Escape. Esperado: a janela continua aberta com as alterações e o anúncio confirma o cancelamento. Repita com Alt+F4 e escolha Descartar alterações. Esperado: a janela fecha, o foco volta à janela principal e o arquivo no disco não muda.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 8: Trocar de arquivo com alterações</legend>
+<p>Abra o editor de novo, altere o texto e pressione Ctrl+P para escolher outro arquivo. Esperado: o mesmo diálogo, agora dizendo “Antes de abrir nome…”. Teste Salvar: grava o primeiro arquivo e abre o segundo.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 9: Alteração feita fora do FADDA</legend>
+<p>Com um arquivo aberto no editor, altere e salve o mesmo arquivo no Bloco de Notas. Volte ao editor, altere o texto e pressione Ctrl+S. Esperado: diálogo “Arquivo alterado fora do FADDA” com Sobrescrever o arquivo, Recarregar do disco e Cancelar. Teste Cancelar (nada é gravado), Recarregar do disco (pede confirmação e mostra a versão do Bloco de Notas) e, numa nova alteração externa, Sobrescrever (pede uma segunda confirmação e grava o texto do editor).</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 10: Arquivo somente leitura</legend>
+<p>Se tiver um arquivo com quebras de linha misturadas (CRLF e LF) ou em codificação não UTF-8 sem marca, abra-o no editor. Esperado: o anúncio de abertura diz que está somente leitura e por quê; digitar não altera o texto; Ctrl+S informa que o arquivo está aberto somente para leitura. Se não tiver um arquivo assim, marque Não testado.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 11: Fechar o repositório ou o FADDA com alterações</legend>
+<p>Deixe alterações não salvas no editor, volte à janela principal e pressione Ctrl+Shift+W. Esperado: o diálogo de alterações não salvas aparece antes de fechar o repositório; Cancelar mantém o repositório aberto com o anúncio “Fechamento cancelado…”. Repita fechando a janela principal com Alt+F4: o mesmo diálogo aparece antes de o FADDA fechar.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 12: Breakpoints e teclas de depuração</legend>
+<p>Na aba Código, marque um breakpoint com F9 num arquivo e abra esse arquivo no editor. No editor, pressione F9 e F5. Esperado: anúncio de que breakpoints e depuração funcionam na janela principal. Altere e salve. Esperado: o anúncio de salvamento acrescenta, só na primeira vez, o aviso de que a aplicação em depuração continua com a versão compilada e de que os breakpoints podem não corresponder às linhas novas.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 13: Desempenho com arquivo grande</legend>
+<p>Se tiver um arquivo de código grande (acima de 500 KB), abra-o no editor, digite em várias partes e salve. Diga se notou atraso na digitação, na leitura do NVDA ou no salvamento. Arquivos acima de 4 MB não abrem e o anúncio explica o limite.</p>
+</fieldset>
+</form>
+<p><button type="button" id="copiar">Copiar resultado</button></p>
+<p id="situacao" role="status" aria-live="polite"></p>
+</main>
+
+<script>
+const formulario = document.getElementById('roteiro');
+formulario.querySelectorAll('fieldset').forEach((grupo, indice) => {
+  const numero = indice + 1;
+  const resultado = document.createElement('div');
+  resultado.setAttribute('role', 'radiogroup');
+  resultado.setAttribute('aria-label', `Resultado do passo ${numero}`);
+  ['Funcionou', 'Falhou', 'Não testado'].forEach((texto, posicao) => {
+    const rotulo = document.createElement('label');
+    const opcao = document.createElement('input');
+    opcao.type = 'radio';
+    opcao.name = `resultado${numero}`;
+    opcao.value = texto;
+    if (posicao === 2) opcao.checked = true;
+    rotulo.append(opcao, ` ${texto} `);
+    resultado.append(rotulo);
+  });
+  const rotuloDaObservacao = document.createElement('label');
+  rotuloDaObservacao.htmlFor = `observacao${numero}`;
+  rotuloDaObservacao.textContent = `Observação do passo ${numero}`;
+  const observacao = document.createElement('textarea');
+  observacao.id = `observacao${numero}`;
+  grupo.append(resultado, rotuloDaObservacao, observacao);
+});
+
+let copiando = false;
+
+async function copiarResultado() {
+  const linhas = ['Teste da janela do editor de arquivos (editor, incremento 3)'];
+  formulario.querySelectorAll('fieldset').forEach((grupo, indice) => {
+    const numero = indice + 1;
+    const titulo = grupo.querySelector('legend').textContent;
+    const marcado = grupo.querySelector('input:checked').value;
+    const observacao = grupo.querySelector('textarea').value.trim();
+    linhas.push(`${titulo}: ${marcado}${observacao ? '. ' + observacao : ''}`);
+  });
+  const texto = linhas.join('\n');
+  const situacao = document.getElementById('situacao');
+  document.getElementById('resultado-para-copiar')?.remove();
+  try {
+    await navigator.clipboard.writeText(texto);
+    situacao.textContent = 'Resultado copiado. Cole no chat.';
+    return;
+  } catch {
+  }
+  const area = document.createElement('textarea');
+  area.id = 'resultado-para-copiar';
+  area.value = texto;
+  area.setAttribute('aria-label', 'Resultado para copiar');
+  document.getElementById('copiar').after(area);
+  area.focus();
+  area.select();
+  let copiado = false;
+  try {
+    copiado = document.execCommand('copy');
+  } catch {
+  }
+  if (copiado) {
+    area.remove();
+    document.getElementById('copiar').focus();
+    situacao.textContent = 'Resultado copiado. Cole no chat.';
+  } else {
+    situacao.textContent = 'Não foi possível copiar automaticamente. O resultado está selecionado no campo Resultado para copiar. Pressione Ctrl+C e cole no chat.';
+  }
+}
+
+document.getElementById('copiar').addEventListener('click', async () => {
+  if (copiando) return;
+  copiando = true;
+  try {
+    await copiarResultado();
+  } finally {
+    copiando = false;
+  }
+});
+</script>
+</body>
+</html>

@@ -10,6 +10,10 @@
   let ignorarEventoAlteracao = false;
   let temporizadorAlteracao = null;
   let quadroDeMedicao = null;
+  let documentoSomenteLeitura = false;
+  let edicaoBloqueada = false;
+  let substituicaoAntesDoBloqueio = false;
+  let focoAntesDoBloqueio = null;
 
   function enviarParaHost(payload) {
     if (window.chrome && window.chrome.webview) {
@@ -62,12 +66,14 @@
     }
     const estado = obterEstadoPosicao();
     revisaoAtual += 1;
-    const modificado = model.getAlternativeVersionId() !== versaoInicialId;
+    const versao = model.getAlternativeVersionId();
+    const modificado = versao !== versaoInicialId;
     const comprimentoEmCaracteres = model.getValueLength();
     enviarParaHost({
       tipo: 'conteudoAlterado',
       idDocumento: idDocumentoAtual,
       revisao: revisaoAtual,
+      versao: versao,
       modificado: modificado,
       comprimentoEmCaracteres: comprimentoEmCaracteres,
       linha: estado.linha,
@@ -130,6 +136,18 @@
     const textoCarregado = typeof mensagem.texto === 'string' ? mensagem.texto : '';
     revisaoAtual = 1;
     const linguagem = mensagem.linguagem || 'plaintext';
+    if (temporizadorAlteracao !== null) {
+      clearTimeout(temporizadorAlteracao);
+      temporizadorAlteracao = null;
+    }
+    documentoSomenteLeitura = mensagem.somenteLeitura === true;
+    edicaoBloqueada = false;
+    substituicaoAntesDoBloqueio = false;
+    focoAntesDoBloqueio = null;
+    editor.updateOptions({
+      readOnly: documentoSomenteLeitura,
+      ariaLabel: typeof mensagem.rotulo === 'string' && mensagem.rotulo ? mensagem.rotulo : 'Editor de código'
+    });
 
     ignorarEventoAlteracao = true;
     try {
@@ -154,12 +172,79 @@
     enviarParaHost({
       tipo: 'metricaRegistrada',
       idDocumento: idDocumentoAtual,
-      operacao: 'Abertura de exemplo',
+      operacao: 'Abertura de documento',
       duracaoMs: duracao,
       comprimentoEmCaracteres: comprimentoDoModelo()
     });
+    enviarParaHost({
+      tipo: 'documentoCarregado',
+      idDocumento: idDocumentoAtual,
+      versao: versaoInicialId
+    });
     notificarPosicao();
   }
+
+  function enviarTextoAtual(mensagem) {
+    const model = editor ? editor.getModel() : null;
+    if (!model || typeof mensagem.pedido !== 'number') {
+      return;
+    }
+    enviarParaHost({
+      tipo: 'textoAtual',
+      idDocumento: idDocumentoAtual,
+      pedido: mensagem.pedido,
+      versao: model.getAlternativeVersionId(),
+      texto: model.getValue()
+    });
+  }
+
+  function estadoDaBusca() {
+    const controlador = editor ? editor.getContribution('editor.contrib.findController') : null;
+    return controlador && typeof controlador.getState === 'function' ? controlador.getState() : null;
+  }
+
+  function aplicarBloqueio(bloquear) {
+    if (!editor) {
+      return;
+    }
+    const busca = estadoDaBusca();
+    if (bloquear && !edicaoBloqueada) {
+      substituicaoAntesDoBloqueio = Boolean(busca && busca.isRevealed && busca.isReplaceRevealed);
+      focoAntesDoBloqueio = substituicaoAntesDoBloqueio ? document.activeElement : null;
+    }
+    edicaoBloqueada = bloquear;
+    editor.updateOptions({ readOnly: documentoSomenteLeitura || edicaoBloqueada });
+    if (!bloquear && substituicaoAntesDoBloqueio && busca && !documentoSomenteLeitura) {
+      busca.change({ isReplaceRevealed: true }, false);
+      const focoAnterior = focoAntesDoBloqueio;
+      const focoNoDesbloqueio = document.hasFocus() ? document.activeElement : null;
+      requestAnimationFrame(function () {
+        if (focoAnterior && focoAnterior.isConnected && focoNoDesbloqueio && document.hasFocus()
+          && document.activeElement === focoNoDesbloqueio && focoNoDesbloqueio !== focoAnterior) {
+          focoAnterior.focus();
+        }
+      });
+    }
+    if (!bloquear) {
+      substituicaoAntesDoBloqueio = false;
+      focoAntesDoBloqueio = null;
+    }
+  }
+
+  function marcarSalvo(mensagem) {
+    if (mensagem.idDocumento === idDocumentoAtual && typeof mensagem.versao === 'number') {
+      versaoInicialId = mensagem.versao;
+    }
+  }
+
+  const atalhosDeDepuracao = [
+    { tecla: 'F5', shift: false, nome: 'F5' },
+    { tecla: 'F5', shift: true, nome: 'Shift+F5' },
+    { tecla: 'F6', shift: false, nome: 'F6' },
+    { tecla: 'F10', shift: false, nome: 'F10' },
+    { tecla: 'F11', shift: false, nome: 'F11' },
+    { tecla: 'F11', shift: true, nome: 'Shift+F11' }
+  ];
 
   function executarAcao(acao) {
     if (!editor) {
@@ -226,6 +311,15 @@
       case 'executarAcao':
         executarAcao(mensagem.acao);
         break;
+      case 'solicitarTexto':
+        enviarTextoAtual(mensagem);
+        break;
+      case 'marcarSalvo':
+        marcarSalvo(mensagem);
+        break;
+      case 'bloquearEdicao':
+        aplicarBloqueio(mensagem.somenteLeitura === true);
+        break;
       default:
         break;
     }
@@ -241,7 +335,7 @@
       language: 'java',
       theme: 'vs',
       accessibilitySupport: 'on',
-      ariaLabel: 'Editor de código Monaco (somente em memória, não salvo)',
+      ariaLabel: 'Editor de código',
       automaticLayout: true,
       fontFamily: 'Consolas, monospace',
       fontSize: 16,
@@ -321,6 +415,25 @@
         eventoTecla.stopPropagation();
         enviarParaHost({ tipo: 'atalhoReservado', atalho: 'Ctrl+L' });
         return;
+      }
+
+      if (ctrl && !eventoTecla.shiftKey && eventoTecla.keyCode === monaco.KeyCode.KeyJ) {
+        eventoTecla.preventDefault();
+        eventoTecla.stopPropagation();
+        enviarParaHost({ tipo: 'atalhoReservado', atalho: 'Ctrl+J' });
+        return;
+      }
+
+      if (!eventoTecla.ctrlKey && !eventoTecla.altKey && !eventoTecla.metaKey) {
+        const reservado = atalhosDeDepuracao.find(function (atalho) {
+          return eventoTecla.keyCode === monaco.KeyCode[atalho.tecla] && eventoTecla.shiftKey === atalho.shift;
+        });
+        if (reservado) {
+          eventoTecla.preventDefault();
+          eventoTecla.stopPropagation();
+          enviarParaHost({ tipo: 'atalhoReservado', atalho: reservado.nome });
+          return;
+        }
       }
 
       if (ctrl && eventoTecla.keyCode === monaco.KeyCode.Tab) {

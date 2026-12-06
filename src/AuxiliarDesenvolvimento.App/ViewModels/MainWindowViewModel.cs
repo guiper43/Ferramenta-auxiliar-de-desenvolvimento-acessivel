@@ -3,6 +3,7 @@ using System.Diagnostics;
 using AuxiliarDesenvolvimento.Aplicacao;
 using AuxiliarDesenvolvimento.Aplicacao.Execucoes;
 using AuxiliarDesenvolvimento.Aplicacao.Repositorios;
+using AuxiliarDesenvolvimento.App.Editor;
 using AuxiliarDesenvolvimento.App.Servicos;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -17,7 +18,8 @@ public sealed partial class MainWindowViewModel(
     Notificador notificador,
     ExecucoesViewModel execucoes,
     CodigoViewModel codigo,
-    DepuracaoViewModel depuracao) : ObservableObject
+    DepuracaoViewModel depuracao,
+    IEditorEmJanela editorEmJanela) : ObservableObject
 {
     private const string NomeDoAplicativo = "Ferramenta auxiliar de desenvolvimento acessível";
     private const string SiglaDoAplicativo = "FADDA";
@@ -127,6 +129,12 @@ public sealed partial class MainWindowViewModel(
                 }
 
                 Informar($"Fechando {item.Nome}.");
+            }
+
+            if (!await editorEmJanela.FecharAsync())
+            {
+                Informar($"Fechamento cancelado. {item.Nome} continua aberto.");
+                return false;
             }
 
             var inicio = Stopwatch.StartNew();

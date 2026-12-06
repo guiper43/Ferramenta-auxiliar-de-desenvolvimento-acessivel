@@ -56,7 +56,7 @@ internal sealed class GravacaoProtegida
         using var destino = AbrirDestino();
         if (destino is null)
         {
-            return impressaoEsperada is null
+            return impressaoEsperada is null || impressaoEsperada == ImpressaoDoConteudo.Ausente
                 ? await CriarAsync(novos, cancelamento)
                 : new ResultadoDaGravacao(SituacaoDoSalvamento.Removido);
         }

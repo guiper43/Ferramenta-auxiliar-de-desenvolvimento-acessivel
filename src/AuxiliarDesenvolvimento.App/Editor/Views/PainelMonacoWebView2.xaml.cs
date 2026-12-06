@@ -12,10 +12,15 @@ public partial class PainelMonacoWebView2 : UserControl
     private bool inicializacaoIniciada;
     private bool editorPronto;
     private bool encerrado;
+    private bool focoPendente;
+    private int pedidoDeFoco;
+    private bool indisponivel;
     private ulong? navegacaoDaPagina;
     private bool tabMoveFoco = true;
     private string idDocumentoAtivo = string.Empty;
-    private DocumentoEmMemoria? documentoPendente;
+    private MensagemParaEditor? cargaPendente;
+    private int ultimoPedidoDeTexto;
+    private readonly Dictionary<int, TaskCompletionSource<TextoDoEditor?>> pedidosDeTexto = [];
     private int ultimaLinha = 1;
     private int ultimaColuna = 1;
     private int totalDeLinhas = 1;
@@ -27,7 +32,9 @@ public partial class PainelMonacoWebView2 : UserControl
         CampoDiagnostico.Text = "Aguardando inicialização do ambiente Monaco + WebView2...";
     }
 
-    public event EventHandler<(string IdDocumento, bool Modificado, int ComprimentoEmCaracteres)>? ConteudoAlterado;
+    public event EventHandler<(string IdDocumento, bool Modificado, int ComprimentoEmCaracteres, int Versao)>? ConteudoAlterado;
+
+    public event EventHandler<(string IdDocumento, int Versao)>? DocumentoCarregado;
 
     public event EventHandler<PosicaoTextual>? PosicaoAtualizada;
 
@@ -115,24 +122,84 @@ public partial class PainelMonacoWebView2 : UserControl
         }
         catch (Exception ex)
         {
-            var mensagem = $"Não foi possível inicializar o WebView2: {ex.Message}. O controle TextBox WPF continua disponível.";
+            var mensagem = $"Não foi possível inicializar o WebView2: {ex.Message}.";
             MostrarIndisponivel(mensagem);
             MensagemDeStatus?.Invoke(this, mensagem);
         }
     }
 
-    public void CarregarDocumento(DocumentoEmMemoria documento, bool modoTabMoveFoco)
-    {
-        idDocumentoAtivo = documento.IdDocumento;
-        tabMoveFoco = modoTabMoveFoco;
-        documentoPendente = documento;
+    public void CarregarDocumento(DocumentoEmMemoria documento, bool modoTabMoveFoco) =>
+        Carregar(new MensagemParaEditor(
+            "carregarDocumento",
+            IdDocumento: documento.IdDocumento,
+            Linguagem: documento.Linguagem,
+            Texto: documento.TextoAtual,
+            TabMoveFoco: modoTabMoveFoco));
 
-        if (!editorPronto)
+    public void CarregarArquivo(string idDocumento, string texto, string linguagem, bool somenteLeitura, string rotulo) =>
+        Carregar(new MensagemParaEditor(
+            "carregarDocumento",
+            IdDocumento: idDocumento,
+            Linguagem: linguagem,
+            Texto: texto,
+            TabMoveFoco: tabMoveFoco,
+            SomenteLeitura: somenteLeitura,
+            Rotulo: rotulo));
+
+    public Task<TextoDoEditor?> ObterTextoAsync(TimeSpan prazo)
+    {
+        if (!editorPronto || encerrado || string.IsNullOrEmpty(idDocumentoAtivo))
         {
-            return;
+            return Task.FromResult<TextoDoEditor?>(null);
         }
 
+        var pedido = ++ultimoPedidoDeTexto;
+        var resposta = new TaskCompletionSource<TextoDoEditor?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        pedidosDeTexto[pedido] = resposta;
+        EnviarMensagem(new MensagemParaEditor("solicitarTexto", IdDocumento: idDocumentoAtivo, Pedido: pedido));
+        _ = Task.Delay(prazo).ContinueWith(_ => Dispatcher.BeginInvoke(() => ConcluirPedido(pedido, null)), TaskScheduler.Default);
+        return resposta.Task;
+    }
+
+    public void BloquearEdicao(bool bloqueada) =>
+        EnviarMensagem(new MensagemParaEditor("bloquearEdicao", SomenteLeitura: bloqueada));
+
+    public void MarcarSalvo(string idDocumento, int versao) =>
+        EnviarMensagem(new MensagemParaEditor("marcarSalvo", IdDocumento: idDocumento, Versao: versao));
+
+    public void DefinirDescricaoAcessivel(string nome, string ajuda)
+    {
+        System.Windows.Automation.AutomationProperties.SetName(NavegadorEditor, nome);
+        System.Windows.Automation.AutomationProperties.SetHelpText(NavegadorEditor, ajuda);
+    }
+
+    private void Carregar(MensagemParaEditor carga)
+    {
+        idDocumentoAtivo = carga.IdDocumento ?? string.Empty;
+        if (carga.TabMoveFoco is { } modo)
+        {
+            tabMoveFoco = modo;
+        }
+
+        cargaPendente = carga;
+        CancelarPedidosDeTexto();
         EnviarDocumentoAtual();
+    }
+
+    private void ConcluirPedido(int pedido, TextoDoEditor? texto)
+    {
+        if (pedidosDeTexto.Remove(pedido, out var resposta))
+        {
+            resposta.TrySetResult(texto);
+        }
+    }
+
+    private void CancelarPedidosDeTexto()
+    {
+        foreach (var pedido in pedidosDeTexto.Keys.ToList())
+        {
+            ConcluirPedido(pedido, null);
+        }
     }
 
     public void DefinirModoTab(bool modoTabMoveFoco)
@@ -143,23 +210,35 @@ public partial class PainelMonacoWebView2 : UserControl
 
     public void FocarEditor()
     {
+        var pedido = ++pedidoDeFoco;
         Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
         {
-            if (encerrado)
+            if (encerrado || pedido != pedidoDeFoco)
             {
                 return;
             }
 
-            if (NavegadorEditor.Visibility == Visibility.Visible)
+            if (editorPronto)
             {
+                focoPendente = false;
                 NavegadorEditor.Focus();
                 EnviarMensagem(new MensagemParaEditor("focarEditor"));
             }
-            else
+            else if (indisponivel)
             {
                 CampoDiagnostico.Focus();
             }
+            else
+            {
+                focoPendente = true;
+            }
         });
+    }
+
+    public void CancelarFocoPendente()
+    {
+        focoPendente = false;
+        pedidoDeFoco++;
     }
 
     public void IrParaLinha(int numeroLinha)
@@ -197,6 +276,7 @@ public partial class PainelMonacoWebView2 : UserControl
     public void Encerrar()
     {
         encerrado = true;
+        CancelarPedidosDeTexto();
         if (NavegadorEditor.CoreWebView2 is { } core)
         {
             core.NavigationStarting -= AoIniciarNavegacao;
@@ -210,6 +290,13 @@ public partial class PainelMonacoWebView2 : UserControl
 
     private void MostrarIndisponivel(string mensagem)
     {
+        indisponivel = true;
+        if (focoPendente)
+        {
+            focoPendente = false;
+            FocarEditor();
+        }
+
         NavegadorEditor.Visibility = Visibility.Collapsed;
         PainelIndisponivel.Visibility = Visibility.Visible;
         CampoDiagnostico.Text = mensagem;
@@ -217,18 +304,12 @@ public partial class PainelMonacoWebView2 : UserControl
 
     private void EnviarDocumentoAtual()
     {
-        if (documentoPendente is null || !editorPronto)
+        if (cargaPendente is null || !editorPronto)
         {
             return;
         }
 
-        var documento = documentoPendente;
-        EnviarMensagem(new MensagemParaEditor(
-            "carregarDocumento",
-            IdDocumento: documento.IdDocumento,
-            Linguagem: documento.Linguagem,
-            Texto: documento.TextoAtual,
-            TabMoveFoco: tabMoveFoco));
+        EnviarMensagem(cargaPendente with { TabMoveFoco = tabMoveFoco });
     }
 
     private void EnviarMensagem(MensagemParaEditor mensagem)
@@ -275,7 +356,7 @@ public partial class PainelMonacoWebView2 : UserControl
             return;
         }
 
-        var mensagem = $"Não foi possível carregar a página do editor Monaco ({e.WebErrorStatus}). O controle TextBox WPF continua disponível.";
+        var mensagem = $"Não foi possível carregar a página do editor Monaco ({e.WebErrorStatus}).";
         MostrarIndisponivel(mensagem);
         MensagemDeStatus?.Invoke(this, mensagem);
     }
@@ -299,20 +380,42 @@ public partial class PainelMonacoWebView2 : UserControl
         {
             case "editorPronto":
                 editorPronto = true;
-                if (mensagem.TabMoveFoco.HasValue)
+                if (mensagem.TabMoveFoco is { } modoDaPagina && modoDaPagina != tabMoveFoco)
                 {
-                    tabMoveFoco = mensagem.TabMoveFoco.Value;
+                    EnviarMensagem(new MensagemParaEditor("definirModoTab", TabMoveFoco: tabMoveFoco));
                 }
 
                 EnviarDocumentoAtual();
-                MensagemDeStatus?.Invoke(this, $"Monaco {mensagem.VersaoMonaco ?? "local"} pronto offline (somente em memória).");
+                if (focoPendente)
+                {
+                    FocarEditor();
+                }
+
+                MensagemDeStatus?.Invoke(this, $"Editor Monaco {mensagem.VersaoMonaco ?? "local"} pronto, sem acesso à rede.");
                 break;
 
             case "conteudoAlterado":
                 if (mensagem.IdDocumento is not null && mensagem.Modificado.HasValue)
                 {
                     AtualizarEstadoPosicao(mensagem);
-                    ConteudoAlterado?.Invoke(this, (mensagem.IdDocumento, mensagem.Modificado.Value, mensagem.ComprimentoEmCaracteres ?? 0));
+                    ConteudoAlterado?.Invoke(this, (mensagem.IdDocumento, mensagem.Modificado.Value, mensagem.ComprimentoEmCaracteres ?? 0, mensagem.Versao ?? 0));
+                }
+
+                break;
+
+            case "documentoCarregado":
+                if (mensagem.IdDocumento is not null && mensagem.Versao is { } versaoCarregada)
+                {
+                    DocumentoCarregado?.Invoke(this, (mensagem.IdDocumento, versaoCarregada));
+                }
+
+                break;
+
+            case "textoAtual":
+                if (mensagem.Pedido is { } pedido && mensagem.Versao is { } versaoDoTexto && mensagem.Texto is { } texto
+                    && string.Equals(mensagem.IdDocumento, idDocumentoAtivo, StringComparison.Ordinal))
+                {
+                    ConcluirPedido(pedido, new TextoDoEditor(idDocumentoAtivo, texto, versaoDoTexto));
                 }
 
                 break;

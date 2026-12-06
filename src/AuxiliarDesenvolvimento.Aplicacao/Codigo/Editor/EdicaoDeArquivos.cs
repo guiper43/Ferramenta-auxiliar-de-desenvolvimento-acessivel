@@ -35,13 +35,31 @@ public sealed class EdicaoDeArquivos(IArquivoDeTexto arquivos, ICaminhosFisicos 
         }
     }
 
-    public async Task<ResultadoDoSalvamento> SalvarAsync(
+    public Task<ResultadoDoSalvamento> SalvarAsync(
         Repositorio repositorio,
         DocumentoEditavel documento,
         string texto,
         int versao,
         bool sobrescreverVersaoEmDisco = false,
-        CancellationToken cancelamento = default)
+        CancellationToken cancelamento = default) =>
+        GravarAsync(repositorio, documento, texto, versao, sobrescreverVersaoEmDisco ? null : documento.ImpressaoSalva, sobrescreverVersaoEmDisco, cancelamento);
+
+    public Task<ResultadoDoSalvamento> RecriarAsync(
+        Repositorio repositorio,
+        DocumentoEditavel documento,
+        string texto,
+        int versao,
+        CancellationToken cancelamento = default) =>
+        GravarAsync(repositorio, documento, texto, versao, ImpressaoDoConteudo.Ausente, gravarMesmoSemAlteracoes: true, cancelamento);
+
+    private async Task<ResultadoDoSalvamento> GravarAsync(
+        Repositorio repositorio,
+        DocumentoEditavel documento,
+        string texto,
+        int versao,
+        ImpressaoDoConteudo? impressaoEsperada,
+        bool gravarMesmoSemAlteracoes,
+        CancellationToken cancelamento)
     {
         if (repositorio.Id != documento.IdDoRepositorio)
         {
@@ -58,7 +76,7 @@ public sealed class EdicaoDeArquivos(IArquivoDeTexto arquivos, ICaminhosFisicos 
             return new ResultadoDoSalvamento(SituacaoDoSalvamento.EmAndamento, $"{documento.Nome} já está sendo salvo.");
         }
 
-        if (versao == documento.VersaoSalva && !sobrescreverVersaoEmDisco)
+        if (versao == documento.VersaoSalva && !gravarMesmoSemAlteracoes)
         {
             return new ResultadoDoSalvamento(SituacaoDoSalvamento.SemAlteracoes, $"Nenhuma alteração para salvar em {documento.Nome}.");
         }
@@ -73,7 +91,6 @@ public sealed class EdicaoDeArquivos(IArquivoDeTexto arquivos, ICaminhosFisicos 
         ResultadoDaGravacao gravacao;
         try
         {
-            var impressaoEsperada = sobrescreverVersaoEmDisco ? null : documento.ImpressaoSalva;
             gravacao = await arquivos.GravarAsync(caminho.Valor!, documento.Local, texto, documento.Formato, impressaoEsperada, cancelamento);
         }
         catch (Exception excecao)

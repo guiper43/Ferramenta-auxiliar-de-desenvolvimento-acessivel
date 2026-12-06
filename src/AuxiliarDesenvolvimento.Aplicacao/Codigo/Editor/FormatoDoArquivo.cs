@@ -109,6 +109,8 @@ public sealed record FormatoDoArquivo(CodificacaoDoArquivo Codificacao, QuebraDe
 
 public sealed record ImpressaoDoConteudo(long Tamanho, string Sha256)
 {
+    public static ImpressaoDoConteudo Ausente { get; } = new(-1, string.Empty);
+
     public static ImpressaoDoConteudo De(byte[] bytes) => new(bytes.LongLength, Convert.ToHexString(SHA256.HashData(bytes)));
 }
 

@@ -138,6 +138,17 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && e.Key == Key.E)
+        {
+            if (!e.IsRepeat && !ViewModel.Codigo.EditarEmJanelaSeparadaCommand.IsRunning)
+            {
+                ViewModel.Codigo.EditarEmJanelaSeparadaCommand.Execute(null);
+            }
+
+            e.Handled = true;
+            return;
+        }
+
         if (Keyboard.Modifiers == ModifierKeys.Alt && e.Key == Key.System && e.SystemKey == Key.D1)
         {
             if (!e.IsRepeat)

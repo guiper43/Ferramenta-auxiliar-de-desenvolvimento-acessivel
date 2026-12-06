@@ -2,9 +2,11 @@
 using System.Windows;
 using AuxiliarDesenvolvimento.Aplicacao;
 using AuxiliarDesenvolvimento.Aplicacao.Codigo;
+using AuxiliarDesenvolvimento.Aplicacao.Codigo.Editor;
 using AuxiliarDesenvolvimento.Aplicacao.Depuracao;
 using AuxiliarDesenvolvimento.Aplicacao.Execucoes;
 using AuxiliarDesenvolvimento.Aplicacao.Repositorios;
+using AuxiliarDesenvolvimento.App.Editor;
 using AuxiliarDesenvolvimento.App.Servicos;
 using AuxiliarDesenvolvimento.App.ViewModels;
 using AuxiliarDesenvolvimento.Infraestrutura.Ambiente;
@@ -60,6 +62,17 @@ public partial class App : Application
         colecao.AddSingleton<IFabricaDeDepurador>(new FabricaDeDepuradorJava(pastaDoAplicativo));
         colecao.AddSingleton<SessaoDeDepuracao>();
         colecao.AddSingleton<ExecucoesViewModel>();
+        colecao.AddSingleton<IArquivoDeTexto, ArquivoDeTextoNoDisco>();
+        colecao.AddSingleton<EdicaoDeArquivos>();
+        colecao.AddTransient(provedor => new EditorDeArquivoViewModel(
+            provedor.GetRequiredService<EdicaoDeArquivos>(),
+            provedor.GetRequiredService<ArquivosDeCodigo>(),
+            provedor.GetRequiredService<PontosDeParada>(),
+            idDoRepositorio => provedor.GetRequiredService<SessaoDeDepuracao>() is { Estado: not EstadoDaSessao.Desconectada } sessao && sessao.Repositorio?.Id == idDoRepositorio,
+            provedor.GetRequiredService<IDialogos>(),
+            provedor.GetRequiredService<IAnunciador>()));
+        colecao.AddSingleton<Func<EditorDeArquivoViewModel>>(provedor => provedor.GetRequiredService<EditorDeArquivoViewModel>);
+        colecao.AddSingleton<IEditorEmJanela, EditorEmJanela>();
         colecao.AddSingleton<CodigoViewModel>();
         colecao.AddSingleton<DepuracaoViewModel>();
         colecao.AddSingleton<MainWindowViewModel>();

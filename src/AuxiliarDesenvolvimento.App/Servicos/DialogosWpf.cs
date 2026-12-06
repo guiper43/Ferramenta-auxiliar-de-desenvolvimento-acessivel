@@ -26,6 +26,8 @@ public interface IDialogos
 
     bool Confirmar(string titulo, string mensagem);
 
+    int? Escolher(string titulo, string mensagem, IReadOnlyList<string> opcoes);
+
     void MostrarLog(Execucao execucao);
 }
 
@@ -89,6 +91,12 @@ public sealed class DialogosWpf : IDialogos
     public bool Confirmar(string titulo, string mensagem) =>
         MessageBox.Show(JanelaAtiva(), mensagem, titulo, MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No)
             == MessageBoxResult.Yes;
+
+    public int? Escolher(string titulo, string mensagem, IReadOnlyList<string> opcoes)
+    {
+        var dialogo = new DialogoDeEscolha(titulo, mensagem, opcoes) { Owner = JanelaAtiva() };
+        return dialogo.ShowDialog() == true ? dialogo.Escolhida : null;
+    }
 
     public void MostrarLog(Execucao execucao)
     {

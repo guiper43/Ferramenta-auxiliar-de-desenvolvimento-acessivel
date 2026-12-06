@@ -2,6 +2,7 @@ using AuxiliarDesenvolvimento.Aplicacao;
 using AuxiliarDesenvolvimento.Aplicacao.Codigo;
 using AuxiliarDesenvolvimento.Aplicacao.Depuracao;
 using AuxiliarDesenvolvimento.Aplicacao.Repositorios;
+using AuxiliarDesenvolvimento.App.Editor;
 using AuxiliarDesenvolvimento.App.Servicos;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -14,7 +15,8 @@ public sealed partial class CodigoViewModel(
     SessaoDeDepuracao sessao,
     CadastroDeRepositorios cadastro,
     IDialogos dialogos,
-    Notificador notificador) : ObservableObject
+    Notificador notificador,
+    IEditorEmJanela editorEmJanela) : ObservableObject
 {
     private const string MensagemSemArquivo = "Nenhum arquivo aberto. Use Alt+1 para ir à árvore de arquivos ou Ctrl+P para buscar um arquivo do repositório aberto.";
     private const string MensagemCarregandoArvore = "Carregando os arquivos do repositório.";
@@ -209,6 +211,18 @@ public sealed partial class CodigoViewModel(
         }
 
         await AbrirEscolhidoAsync(ambienteDaAbertura, repositorio, no.CaminhoRelativo, "Abertura do arquivo", podeMoverFoco);
+    }
+
+    [RelayCommand]
+    private async Task EditarEmJanelaSeparadaAsync()
+    {
+        if (ambiente is not { Fechando: false } ambienteDaEdicao || cadastro.Buscar(ambienteDaEdicao.IdDoRepositorio) is not { } repositorio)
+        {
+            notificador.Informar("Abra um repositório antes de editar um arquivo.");
+            return;
+        }
+
+        await editorEmJanela.AbrirAsync(repositorio, ambienteDaEdicao, ArquivoAberto?.CaminhoRelativo);
     }
 
     [RelayCommand]

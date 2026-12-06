@@ -54,7 +54,7 @@ public sealed class ProtocoloDaPonteTests
     [Fact]
     public void ConteudoAlteradoInformaComprimentoEmCaracteres()
     {
-        var payload = "{\"tipo\":\"conteudoAlterado\",\"idDocumento\":\"mc-1\",\"modificado\":true,\"comprimentoEmCaracteres\":4}";
+        var payload = "{\"tipo\":\"conteudoAlterado\",\"idDocumento\":\"mc-1\",\"modificado\":true,\"versao\":2,\"comprimentoEmCaracteres\":4}";
         var resultado = ProtocoloDaPonte.ValidarRecebida(
             "https://editor.prototipo.local/index.html",
             payload,
@@ -74,7 +74,7 @@ public sealed class ProtocoloDaPonteTests
             "mc-2");
 
         Assert.False(resultado.Valida);
-        Assert.Contains("anterior", resultado.MotivoRejeicao, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("documento ativo", resultado.MotivoRejeicao, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -96,6 +96,7 @@ public sealed class ProtocoloDaPonteTests
             idDocumento = "mc-1",
             texto = textoComHtml,
             modificado = true,
+            versao = 2,
             linha = 1,
             coluna = 1
         });
@@ -129,6 +130,13 @@ public sealed class ProtocoloDaPonteTests
     [InlineData("Ctrl+Tab")]
     [InlineData("Ctrl+Shift+Tab")]
     [InlineData("F9")]
+    [InlineData("Ctrl+J")]
+    [InlineData("F5")]
+    [InlineData("Shift+F5")]
+    [InlineData("F6")]
+    [InlineData("F10")]
+    [InlineData("F11")]
+    [InlineData("Shift+F11")]
     public void AceitaAtalhosReservadosConhecidos(string atalho)
     {
         var payload = $"{{\"tipo\":\"atalhoReservado\",\"atalho\":\"{atalho}\"}}";
@@ -154,5 +162,69 @@ public sealed class ProtocoloDaPonteTests
 
         Assert.False(resultado.Valida);
         Assert.Contains("limite", resultado.MotivoRejeicao, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void AceitaTextoAtualComPedidoEVersaoDoDocumentoAtivo()
+    {
+        var payload = "{\"tipo\":\"textoAtual\",\"idDocumento\":\"arquivo-1\",\"pedido\":3,\"versao\":7,\"texto\":\"class App {}\"}";
+
+        var resultado = ProtocoloDaPonte.ValidarRecebida("https://editor.prototipo.local/index.html", payload, "arquivo-1");
+
+        Assert.True(resultado.Valida);
+        Assert.Equal(3, resultado.Mensagem?.Pedido);
+        Assert.Equal(7, resultado.Mensagem?.Versao);
+        Assert.Equal("class App {}", resultado.Mensagem?.Texto);
+    }
+
+    [Theory]
+    [InlineData("textoAtual")]
+    [InlineData("documentoCarregado")]
+    public void RejeitaRespostasDeDocumentoQueNaoEstaAtivo(string tipo)
+    {
+        var payload = $"{{\"tipo\":\"{tipo}\",\"idDocumento\":\"arquivo-1\",\"pedido\":1,\"versao\":2,\"texto\":\"x\"}}";
+
+        var resultado = ProtocoloDaPonte.ValidarRecebida("https://editor.prototipo.local/index.html", payload, "arquivo-2");
+
+        Assert.False(resultado.Valida);
+    }
+
+    [Fact]
+    public void SerializaCargaSomenteLeituraComRotulo()
+    {
+        var serializado = ProtocoloDaPonte.SerializarParaEditor(new MensagemParaEditor(
+            "carregarDocumento",
+            IdDocumento: "arquivo-1",
+            Linguagem: "java",
+            Texto: "x",
+            SomenteLeitura: true,
+            Rotulo: "Editor de código: App.java"));
+
+        using var json = System.Text.Json.JsonDocument.Parse(serializado);
+        Assert.True(json.RootElement.GetProperty("somenteLeitura").GetBoolean());
+        Assert.Equal("Editor de código: App.java", json.RootElement.GetProperty("rotulo").GetString());
+    }
+
+    [Theory]
+    [InlineData("src/App.java", "java")]
+    [InlineData("web/PAGINA.JSP", "html")]
+    [InlineData("config/application.properties", "ini")]
+    [InlineData("README", "plaintext")]
+    [InlineData("dados.bin", "plaintext")]
+    public void EscolheALinguagemPelaExtensao(string caminho, string esperada)
+    {
+        Assert.Equal(esperada, LinguagemDoEditor.DoArquivo(caminho));
+    }
+
+    [Theory]
+    [InlineData("{\"tipo\":\"conteudoAlterado\",\"idDocumento\":\"arquivo-1\",\"modificado\":true}", "arquivo-1")]
+    [InlineData("{\"tipo\":\"documentoCarregado\",\"idDocumento\":\"arquivo-1\",\"versao\":1}", "")]
+    [InlineData("{\"tipo\":\"textoAtual\",\"idDocumento\":\"arquivo-1\",\"versao\":1,\"texto\":\"x\"}", "arquivo-1")]
+    [InlineData("{\"tipo\":\"textoAtual\",\"idDocumento\":\"arquivo-1\",\"versao\":1,\"pedido\":1}", "arquivo-1")]
+    public void RejeitaMensagensDeDocumentoIncompletasOuSemDocumentoAtivo(string payload, string idAtivo)
+    {
+        var resultado = ProtocoloDaPonte.ValidarRecebida("https://editor.prototipo.local/index.html", payload, idAtivo);
+
+        Assert.False(resultado.Valida);
     }
 }

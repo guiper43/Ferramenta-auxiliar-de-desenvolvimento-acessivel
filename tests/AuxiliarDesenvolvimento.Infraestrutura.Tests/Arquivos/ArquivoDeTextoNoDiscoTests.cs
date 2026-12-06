@@ -157,6 +157,34 @@ public sealed class ArquivoDeTextoNoDiscoTests : IDisposable
     }
 
     [Fact]
+    public async Task RecriaArquivoAusenteQuandoEsperadoAusente()
+    {
+        var caminho = Gravar("ausente.java", Utf8("a\n"));
+        var conteudo = await arquivos.LerAsync(caminho);
+        File.Delete(caminho);
+
+        var resultado = await arquivos.GravarAsync(caminho, conteudo.Local, "b\n", conteudo.Formato, ImpressaoDoConteudo.Ausente);
+
+        Assert.Equal(SituacaoDoSalvamento.Gravado, resultado.Situacao);
+        Assert.Equal(Utf8("b\n"), File.ReadAllBytes(caminho));
+    }
+
+    [Fact]
+    public async Task NaoSobrescreveArquivoQueReapareceuQuandoEsperadoAusente()
+    {
+        var caminho = Gravar("reapareceu.java", Utf8("a\n"));
+        var conteudo = await arquivos.LerAsync(caminho);
+        File.Delete(caminho);
+        File.WriteAllBytes(caminho, Utf8("de outro processo\n"));
+
+        var resultado = await arquivos.GravarAsync(caminho, conteudo.Local, "b\n", conteudo.Formato, ImpressaoDoConteudo.Ausente);
+
+        Assert.Equal(SituacaoDoSalvamento.AlteradoExternamente, resultado.Situacao);
+        Assert.Equal(Utf8("de outro processo\n"), File.ReadAllBytes(caminho));
+        AssertSemTemporarios();
+    }
+
+    [Fact]
     public async Task PreservaArquivoSomenteLeitura()
     {
         var caminho = Gravar("somente-leitura.java", Utf8("a\n"));

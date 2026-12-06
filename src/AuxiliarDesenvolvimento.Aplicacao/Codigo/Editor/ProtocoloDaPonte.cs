@@ -12,7 +12,11 @@ public sealed record MensagemParaEditor(
     [property: JsonPropertyName("tabMoveFoco")] bool? TabMoveFoco = null,
     [property: JsonPropertyName("linha")] int? Linha = null,
     [property: JsonPropertyName("substituir")] bool? Substituir = null,
-    [property: JsonPropertyName("acao")] string? Acao = null);
+    [property: JsonPropertyName("acao")] string? Acao = null,
+    [property: JsonPropertyName("somenteLeitura")] bool? SomenteLeitura = null,
+    [property: JsonPropertyName("rotulo")] string? Rotulo = null,
+    [property: JsonPropertyName("pedido")] int? Pedido = null,
+    [property: JsonPropertyName("versao")] int? Versao = null);
 
 public sealed record MensagemDoEditor(
     [property: JsonPropertyName("tipo")] string Tipo,
@@ -30,7 +34,9 @@ public sealed record MensagemDoEditor(
     [property: JsonPropertyName("atalho")] string? Atalho = null,
     [property: JsonPropertyName("operacao")] string? Operacao = null,
     [property: JsonPropertyName("duracaoMs")] double? DuracaoMs = null,
-    [property: JsonPropertyName("versaoMonaco")] string? VersaoMonaco = null);
+    [property: JsonPropertyName("versaoMonaco")] string? VersaoMonaco = null,
+    [property: JsonPropertyName("pedido")] int? Pedido = null,
+    [property: JsonPropertyName("versao")] int? Versao = null);
 
 public sealed record ResultadoValidacaoMensagem(
     bool Valida,
@@ -41,7 +47,7 @@ public static class ProtocoloDaPonte
 {
     public const string HostVirtual = "editor.prototipo.local";
     public const string OrigemPermitida = "https://editor.prototipo.local";
-    public const int LimiteMensagemEmBytes = 10 * 1024 * 1024;
+    public const int LimiteMensagemEmBytes = 32 * 1024 * 1024;
 
     private static readonly HashSet<string> TiposPermitidosDoEditor = new(StringComparer.Ordinal)
     {
@@ -52,6 +58,8 @@ public static class ProtocoloDaPonte
         "atalhoReservado",
         "metricaRegistrada",
         "saidaDeFocoSolicitada",
+        "documentoCarregado",
+        "textoAtual",
     };
 
     private static readonly HashSet<string> AtalhosPermitidos = new(StringComparer.Ordinal)
@@ -60,9 +68,16 @@ public static class ProtocoloDaPonte
         "Ctrl+S",
         "Ctrl+G",
         "Ctrl+L",
+        "Ctrl+J",
         "Ctrl+Tab",
         "Ctrl+Shift+Tab",
+        "F5",
+        "Shift+F5",
+        "F6",
         "F9",
+        "F10",
+        "F11",
+        "Shift+F11",
     };
 
     private static readonly JsonSerializerOptions OpcoesJson = new()
@@ -115,10 +130,19 @@ public static class ProtocoloDaPonte
         }
 
         if (ExigeDocumentoAtivo(mensagem.Tipo)
-            && !string.IsNullOrWhiteSpace(idDocumentoAtivo)
-            && !string.Equals(mensagem.IdDocumento, idDocumentoAtivo, StringComparison.Ordinal))
+            && (string.IsNullOrWhiteSpace(idDocumentoAtivo) || !string.Equals(mensagem.IdDocumento, idDocumentoAtivo, StringComparison.Ordinal)))
         {
-            return new ResultadoValidacaoMensagem(false, null, "Mensagem ignorada por pertencer a um documento anterior.");
+            return new ResultadoValidacaoMensagem(false, null, "Mensagem ignorada por não pertencer ao documento ativo.");
+        }
+
+        if (ExigeVersao(mensagem.Tipo) && mensagem.Versao is null)
+        {
+            return new ResultadoValidacaoMensagem(false, null, $"Mensagem '{mensagem.Tipo}' sem versão do documento.");
+        }
+
+        if (string.Equals(mensagem.Tipo, "textoAtual", StringComparison.Ordinal) && (mensagem.Pedido is null || mensagem.Texto is null))
+        {
+            return new ResultadoValidacaoMensagem(false, null, "Resposta de texto sem pedido ou sem texto.");
         }
 
         if (string.Equals(mensagem.Tipo, "atalhoReservado", StringComparison.Ordinal)
@@ -143,6 +167,8 @@ public static class ProtocoloDaPonte
     }
 
     private static bool ExigeDocumentoAtivo(string tipo) =>
-        string.Equals(tipo, "conteudoAlterado", StringComparison.Ordinal)
-        || string.Equals(tipo, "posicaoAlterada", StringComparison.Ordinal);
+        tipo is "conteudoAlterado" or "posicaoAlterada" or "documentoCarregado" or "textoAtual";
+
+    private static bool ExigeVersao(string tipo) =>
+        tipo is "conteudoAlterado" or "documentoCarregado" or "textoAtual";
 }
