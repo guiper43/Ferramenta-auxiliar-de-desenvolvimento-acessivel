@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Teste da renomeação para FADDA</title>
+<style>
+body { font-family: Segoe UI, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+fieldset { margin: 1.5rem 0; padding: 1rem; }
+legend { font-weight: bold; }
+textarea { width: 100%; min-height: 4rem; }
+code { background: #eee; padding: 0 .2rem; }
+</style>
+</head>
+<body>
+<main>
+<h1>Teste da renomeação para FADDA</h1>
+<p>Versão de teste: pasta <code>artefatos\FADDA-renomeacao</code> do repositório. Para cada passo, marque o resultado e escreva o que o NVDA leu ou o que quer mudar. No fim, use Copiar resultado e cole no chat.</p>
+<p>O aplicativo passou a se chamar Ferramenta auxiliar de desenvolvimento acessível, com a sigla FADDA, e a pasta padrão passou a ser <code>%LOCALAPPDATA%\Programs\FADDA</code>. Este roteiro substitui os passos de instalação do roteiro do incremento 4: faça a mudança para a pasta padrão com esta versão.</p>
+
+<form id="roteiro">
+<fieldset>
+<legend>Passo 1: Ler o LEIA-ME</legend>
+<p>Abra o <code>LEIA-ME.txt</code> desta versão. Esperado: o título é “Ferramenta auxiliar de desenvolvimento acessível (FADDA)”, a pasta padrão é <code>%LOCALAPPDATA%\Programs\FADDA</code>, o executável é <code>FADDA.exe</code> e a seção Atualização explica que o executável antigo é trocado e que atalhos para ele precisam ser refeitos.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 2: Mudar a instalação em uso para a pasta padrão</legend>
+<p>Feche o aplicativo. Pressione Windows+R, digite <code>%LOCALAPPDATA%</code> e pressione Enter. Se não houver a pasta <code>Programs</code>, crie-a com Ctrl+Shift+N; dentro dela, crie <code>FADDA</code> do mesmo jeito. Copie para essa pasta o conteúdo da pasta do aplicativo em uso, inclusive as pastas <code>dados</code> e <code>scripts</code>, de modo que o <code>AuxiliarDesenvolvimento.App.exe</code> fique diretamente nela. A pasta <code>FADDA</code> precisa estar vazia; se tiver arquivos ou se o Windows pedir para substituir arquivos, cancele a cópia, registre na observação e não siga para os passos 3 a 5. Se a cópia terminou, abra o <code>AuxiliarDesenvolvimento.App.exe</code> da pasta padrão, confira se a lista mostra os mesmos repositórios, abra cada repositório que você usa e execute Sincronizar codebase uma vez. Só apague a pasta antiga se nenhum repositório em uso nem nenhum ContextPath existente estiver dentro dela; a situação da aba Sincronização mostra o caminho do ContextPath. Feche o aplicativo.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 3: Atualizar só com Enter</legend>
+<p>Abra o <code>atualizar.cmd</code> da pasta desta versão (a pasta <code>FADDA-renomeacao</code> em <code>artefatos</code>, não a pasta padrão), ouça a pergunta e pressione só Enter. Esperado: a pergunta cita a pasta padrão <code>Programs\FADDA</code>; depois aparecem “Usando a pasta padrão …”, “FADDA atualizada da versão …”, que a pasta dados foi preservada e “O executável agora se chama FADDA.exe. Atalhos para o AuxiliarDesenvolvimento.App.exe precisam ser refeitos.” Pressione uma tecla para fechar. Na pasta padrão, confira que existe o <code>FADDA.exe</code> e que o <code>AuxiliarDesenvolvimento.App.exe</code> foi removido.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 4: Nome na janela</legend>
+<p>Abra o <code>FADDA.exe</code> da pasta padrão. Esperado: o NVDA lê o título “Ferramenta auxiliar de desenvolvimento acessível (FADDA)” e a lista mostra os mesmos repositórios. Abra um repositório. Esperado: o título passa a ser “nome do repositório - FADDA”, também ao voltar à janela com Alt+Tab. Na observação, diga como o NVDA pronunciou FADDA.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 5: Opinião sobre o nome e a pasta (D8 e D7)</legend>
+<p>Decisão D8, aplicada pela recomendação: o nome completo aparece no título da lista de repositórios, e só a sigla aparece com um repositório aberto, para o NVDA ler primeiro o nome do repositório. O executável, a pasta padrão e os pacotes usam a sigla. Os nomes internos do código continuam como estavam. Diga se prefere o nome completo também com um repositório aberto, se a sigla deve ser escrita de outro jeito para o NVDA pronunciar melhor e se a pasta <code>%LOCALAPPDATA%\Programs\FADDA</code> serve para você, inclusive na máquina do trabalho. Diga também se quer um atalho na área de trabalho ou no menu Iniciar.</p>
+</fieldset>
+</form>
+<p><button type="button" id="copiar">Copiar resultado</button></p>
+<p id="situacao" role="status" aria-live="polite"></p>
+</main>
+
+<script>
+const formulario = document.getElementById('roteiro');
+formulario.querySelectorAll('fieldset').forEach((grupo, indice) => {
+  const numero = indice + 1;
+  const resultado = document.createElement('div');
+  resultado.setAttribute('role', 'radiogroup');
+  resultado.setAttribute('aria-label', `Resultado do passo ${numero}`);
+  ['Funcionou', 'Falhou', 'Não testado'].forEach((texto, posicao) => {
+    const rotulo = document.createElement('label');
+    const opcao = document.createElement('input');
+    opcao.type = 'radio';
+    opcao.name = `resultado${numero}`;
+    opcao.value = texto;
+    if (posicao === 2) opcao.checked = true;
+    rotulo.append(opcao, ` ${texto} `);
+    resultado.append(rotulo);
+  });
+  const rotuloDaObservacao = document.createElement('label');
+  rotuloDaObservacao.htmlFor = `observacao${numero}`;
+  rotuloDaObservacao.textContent = `Observação do passo ${numero}`;
+  const observacao = document.createElement('textarea');
+  observacao.id = `observacao${numero}`;
+  grupo.append(resultado, rotuloDaObservacao, observacao);
+});
+
+let copiando = false;
+
+async function copiarResultado() {
+  const linhas = ['Teste da renomeação para FADDA'];
+  formulario.querySelectorAll('fieldset').forEach((grupo, indice) => {
+    const numero = indice + 1;
+    const titulo = grupo.querySelector('legend').textContent;
+    const marcado = grupo.querySelector('input:checked').value;
+    const observacao = grupo.querySelector('textarea').value.trim();
+    linhas.push(`${titulo}: ${marcado}${observacao ? '. ' + observacao : ''}`);
+  });
+  const texto = linhas.join('\n');
+  const situacao = document.getElementById('situacao');
+  document.getElementById('resultado-para-copiar')?.remove();
+  try {
+    await navigator.clipboard.writeText(texto);
+    situacao.textContent = 'Resultado copiado. Cole no chat.';
+    return;
+  } catch {
+  }
+  const area = document.createElement('textarea');
+  area.id = 'resultado-para-copiar';
+  area.value = texto;
+  area.setAttribute('aria-label', 'Resultado para copiar');
+  document.getElementById('copiar').after(area);
+  area.focus();
+  area.select();
+  let copiado = false;
+  try {
+    copiado = document.execCommand('copy');
+  } catch {
+  }
+  if (copiado) {
+    area.remove();
+    document.getElementById('copiar').focus();
+    situacao.textContent = 'Resultado copiado. Cole no chat.';
+  } else {
+    situacao.textContent = 'Não foi possível copiar automaticamente. O resultado está selecionado no campo Resultado para copiar. Pressione Ctrl+C e cole no chat.';
+  }
+}
+
+document.getElementById('copiar').addEventListener('click', async () => {
+  if (copiando) return;
+  copiando = true;
+  try {
+    await copiarResultado();
+  } finally {
+    copiando = false;
+  }
+});
+</script>
+</body>
+</html>

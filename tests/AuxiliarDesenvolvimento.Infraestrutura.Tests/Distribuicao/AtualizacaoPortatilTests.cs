@@ -6,7 +6,8 @@ namespace AuxiliarDesenvolvimento.Infraestrutura.Tests.Distribuicao;
 
 public sealed class AtualizacaoPortatilTests : IDisposable
 {
-    private const string Executavel = "AuxiliarDesenvolvimento.App.exe";
+    private const string Executavel = "FADDA.exe";
+    private const string ExecutavelAnterior = "AuxiliarDesenvolvimento.App.exe";
     private const string Script = @"scripts\build-copilot-context.ps1";
     private const string ScriptAnterior = @"scripts\build-copilot-context.anterior.ps1";
     private const string ScriptNaoAdotado = @"scripts\build-copilot-context.pacote.ps1";
@@ -43,6 +44,100 @@ public sealed class AtualizacaoPortatilTests : IDisposable
         Assert.False(File.Exists(Path.Combine(instalacao, @"lib\antiga.dll")));
         Assert.Equal("do usuário", Ler(instalacao, "anotacoes.txt"));
         Assert.Equal(File.ReadAllText(Path.Combine(pacote, "manifesto.txt")), File.ReadAllText(Path.Combine(instalacao, "manifesto.txt")));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AtualizaInstalacaoComONomeAnteriorDoExecutavel(bool comManifesto)
+    {
+        CriarInstalacao("1.0", "4.0.1", comManifesto, "AuxiliarDesenvolvimento.App.dll");
+        File.Move(Path.Combine(instalacao, Executavel), Path.Combine(instalacao, ExecutavelAnterior));
+        var manifesto = Path.Combine(instalacao, "manifesto.txt");
+        if (comManifesto)
+        {
+            File.WriteAllText(manifesto, File.ReadAllText(manifesto).Replace(Executavel, ExecutavelAnterior));
+        }
+
+        CriarPacote("2.0", "4.0.1");
+
+        var resultado = Atualizar(instalacao);
+
+        Assert.Equal(0, resultado.Codigo);
+        Assert.Equal("executável 2.0", Ler(instalacao, Executavel));
+        Assert.False(File.Exists(Path.Combine(instalacao, ExecutavelAnterior)));
+        Assert.False(File.Exists(Path.Combine(instalacao, "AuxiliarDesenvolvimento.App.dll")));
+        Assert.Equal("cadastro original", Ler(instalacao, Cadastro));
+        Assert.Contains($"Atalhos para o {ExecutavelAnterior} precisam ser refeitos", resultado.Saida);
+    }
+
+    [Fact]
+    public void NovaTentativaDaMigracaoAindaAvisaSobreOsAtalhos()
+    {
+        CriarInstalacao("1.0", "4.0.1", comManifesto: true);
+        var manifesto = Path.Combine(instalacao, "manifesto.txt");
+        File.AppendAllLines(manifesto, [ExecutavelAnterior]);
+        CriarPacote("2.0", "4.0.1");
+
+        var resultado = Atualizar(instalacao);
+
+        Assert.Equal(0, resultado.Codigo);
+        Assert.Contains($"Atalhos para o {ExecutavelAnterior} precisam ser refeitos", resultado.Saida);
+    }
+
+    [Fact]
+    public void RetomadaSemManifestoAindaAvisaSobreOsAtalhos()
+    {
+        CriarInstalacao("1.0", "4.0.1", comManifesto: false, "AuxiliarDesenvolvimento.App.pdb");
+        File.Move(Path.Combine(instalacao, Executavel), Path.Combine(instalacao, ExecutavelAnterior));
+        CriarPacote("2.0", "4.0.1");
+
+        using (new FileStream(Path.Combine(instalacao, "AuxiliarDesenvolvimento.App.pdb"), FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            var interrompida = Atualizar(instalacao);
+
+            Assert.Equal(1, interrompida.Codigo);
+            Assert.True(File.Exists(Path.Combine(instalacao, ExecutavelAnterior)));
+            Assert.DoesNotContain("Atalhos", interrompida.Erro);
+        }
+
+        var resultado = Atualizar(instalacao);
+
+        Assert.Equal(0, resultado.Codigo);
+        Assert.False(File.Exists(Path.Combine(instalacao, ExecutavelAnterior)));
+        Assert.Contains($"Atalhos para o {ExecutavelAnterior} precisam ser refeitos", resultado.Saida);
+    }
+
+    [Fact]
+    public void InterrupcaoDepoisDeRemoverONomeAnteriorAvisaSobreOsAtalhos()
+    {
+        CriarInstalacao("1.0", "4.0.1", comManifesto: true);
+        File.Move(Path.Combine(instalacao, Executavel), Path.Combine(instalacao, ExecutavelAnterior));
+        var manifesto = Path.Combine(instalacao, "manifesto.txt");
+        File.WriteAllText(manifesto, File.ReadAllText(manifesto).Replace(Executavel, ExecutavelAnterior));
+        CriarPacote("2.0", "4.0.1");
+
+        using (new FileStream(manifesto, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            var interrompida = Atualizar(instalacao);
+
+            Assert.Equal(1, interrompida.Codigo);
+            Assert.Contains("A atualização foi interrompida", interrompida.Erro);
+            Assert.False(File.Exists(Path.Combine(instalacao, ExecutavelAnterior)));
+            Assert.Contains($"Atalhos para o {ExecutavelAnterior} precisam ser refeitos", interrompida.Erro);
+        }
+    }
+
+    [Fact]
+    public void AtualizacaoSemONomeAnteriorNaoFalaDeAtalhos()
+    {
+        CriarInstalacao("1.0", "4.0.1", comManifesto: true);
+        CriarPacote("2.0", "4.0.1");
+
+        var resultado = Atualizar(instalacao);
+
+        Assert.Equal(0, resultado.Codigo);
+        Assert.DoesNotContain("Atalhos", resultado.Saida);
     }
 
     [Fact]
@@ -362,7 +457,7 @@ public sealed class AtualizacaoPortatilTests : IDisposable
         var resultado = Atualizar(instalacao);
 
         Assert.Equal(1, resultado.Codigo);
-        Assert.Contains("não contém o AuxiliarDesenvolvimento.App.exe", resultado.Erro);
+        Assert.Contains("não contém o FADDA.exe", resultado.Erro);
         Assert.Equal(["dados"], Directory.EnumerateFileSystemEntries(instalacao).Select(Path.GetFileName));
     }
 
@@ -399,13 +494,16 @@ public sealed class AtualizacaoPortatilTests : IDisposable
         Assert.True(File.Exists(pasta.Combinar("fora.txt")));
     }
 
-    [Fact]
-    public void RecusaQuandoOAuxiliarEstaAberto()
+    [Theory]
+    [InlineData(Executavel)]
+    [InlineData(ExecutavelAnterior)]
+    public void RecusaQuandoAFaddaEstaAberta(string executavelAberto)
     {
         CriarInstalacao("1.0", "4.0.1", comManifesto: true);
-        File.Copy(Path.Combine(Environment.SystemDirectory, "PING.EXE"), Path.Combine(instalacao, Executavel), overwrite: true);
+        File.Delete(Path.Combine(instalacao, Executavel));
+        File.Copy(Path.Combine(Environment.SystemDirectory, "PING.EXE"), Path.Combine(instalacao, executavelAberto));
         CriarPacote("2.0", "4.0.2");
-        using var aberto = Process.Start(new ProcessStartInfo(Path.Combine(instalacao, Executavel), "-n 60 127.0.0.1")
+        using var aberto = Process.Start(new ProcessStartInfo(Path.Combine(instalacao, executavelAberto), "-n 60 127.0.0.1")
         {
             UseShellExecute = false,
             CreateNoWindow = true,
@@ -417,7 +515,7 @@ public sealed class AtualizacaoPortatilTests : IDisposable
             var resultado = Atualizar(instalacao);
 
             Assert.Equal(1, resultado.Codigo);
-            Assert.Contains("Feche o aplicativo", resultado.Erro);
+            Assert.Contains("Feche a FADDA", resultado.Erro);
             Assert.Contains("'4.0.1'", Ler(instalacao, Script));
         }
         finally
@@ -439,7 +537,7 @@ public sealed class AtualizacaoPortatilTests : IDisposable
         var resultado = Atualizar(instalacao);
 
         Assert.Equal(1, resultado.Codigo);
-        Assert.Contains("Feche o aplicativo", resultado.Erro);
+        Assert.Contains("Feche a FADDA", resultado.Erro);
         Assert.Contains("'4.0.1'", Ler(instalacao, Script));
     }
 
@@ -447,7 +545,7 @@ public sealed class AtualizacaoPortatilTests : IDisposable
     public void EnterNaPerguntaAtualizaAPastaPadrao()
     {
         var localAppData = pasta.Combinar("LocalAppData");
-        var pastaPadrao = Path.Combine(localAppData, "Programs", "AuxiliarDesenvolvimento");
+        var pastaPadrao = Path.Combine(localAppData, "Programs", "FADDA");
         CriarInstalacao("1.0", "4.0.1", comManifesto: true);
         Directory.CreateDirectory(Path.GetDirectoryName(pastaPadrao)!);
         Directory.Move(instalacao, pastaPadrao);
@@ -470,7 +568,7 @@ public sealed class AtualizacaoPortatilTests : IDisposable
         var resultado = AtualizarRespondendo(string.Empty, localAppData);
 
         Assert.Equal(1, resultado.Codigo);
-        Assert.Contains(@"Programs\AuxiliarDesenvolvimento não existe. Na primeira vez, copie para a pasta padrão", resultado.Erro);
+        Assert.Contains(@"Programs\FADDA não existe. Na primeira vez, copie para a pasta padrão", resultado.Erro);
         Assert.False(Directory.Exists(Path.Combine(localAppData, "Programs")));
     }
 
@@ -481,7 +579,7 @@ public sealed class AtualizacaoPortatilTests : IDisposable
     public void RespostaSemPastaNaoAtualizaAPastaPadrao(string resposta)
     {
         var localAppData = pasta.Combinar("LocalAppData");
-        var pastaPadrao = Path.Combine(localAppData, "Programs", "AuxiliarDesenvolvimento");
+        var pastaPadrao = Path.Combine(localAppData, "Programs", "FADDA");
         CriarInstalacao("1.0", "4.0.1", comManifesto: true);
         Directory.CreateDirectory(Path.GetDirectoryName(pastaPadrao)!);
         Directory.Move(instalacao, pastaPadrao);
@@ -498,7 +596,7 @@ public sealed class AtualizacaoPortatilTests : IDisposable
     public void EntradaEncerradaSemRespostaNaoAtualizaAPastaPadrao()
     {
         var localAppData = pasta.Combinar("LocalAppData");
-        var pastaPadrao = Path.Combine(localAppData, "Programs", "AuxiliarDesenvolvimento");
+        var pastaPadrao = Path.Combine(localAppData, "Programs", "FADDA");
         CriarInstalacao("1.0", "4.0.1", comManifesto: true);
         Directory.CreateDirectory(Path.GetDirectoryName(pastaPadrao)!);
         Directory.Move(instalacao, pastaPadrao);
@@ -550,7 +648,7 @@ public sealed class AtualizacaoPortatilTests : IDisposable
     {
         var pastaDeTrabalho = pasta.Combinar("Trabalho");
         Directory.CreateDirectory(pastaDeTrabalho);
-        var outraInstalacao = Path.Combine(pasta.Combinar("OutroPerfil"), "Programs", "AuxiliarDesenvolvimento");
+        var outraInstalacao = Path.Combine(pasta.Combinar("OutroPerfil"), "Programs", "FADDA");
         CriarInstalacao("1.0", "4.0.1", comManifesto: true);
         Directory.CreateDirectory(Path.GetDirectoryName(outraInstalacao)!);
         Directory.Move(instalacao, outraInstalacao);
@@ -579,7 +677,7 @@ public sealed class AtualizacaoPortatilTests : IDisposable
     public void RecusaDestinoExplicitoVazioMesmoComAPastaPadrao()
     {
         var localAppData = pasta.Combinar("LocalAppData");
-        var pastaPadrao = Path.Combine(localAppData, "Programs", "AuxiliarDesenvolvimento");
+        var pastaPadrao = Path.Combine(localAppData, "Programs", "FADDA");
         CriarInstalacao("1.0", "4.0.1", comManifesto: true);
         Directory.CreateDirectory(Path.GetDirectoryName(pastaPadrao)!);
         Directory.Move(instalacao, pastaPadrao);

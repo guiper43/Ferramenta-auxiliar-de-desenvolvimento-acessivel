@@ -22,7 +22,7 @@ if ($Versao -notmatch '^[\w.\-]+$') {
     throw "A versão $Versao só pode ter letras, números, ponto, hífen e sublinhado."
 }
 
-$nome = "AuxiliarDesenvolvimento-$Versao"
+$nome = "FADDA-$Versao"
 $Saida = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Saida)
 $pasta = Join-Path $Saida $nome
 $pacote = Join-Path $Saida "$nome.zip"
@@ -43,7 +43,7 @@ if ($LASTEXITCODE -ne 0) {
     throw "O dotnet publish terminou com o código $LASTEXITCODE."
 }
 
-foreach ($obrigatorio in @('AuxiliarDesenvolvimento.App.exe', 'depurador\depurador-java.jar', 'scripts\build-copilot-context.ps1')) {
+foreach ($obrigatorio in @('FADDA.exe', 'depurador\depurador-java.jar', 'scripts\build-copilot-context.ps1')) {
     if (-not (Test-Path -LiteralPath (Join-Path $pasta $obrigatorio) -PathType Leaf)) {
         throw "A publicação não contém $obrigatorio."
     }

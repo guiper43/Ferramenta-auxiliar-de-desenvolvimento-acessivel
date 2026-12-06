@@ -19,7 +19,8 @@ public sealed partial class MainWindowViewModel(
     CodigoViewModel codigo,
     DepuracaoViewModel depuracao) : ObservableObject
 {
-    private const string TituloDoAplicativo = "Auxiliar de desenvolvimento acessível";
+    private const string NomeDoAplicativo = "Ferramenta auxiliar de desenvolvimento acessível";
+    private const string SiglaDoAplicativo = "FADDA";
     private static readonly TimeSpan PrazoDoFechamento = TimeSpan.FromSeconds(30);
 
     private AmbienteDoRepositorio? ambiente;
@@ -41,7 +42,7 @@ public sealed partial class MainWindowViewModel(
 
     public bool TemRepositorioAberto => RepositorioAberto is not null;
 
-    public string Titulo => RepositorioAberto is { } aberto ? $"{aberto.Nome} - {TituloDoAplicativo}" : TituloDoAplicativo;
+    public string Titulo => RepositorioAberto is { } aberto ? $"{aberto.Nome} - {SiglaDoAplicativo}" : $"{NomeDoAplicativo} ({SiglaDoAplicativo})";
 
     public ObservableCollection<RepositorioItemViewModel> Repositorios { get; } = [];
 

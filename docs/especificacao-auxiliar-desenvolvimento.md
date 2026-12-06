@@ -1,4 +1,4 @@
-# Especificação do auxiliar de desenvolvimento acessível
+# Especificação da Ferramenta auxiliar de desenvolvimento acessível (FADDA)
 
 Especificação funcional e técnica da primeira versão
 

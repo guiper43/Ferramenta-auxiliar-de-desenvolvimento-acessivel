@@ -20,6 +20,9 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
+    <AssemblyName>FADDA</AssemblyName>
+    <Product>Ferramenta auxiliar de desenvolvimento acessível</Product>
+    <AssemblyTitle>Ferramenta auxiliar de desenvolvimento acessível</AssemblyTitle>
   </PropertyGroup>
 
 </Project>

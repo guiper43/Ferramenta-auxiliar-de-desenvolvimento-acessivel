@@ -21,7 +21,8 @@ Cada item traz uma recomendação para o usuário confirmar ou trocar. Em 5 de d
 | D4 | Debug ao sair: só desconectar ou também oferecer terminar a JVM | Incremento 2 | Só desconectar, informando que a aplicação continua em execução |
 | D5 | ContextPath existente: pasta indisponível, OneDrive no modo explícito, pastas com dono divergente ou sem registro | Incremento 3 | Ver seção ContextPath |
 | D6 | Padrão de nomes, conteúdo e local dos logs conforme os `.bat` do Sicredi | Incremento 5 | Aguardar os `.bat`; ver seção Logs |
-| D7 | Caminho fixo da instalação de uso | Incremento 4 | `%LOCALAPPDATA%\Programs\AuxiliarDesenvolvimento`, fora de pastas sincronizadas pelo OneDrive |
+| D7 | Caminho fixo da instalação de uso | Incremento 4 | `%LOCALAPPDATA%\Programs\AuxiliarDesenvolvimento`, fora de pastas sincronizadas pelo OneDrive; com D8, `%LOCALAPPDATA%\Programs\FADDA` |
+| D8 | Alcance da troca do nome para Ferramenta auxiliar de desenvolvimento acessível, sigla FADDA | Renomeação | Título da janela, LEIA-ME, mensagens do atualizador, `FADDA.exe`, pasta padrão `Programs\FADDA` e pacotes `FADDA-<versão>`; projetos, namespaces e pacote Java mantidos |
 
 ## Incremento 1: Build com seleção da ferramenta
 
@@ -148,6 +149,19 @@ Mudanças propostas, sujeitas a D6:
 Questão para D6: se o log deve ficar dentro do repositório para entrar no ContextPath como conteúdo ou evidência, ou fora dele, como os `.bat` costumam fazer.
 
 Recomendação: implementar depois de receber os `.bat`.
+
+## Renomeação para FADDA
+
+Pedido do usuário em 5 de dezembro de 2026: o aplicativo passa a se chamar Ferramenta auxiliar de desenvolvimento acessível, com a sigla FADDA. Feita antes do incremento 5 porque muda a pasta padrão do incremento 4, que o usuário ainda não adotou.
+
+Mudanças:
+
+- Título da janela: “Ferramenta auxiliar de desenvolvimento acessível (FADDA)” na lista de repositórios e “<repositório> - FADDA” com um repositório aberto, para o NVDA ler o nome do repositório primeiro sem repetir o nome longo.
+- Executável `FADDA.exe`, com produto e descrição do arquivo no nome completo. Pacotes `FADDA-<versão>` e pasta padrão `%LOCALAPPDATA%\Programs\FADDA`.
+- `atualizar.ps1` reconhece também a pasta com o `AuxiliarDesenvolvimento.App.exe` das versões anteriores, recusa a atualização com qualquer um dos dois aberto e remove os arquivos do nome antigo mesmo sem manifesto anterior. A mensagem final avisa que atalhos para o executável antigo precisam ser refeitos.
+- `LEIA-ME`, `README` e especificação com o novo nome. Projetos, namespaces, o pacote Java `auxiliar` e o nome do repositório não mudam, porque são nomes técnicos e a troca não muda nada para quem usa.
+
+Testes: `AtualizacaoPortatilTests` para a atualização de uma pasta com o nome antigo, com e sem manifesto, e para a recusa com cada executável aberto.
 
 ## Validação e revisão
 
@@ -341,7 +355,7 @@ NVDA pendente, conforme o roteiro `incremento3-contextpath.html`.
 
 ## Resultados do incremento 4
 
-Situação em 5 de dezembro de 2026: implementado em `feature/ajustes-versao-inicial`, aguardando o aceite do commit. Versão de teste em `artefatos\AuxiliarDesenvolvimento-incremento4-instalacao-fixa`, com o roteiro `artefatos\AuxiliarDesenvolvimento-incremento4-instalacao-fixa-roteiro-de-teste.html`, copiado de `docs/roteiros/incremento4-instalacao-fixa.html`.
+Situação em 5 de dezembro de 2026: commit `5e72eb9` em `feature/ajustes-versao-inicial`. Versão de teste em `artefatos\AuxiliarDesenvolvimento-incremento4-instalacao-fixa`, com o roteiro `artefatos\AuxiliarDesenvolvimento-incremento4-instalacao-fixa-roteiro-de-teste.html`, copiado de `docs/roteiros/incremento4-instalacao-fixa.html`.
 
 D7 aplicada pela recomendação, para confirmação na escuta: pasta fixa `%LOCALAPPDATA%\Programs\AuxiliarDesenvolvimento`, fora do OneDrive. O passo 6 do roteiro pede a opinião do usuário sobre a pasta e sobre um atalho. A cópia única da instalação atual fica com o usuário, pelos passos do `LEIA-ME`, porque a pasta em uso só ele conhece.
 
@@ -371,6 +385,38 @@ Pendente, conforme o roteiro `incremento4-instalacao-fixa.html`.
   - Rodadas 12 a 15, threads `01a2485b-701d-77a2-986a-d18686b8a52d`, `01a24861-a469-72e0-bd60-ca7af8f18b8b`, `01a24865-d51c-79b2-8153-e8b211a1af51` e `01a24869-ff03-77a0-9b8d-80e7dc20be1e`: `LOCALAPPDATA` em unidade indisponível, malformado ou relativo.
   - Rodadas 16 e 17, threads `01a2486f-fcdc-75b3-8270-9bab3d6aefbb` e `01a24875-4d6e-7dc3-9713-01645f2c35f6`: servidor sem compartilhamento, `\\servidor\/` aceito por causa da barra, pergunta e mensagens que sugeriam Enter com `LOCALAPPDATA` inválido.
   - Rodada 18, thread `01a2487a-7137-7630-946b-9f08943435c7`: confirmou as correções. Um achado baixo não adotado: suprimir a sugestão de Enter quando a pasta padrão ainda não existe. Nesse caso o Enter não altera nada e devolve a orientação da primeira cópia, que é a informação útil para quem ainda não migrou; conferir a pasta antes da pergunta acessaria o disco, o que pode demorar com perfil em rede.
+- Gemini Neon e Astra não foram acionados: os achados de cada rodada eram corrigíveis e foram confirmados na rodada seguinte.
+
+## Resultados da renomeação para FADDA
+
+Situação em 5 de dezembro de 2026: implementada em `feature/ajustes-versao-inicial`, aguardando o aceite do commit. Versão de teste em `artefatos\FADDA-renomeacao`, com o roteiro `artefatos\FADDA-renomeacao-roteiro-de-teste.html`, copiado de `docs/roteiros/renomeacao-fadda.html`. O roteiro do incremento 4 recebeu um aviso de substituição: a mudança para a pasta padrão, a atualização só com Enter e a opinião sobre D7 passaram para o roteiro da renomeação.
+
+D8 aplicada pela recomendação, para confirmação na escuta. O passo 5 do roteiro pede a opinião do usuário sobre o título com um repositório aberto, a pronúncia da sigla e a pasta padrão.
+
+Escopo, além do descrito na seção Renomeação para FADDA:
+
+- O `atualizar.ps1` remove por último o `AuxiliarDesenvolvimento.App.exe`, para que uma falha ao remover os outros arquivos do nome antigo o mantenha e a nova tentativa ainda avise sobre os atalhos. O aviso aparece na conclusão, quando o executável antigo existia ou o manifesto anterior o listava, e na interrupção, se ele já tiver sido removido.
+- O `LEIA-ME` separa a volta às versões dos incrementos 3 e 4, que leem o formato 2 e só trocam o executável, da volta às anteriores, que também restauram `dados\repositorios.v1.json`. A atualização manual explica a remoção dos cinco arquivos do nome antigo e a troca dos atalhos.
+- O roteiro da escuta da fase 6 e o contexto para retomar usam os nomes `FADDA-<versão>` e `FADDA.exe`.
+
+### Build e testes automatizados
+
+- `dotnet build AuxiliarDesenvolvimento.slnx -c Release`: 0 avisos e 0 erros.
+- `AuxiliarDesenvolvimento.Aplicacao.Tests`: 195 aprovados.
+- `AuxiliarDesenvolvimento.Infraestrutura.Tests`: 112 aprovados e a mesma falha ambiental dos incrementos anteriores. Os 58 testes de `AtualizacaoPortatilTests` passam; os novos cobrem a atualização de uma pasta com o nome antigo, com e sem manifesto, a recusa com cada executável aberto, a nova tentativa com o manifesto anterior, a retomada sem manifesto após o PDB antigo bloqueado, a interrupção depois de remover o executável antigo e a ausência do aviso numa atualização comum.
+- Teste manual: uma publicação de teste gerou o `FADDA.exe` com descrição e produto no nome completo. Uma cópia de `artefatos\AuxiliarDesenvolvimento-incremento4-instalacao-fixa` foi atualizada pelo pacote novo: 5 arquivos do nome antigo removidos, `dados` preservada, aviso de atalhos exibido, e o `FADDA.exe` abriu com o título “Ferramenta auxiliar de desenvolvimento acessível (FADDA)”.
+
+### NVDA
+
+Pendente, conforme o roteiro `renomeacao-fadda.html`.
+
+### Revisão
+
+- Codex pelo plugin oficial, GPT-6.2-Sol em esforço médio:
+  - Rodada 1, thread `01a248d4-8112-7342-8bf1-2e6b28929769`, revisão completa. Achados corrigidos: volta ao incremento 4 restaurando o cadastro antigo sem necessidade, atualização manual mantendo o executável antigo, nova tentativa sem o aviso de atalhos e caminho antigo na preparação da escuta da fase 6.
+  - Rodada 2, thread `01a248da-dd88-7691-8313-9f3ef447b4fb`. Achados corrigidos: retornos de carro no lugar de `\r` nos caminhos do cadastro no `LEIA-ME`, retomada sem manifesto sem o aviso e nomes antigos no roteiro da fase 6.
+  - Rodadas 3 e 4, threads `01a248e0-73d7-7ac1-850d-9218a89e2144` e `01a248e6-3c78-79c2-b78b-a8a734dce4ec`. Achados corrigidos: aviso perdido quando a cópia do manifesto falha depois da remoção, aviso antes da remoção do executável antigo e teste que não reproduzia a falha. Em vez do registro persistente de migração sugerido na rodada 3, o aviso entra na mensagem de interrupção, sem estado novo a manter.
+  - Rodada 5, thread `01a248ea-a4cd-7f72-be09-be561905604f`: sem achados.
 - Gemini Neon e Astra não foram acionados: os achados de cada rodada eram corrigíveis e foram confirmados na rodada seguinte.
 
 ## Feature adicional planejada: editor de código acessível

@@ -1,4 +1,4 @@
-# Ferramenta auxiliar de desenvolvimento acessível
+# Ferramenta auxiliar de desenvolvimento acessível (FADDA)
 
 Aplicativo nativo e portátil para Windows, voltado a pessoas cegas que desenvolvem software, com foco inicial no ecossistema Java. O projeto prevê operação por teclado e suporte ao leitor de telas NVDA.
 
@@ -21,6 +21,6 @@ Com o SDK .NET 10 e um JDK 21 instalados, gere a pasta portátil e o zip em `art
 .\distribuicao\publicar.ps1
 ```
 
-A versão vem de `git describe` e pode ser informada com `-Versao`. O pacote traz o aplicativo com o runtime incluído, o auxiliar de depuração, o script de sincronização, o `LEIA-ME.txt` e o `atualizar.cmd`. Para atualizar uma pasta em uso, extraia o zip em outra pasta e execute o `atualizar.cmd` informando a pasta em uso. A pasta `dados` é preservada.
+A versão vem de `git describe` e pode ser informada com `-Versao`. A pasta e o zip se chamam `FADDA-<versão>`. O pacote traz o `FADDA.exe` com o runtime incluído, o auxiliar de depuração, o script de sincronização, o `LEIA-ME.txt` e o `atualizar.cmd`. Para atualizar uma pasta em uso, extraia o zip em outra pasta e execute o `atualizar.cmd` informando a pasta em uso, ou só pressione Enter para atualizar a pasta padrão `%LOCALAPPDATA%\Programs\FADDA`. A pasta `dados` é preservada.
 
 Consulte a [especificação funcional e técnica](docs/especificacao-auxiliar-desenvolvimento.md) para os fluxos de uso, a arquitetura e os critérios de aceite com teclado e NVDA.

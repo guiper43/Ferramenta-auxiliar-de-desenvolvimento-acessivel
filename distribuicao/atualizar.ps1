@@ -8,7 +8,9 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-$nomeDoExecutavel = 'AuxiliarDesenvolvimento.App.exe'
+$nomeDoExecutavel = 'FADDA.exe'
+$nomeDoExecutavelAnterior = 'AuxiliarDesenvolvimento.App.exe'
+$arquivosDoNomeAnterior = @($nomeDoExecutavelAnterior, 'AuxiliarDesenvolvimento.App.dll', 'AuxiliarDesenvolvimento.App.pdb', 'AuxiliarDesenvolvimento.App.deps.json', 'AuxiliarDesenvolvimento.App.runtimeconfig.json')
 $nomeDoManifesto = 'manifesto.txt'
 $nomeDaVersao = 'versao.txt'
 $formatoDoCadastro = 2
@@ -109,7 +111,7 @@ function Read-FormatoDoCadastro([string]$pasta) {
 }
 
 function Confirm-CadastroMaisNovo([long]$formatoInstalado) {
-    $aviso = "O cadastro em $(Join-Path $Destino $caminhoDoCadastro) usa a versão $formatoInstalado do formato, e esta versão do auxiliar só lê até a versão $formatoDoCadastro. Depois da atualização, o auxiliar não vai abrir esse cadastro. Para voltar ao cadastro do formato 1, restaure $caminhoDaCopiaDoFormato1, perdendo as configurações novas."
+    $aviso = "O cadastro em $(Join-Path $Destino $caminhoDoCadastro) usa a versão $formatoInstalado do formato, e esta versão da FADDA só lê até a versão $formatoDoCadastro. Depois da atualização, a FADDA não vai abrir esse cadastro. Para voltar ao cadastro do formato 1, restaure $caminhoDaCopiaDoFormato1, perdendo as configurações novas."
     if ($AceitarCadastroMaisNovo) {
         Write-Output "$aviso A atualização continua porque foi executada com -AceitarCadastroMaisNovo."
         return
@@ -174,8 +176,9 @@ function Test-ArquivoBloqueado([string]$caminho) {
     }
 }
 
-function Test-AuxiliarEmExecucao([string]$pasta) {
+function Test-AplicativoEmExecucao([string]$pasta) {
     return (Test-ArquivoBloqueado (Join-Path $pasta $nomeDoExecutavel)) -or
+        (Test-ArquivoBloqueado (Join-Path $pasta $nomeDoExecutavelAnterior)) -or
         (Test-ArquivoBloqueado (Join-Path $pasta $caminhoDoDepurador))
 }
 
@@ -275,14 +278,14 @@ function Update-ScriptDeSincronizacao([string]$origem, [string]$destino) {
 }
 
 $localAppData = "$env:LOCALAPPDATA".Replace('/', '\')
-$pastaPadrao = if ($localAppData -match '^([A-Za-z]:\\|\\\\(?![?.]\\)[^\\]+\\[^\\]+)') { $localAppData.TrimEnd('\') + '\Programs\AuxiliarDesenvolvimento' } else { $null }
+$pastaPadrao = if ($localAppData -match '^([A-Za-z]:\\|\\\\(?![?.]\\)[^\\]+\\[^\\]+)') { $localAppData.TrimEnd('\') + '\Programs\FADDA' } else { $null }
 $alternativaDaPastaPadrao = if ($pastaPadrao) { ', ou pressione só Enter para usar a pasta padrão' } else { '' }
 $destinoPerguntado = -not $PSBoundParameters.ContainsKey('Destino')
 if ($destinoPerguntado) {
-    $pergunta = if ($pastaPadrao) { "Informe a pasta onde está o auxiliar em uso, ou só pressione Enter para usar a pasta padrão $pastaPadrao" } else { 'Informe a pasta onde está o auxiliar em uso' }
+    $pergunta = if ($pastaPadrao) { "Informe a pasta onde está a FADDA em uso, ou só pressione Enter para usar a pasta padrão $pastaPadrao" } else { 'Informe a pasta onde está a FADDA em uso' }
     $Destino = Read-Host $pergunta
     if ($null -eq $Destino) {
-        Stop-Atualizacao "Nenhuma resposta foi lida. Abra o atualizar.cmd de novo e informe a pasta do auxiliar em uso$alternativaDaPastaPadrao. Nada foi alterado."
+        Stop-Atualizacao "Nenhuma resposta foi lida. Abra o atualizar.cmd de novo e informe a pasta da FADDA em uso$alternativaDaPastaPadrao. Nada foi alterado."
     }
 }
 
@@ -290,11 +293,11 @@ $usaPastaPadrao = $destinoPerguntado -and $Destino.Length -eq 0
 $Destino = "$Destino".Trim().Trim('"').Trim()
 if (-not $Destino -and -not $usaPastaPadrao) {
     if ($destinoPerguntado) {
-        Stop-Atualizacao "A resposta não informou uma pasta. Abra o atualizar.cmd de novo e digite a pasta do auxiliar em uso$alternativaDaPastaPadrao. Nada foi alterado."
+        Stop-Atualizacao "A resposta não informou uma pasta. Abra o atualizar.cmd de novo e digite a pasta da FADDA em uso$alternativaDaPastaPadrao. Nada foi alterado."
     }
 
     $alternativaSemDestino = if ($pastaPadrao) { ', ou execute sem -Destino e pressione Enter na pergunta para usar a pasta padrão' } else { '' }
-    Stop-Atualizacao "O parâmetro -Destino foi informado vazio. Informe a pasta do auxiliar em uso$alternativaSemDestino. Nada foi alterado."
+    Stop-Atualizacao "O parâmetro -Destino foi informado vazio. Informe a pasta da FADDA em uso$alternativaSemDestino. Nada foi alterado."
 }
 
 if ($usaPastaPadrao) {
@@ -303,14 +306,14 @@ if ($usaPastaPadrao) {
     }
 
     if (-not $pastaPadrao) {
-        Stop-Atualizacao "Nenhuma pasta foi informada, e a pasta padrão não pôde ser identificada porque a variável LOCALAPPDATA não contém um caminho completo: $env:LOCALAPPDATA. Abra o atualizar.cmd de novo e digite a pasta do auxiliar em uso. Nada foi alterado."
+        Stop-Atualizacao "Nenhuma pasta foi informada, e a pasta padrão não pôde ser identificada porque a variável LOCALAPPDATA não contém um caminho completo: $env:LOCALAPPDATA. Abra o atualizar.cmd de novo e digite a pasta da FADDA em uso. Nada foi alterado."
     }
 
     $Destino = $pastaPadrao
     Write-Output "Usando a pasta padrão $pastaPadrao."
 }
 
-$orientacaoDaPastaPadrao = if ($usaPastaPadrao) { ' Na primeira vez, copie para a pasta padrão a pasta do auxiliar em uso, como explica o LEIA-ME, ou informe a pasta em uso ao executar a atualização.' } else { '' }
+$orientacaoDaPastaPadrao = if ($usaPastaPadrao) { ' Na primeira vez, copie para a pasta padrão a pasta da FADDA em uso, como explica o LEIA-ME, ou informe a pasta em uso ao executar a atualização.' } else { '' }
 try {
     $Destino = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Destino)
 }
@@ -333,12 +336,13 @@ if ((Test-PastaContida $origem $Destino) -or (Test-PastaContida $Destino $origem
     Stop-Atualizacao 'A pasta da nova versão e a pasta em uso precisam ser diferentes, e uma não pode estar dentro da outra. Nada foi alterado.'
 }
 
-if (-not (Test-Path -LiteralPath (Join-Path $Destino $nomeDoExecutavel) -PathType Leaf)) {
-    Stop-Atualizacao "A pasta $Destino não contém o $nomeDoExecutavel. Informe a pasta do auxiliar em uso.$orientacaoDaPastaPadrao Nada foi alterado."
+$temONomeAnterior = Test-Path -LiteralPath (Join-Path $Destino $nomeDoExecutavelAnterior) -PathType Leaf
+if (-not $temONomeAnterior -and -not (Test-Path -LiteralPath (Join-Path $Destino $nomeDoExecutavel) -PathType Leaf)) {
+    Stop-Atualizacao "A pasta $Destino não contém o $nomeDoExecutavel nem o $nomeDoExecutavelAnterior das versões anteriores. Informe a pasta da FADDA em uso.$orientacaoDaPastaPadrao Nada foi alterado."
 }
 
-if (Test-AuxiliarEmExecucao $Destino) {
-    Stop-Atualizacao "O auxiliar ou o depurador dele está aberto a partir de $Destino. Feche o aplicativo e execute a atualização de novo. Nada foi alterado."
+if (Test-AplicativoEmExecucao $Destino) {
+    Stop-Atualizacao "A FADDA ou o depurador está aberto a partir de $Destino. Feche a FADDA e execute a atualização de novo. Nada foi alterado."
 }
 
 try {
@@ -375,7 +379,8 @@ foreach ($arquivo in Get-ChildItem -LiteralPath $origem -Recurse -File -Force) {
     }
 }
 
-$obsoletos = @($manifestoAnterior | Where-Object { -not $entradasNovas.Contains($_) -and $arquivosDoScript -notcontains $_ })
+$obsoletos = @(@($manifestoAnterior) + $arquivosDoNomeAnterior | Where-Object { -not $entradasNovas.Contains($_) -and $arquivosDoScript -notcontains $_ } | Sort-Object -Unique)
+$obsoletos = @($obsoletos | Where-Object { $_ -ne $nomeDoExecutavelAnterior }) + @($obsoletos | Where-Object { $_ -eq $nomeDoExecutavelAnterior })
 foreach ($entrada in @($manifestoNovo) + $obsoletos + $arquivosDoScript + @($nomeDoManifesto)) {
     $conflito = Find-ConflitoNoCaminho $Destino $entrada
     if ($conflito) {
@@ -390,6 +395,7 @@ if ($null -ne $formatoInstalado -and $formatoInstalado -gt $formatoDoCadastro) {
 
 $versaoAnterior = Read-VersaoDoPacote $Destino
 $versaoNova = Read-VersaoDoPacote $origem
+$avisoDosAtalhos = if ($temONomeAnterior -or $manifestoAnterior -contains $nomeDoExecutavelAnterior) { " O executável agora se chama $nomeDoExecutavel. Atalhos para o $nomeDoExecutavelAnterior precisam ser refeitos." } else { '' }
 
 try {
     $copiados = 0
@@ -417,9 +423,13 @@ try {
     $bloqueio.Dispose()
 }
 catch {
-    Stop-Atualizacao "A atualização foi interrompida: $($_.Exception.Message) A pasta dados não foi alterada. Corrija o problema e execute a atualização de novo para concluir."
+    $avisoDaInterrupcao = if (-not (Test-Path -LiteralPath (Join-Path $Destino $nomeDoExecutavelAnterior))) { $avisoDosAtalhos } else { '' }
+    Stop-Atualizacao "A atualização foi interrompida: $($_.Exception.Message) A pasta dados não foi alterada. Corrija o problema e execute a atualização de novo para concluir.$avisoDaInterrupcao"
 }
 
-Write-Output "Auxiliar atualizado da versão $versaoAnterior para a versão $versaoNova em $Destino."
+Write-Output "FADDA atualizada da versão $versaoAnterior para a versão $versaoNova em $Destino."
 Write-Output "$copiados arquivos copiados e $removidos arquivos obsoletos removidos. A pasta dados foi preservada."
 Write-Output $situacaoDoScript
+if ($avisoDosAtalhos) {
+    Write-Output $avisoDosAtalhos.Trim()
+}
