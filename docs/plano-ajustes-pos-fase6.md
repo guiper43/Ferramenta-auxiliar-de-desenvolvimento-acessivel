@@ -1,6 +1,6 @@
 # Plano dos ajustes para a versão inicial após a fase 6
 
-Plano de 5 de dezembro de 2026, revisado com o Codex (rodada 1). Fonte dos requisitos: `docs/decisoes-pos-fase6.md` da branch `main`, commit `ef07220`. O mapeamento do código foi feito em `origin/feature/distribuicao-portatil` (`0749e30`). Os incrementos 1 e 2 estão implementados; os resultados ficam nas seções [Resultados do incremento 1](#resultados-do-incremento-1) e [Resultados do incremento 2](#resultados-do-incremento-2). Os incrementos 3 a 5 seguem como plano.
+Plano de 5 de dezembro de 2026, revisado com o Codex (rodada 1). Fonte dos requisitos: `docs/decisoes-pos-fase6.md` da branch `main`, commit `ef07220`. O mapeamento do código foi feito em `origin/feature/distribuicao-portatil` (`0749e30`). Os incrementos 1 a 5 e a renomeação para FADDA estão implementados; os resultados ficam nas seções Resultados de cada incremento, ao fim deste plano.
 
 ## Base e entrega
 
@@ -431,7 +431,7 @@ Pendente, conforme o roteiro `renomeacao-fadda.html`.
 
 ## Resultados do incremento 5
 
-Situação em 6 de dezembro de 2026: implementado em `feature/ajustes-versao-inicial`, aguardando o aceite do commit. Versão de teste em `artefatos\FADDA-incremento5-logs`, com o roteiro `artefatos\FADDA-incremento5-logs-roteiro-de-teste.html`, copiado de `docs/roteiros/incremento5-logs.html`.
+Situação em 6 de dezembro de 2026: commit `8e45a12` em `feature/ajustes-versao-inicial`. Versão de teste em `artefatos\FADDA-incremento5-logs`, com o roteiro `artefatos\FADDA-incremento5-logs-roteiro-de-teste.html`, copiado de `docs/roteiros/incremento5-logs.html`.
 
 D6 aplicada como descrito na decisão de 6 de dezembro, para confirmação na escuta. O passo 6 do roteiro pergunta se o `latest-gradle-build.txt` deve ser ignorado localmente no Git.
 
