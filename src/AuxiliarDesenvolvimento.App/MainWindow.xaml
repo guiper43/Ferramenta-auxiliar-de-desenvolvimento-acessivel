@@ -151,6 +151,7 @@
                             <Button Content="{Binding Execucoes.AcoesDeBuild[5].Conteudo}" Command="{Binding Execucoes.ExecutarBuildCommand}" CommandParameter="{Binding Execucoes.AcoesDeBuild[5].Acao}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.Name="{Binding Execucoes.AcoesDeBuild[5].NomeAcessivel}" AutomationProperties.HelpText="{Binding Execucoes.AcoesDeBuild[5].Ajuda}" />
                             <Button x:Name="BotaoCancelarBuild" Content="Ca_ncelar build" Visibility="{Binding Execucoes.BuildEmExecucao, Converter={StaticResource VisivelSeVerdadeiro}}" Command="{Binding Execucoes.CancelarBuildCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" />
                             <Button Content="Ver lo_g do build" Command="{Binding Execucoes.VerLogDoBuildCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" />
+                            <Button Content="Configurar _pasta de logs" Command="{Binding Execucoes.ConfigurarPastaDeLogsCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Escolhe a pasta, fora do repositório, onde cada build grava um arquivo de log. O último log também fica no repositório, em copilot-build-evidence\latest-gradle-build.txt." />
                         </WrapPanel>
 
                         <Label Grid.Row="2" Grid.Column="0" Content="Situação do build:" Target="{Binding ElementName=CampoSituacaoDoBuild}" />

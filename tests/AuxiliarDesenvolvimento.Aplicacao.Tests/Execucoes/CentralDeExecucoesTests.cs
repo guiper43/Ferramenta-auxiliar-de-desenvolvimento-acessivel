@@ -11,6 +11,7 @@ public sealed class CentralDeExecucoesTests : IDisposable
     private readonly GitSimulado git = new();
     private readonly ProcessoControlado build = new();
     private readonly ProcessoControlado sincronizacao = new();
+    private readonly CaminhosFisicosSimulados caminhosFisicos = new();
     private readonly string script = Path.Combine(Path.GetTempPath(), $"script-{Guid.NewGuid():N}.ps1");
     private readonly CentralDeExecucoes central;
 
@@ -33,7 +34,7 @@ public sealed class CentralDeExecucoesTests : IDisposable
     }
 
     private CentralDeExecucoes CriarCentral(string? pastaDoOneDrive) =>
-        new(build, sincronizacao, git, new PublicacaoDoContextPath(pastaDoOneDrive));
+        new(build, sincronizacao, git, new PublicacaoDoContextPath(pastaDoOneDrive), caminhosFisicos);
 
     private Repositorio Repositorio(FerramentaDeBuild? ferramenta = null) =>
         new(Guid.NewGuid(), "servico", raiz, ferramenta, ConfiguracaoDeDebug.Padrao);
@@ -46,7 +47,90 @@ public sealed class CentralDeExecucoesTests : IDisposable
         var resultado = await tarefa;
 
         Assert.Equal("gradlew.bat --console=plain test", build.UltimoComando!.Texto);
-        Assert.Equal("Sucesso: test de servico.", resultado.Mensagem);
+        Assert.StartsWith("Sucesso: test de servico. Log gravado em", resultado.Mensagem);
+    }
+
+    [Fact]
+    public async Task GravaOUltimoLogNoRepositorioEUmArquivoNoHistorico()
+    {
+        var historico = Path.Combine(raiz + "-logs", "historico");
+        try
+        {
+            var tarefa = central.ExecutarBuildAsync(Repositorio() with { PastaDeLogs = historico }, FerramentaDeBuild.Gradle, AcaoDeBuild.Construir);
+            build.Escrever("> Task :build");
+            build.Escrever("aviso no compilador", daSaidaDeErro: true);
+            build.Terminar(ResultadoDoProcesso.Encerrado(0));
+            var resultado = await tarefa;
+
+            var ultimo = File.ReadAllText(Path.Combine(raiz, LogDeBuild.UltimoNoRepositorio));
+            var arquivoDoHistorico = Assert.Single(Directory.GetFiles(historico));
+            Assert.Equal(ultimo, File.ReadAllText(arquivoDoHistorico));
+            Assert.Contains("Comando: gradlew.bat --console=plain build", ultimo);
+            Assert.Contains("Resultado: Sucesso: build de servico.", ultimo);
+            Assert.Contains("> Task :build" + Environment.NewLine + "[erro] aviso no compilador", ultimo);
+            Assert.Matches(@"^\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}-servico\.txt$", Path.GetFileName(arquivoDoHistorico));
+            Assert.Equal(
+                $"Sucesso: build de servico. Log gravado em {LogDeBuild.UltimoNoRepositorio}. Histórico gravado como {Path.GetFileName(arquivoDoHistorico)}.",
+                resultado.Mensagem);
+            Assert.Equal(resultado.Valor!.MensagemDoLog, resultado.Mensagem["Sucesso: build de servico. ".Length..]);
+            Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(Path.Combine(raiz, LogDeBuild.UltimoNoRepositorio))!, "*.tmp"));
+        }
+        finally
+        {
+            Directory.Delete(raiz + "-logs", recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task GravaOLogDoBuildCanceladoESemPastaDeLogsAvisaSobreOHistorico()
+    {
+        var repositorio = Repositorio();
+        var tarefa = central.ExecutarBuildAsync(repositorio, FerramentaDeBuild.Gradle, AcaoDeBuild.Testar);
+        central.Cancelar(repositorio.Id, TipoDeExecucao.Build);
+        var resultado = await tarefa;
+
+        Assert.Equal(SituacaoDaExecucao.Cancelada, resultado.Valor!.Resumo.Situacao);
+        Assert.Contains($"Resultado: {resultado.Valor.Resumo.MensagemFinal}", File.ReadAllText(Path.Combine(raiz, LogDeBuild.UltimoNoRepositorio)));
+        Assert.EndsWith("Histórico não gravado: configure a pasta de logs.", resultado.Mensagem);
+    }
+
+    [Fact]
+    public async Task NaoGravaOHistoricoDentroDeOutroRepositorioCadastrado()
+    {
+        var outro = new Repositorio(Guid.NewGuid(), "outro", raiz + "-outro", null, ConfiguracaoDeDebug.Padrao);
+        var historico = Path.Combine(outro.CaminhoLocal, "logs");
+        var repositorio = Repositorio() with { PastaDeLogs = historico };
+
+        var tarefa = central.ExecutarBuildAsync(repositorio, FerramentaDeBuild.Gradle, AcaoDeBuild.Construir, cadastrados: () => [repositorio, outro]);
+        build.Terminar(ResultadoDoProcesso.Encerrado(0));
+        var resultado = await tarefa;
+
+        Assert.True(resultado.Sucesso);
+        Assert.Contains($"Não foi possível gravar o histórico em {historico}: a pasta fica dentro de outro, outro repositório cadastrado.", resultado.Mensagem);
+        Assert.False(Directory.Exists(historico));
+    }
+
+    [Fact]
+    public async Task FalhaAoGravarOHistoricoNaoMudaOResultadoDoBuild()
+    {
+        var ocupado = raiz + "-arquivo";
+        File.WriteAllText(ocupado, string.Empty);
+        try
+        {
+            var tarefa = central.ExecutarBuildAsync(Repositorio() with { PastaDeLogs = ocupado }, FerramentaDeBuild.Gradle, AcaoDeBuild.Construir);
+            build.Terminar(ResultadoDoProcesso.Encerrado(1));
+            var resultado = await tarefa;
+
+            Assert.True(resultado.Sucesso);
+            Assert.Equal(SituacaoDaExecucao.Falhou, resultado.Valor!.Resumo.Situacao);
+            Assert.Contains($"Log gravado em {LogDeBuild.UltimoNoRepositorio}.", resultado.Mensagem);
+            Assert.Contains($"Não foi possível gravar o histórico em {ocupado}:", resultado.Mensagem);
+            Assert.EndsWith("Use Configurar pasta de logs para escolher outra pasta.", resultado.Mensagem);
+        }
+        finally
+        {
+            File.Delete(ocupado);
+        }
     }
 
     [Fact]
@@ -60,14 +144,118 @@ public sealed class CentralDeExecucoesTests : IDisposable
     }
 
     [Fact]
-    public async Task RecusaQuandoOWrapperDaFerramentaSumiu()
+    public async Task RecusaQuandoOWrapperDaFerramentaSumiuEGravaOLogDaFalha()
     {
+        var ultimo = Path.Combine(raiz, LogDeBuild.UltimoNoRepositorio);
+        Directory.CreateDirectory(Path.GetDirectoryName(ultimo)!);
+        File.WriteAllText(ultimo, "Resultado: Sucesso: build anterior.");
         File.Delete(Path.Combine(raiz, ComandosDeBuild.WrapperDoGradle));
 
         var resultado = await central.ExecutarBuildAsync(Repositorio(), FerramentaDeBuild.Gradle, AcaoDeBuild.Construir);
 
         Assert.False(resultado.Sucesso);
         Assert.Contains("gradlew.bat não foi encontrado", resultado.Mensagem);
+        Assert.Contains($"Log gravado em {LogDeBuild.UltimoNoRepositorio}.", resultado.Mensagem);
+        Assert.Equal(0, build.Chamadas);
+        Assert.Equal(SituacaoDaExecucao.FalhaAoIniciar, resultado.Valor!.Resumo.Situacao);
+        Assert.Contains("Resultado: O gradlew.bat não foi encontrado", File.ReadAllText(ultimo));
+    }
+
+    [Fact]
+    public async Task CancelamentoDuranteAPreparacaoPreservaOUltimoLog()
+    {
+        var repositorio = Repositorio();
+        var ultimo = Path.Combine(raiz, LogDeBuild.UltimoNoRepositorio);
+        Directory.CreateDirectory(Path.GetDirectoryName(ultimo)!);
+        File.WriteAllText(ultimo, "build anterior");
+        git.AntesDeObterAsync = _ =>
+        {
+            central.Cancelar(repositorio.Id, TipoDeExecucao.Build);
+            return Task.CompletedTask;
+        };
+
+        var resultado = await central.ExecutarBuildAsync(repositorio, FerramentaDeBuild.Gradle, AcaoDeBuild.Construir);
+
+        Assert.Contains("foi cancelado antes de começar", resultado.Mensagem);
+        Assert.Equal(0, build.Chamadas);
+        Assert.Equal("build anterior", File.ReadAllText(ultimo));
+    }
+
+    [Fact]
+    public async Task OUltimoLogDeUmBuildDuranteASincronizacaoEGravadoAoFimDela()
+    {
+        var repositorio = Repositorio();
+        var ultimo = Path.Combine(raiz, LogDeBuild.UltimoNoRepositorio);
+        var sincronizando = central.SincronizarAsync(repositorio, script, []);
+        Assert.True(SpinWait.SpinUntil(() => sincronizacao.Chamadas == 1, TimeSpan.FromSeconds(10)));
+        var construindo = central.ExecutarBuildAsync(repositorio, FerramentaDeBuild.Gradle, AcaoDeBuild.Construir);
+        build.Terminar(ResultadoDoProcesso.Encerrado(0));
+        var construido = await construindo;
+
+        Assert.Contains($"O {LogDeBuild.UltimoNoRepositorio} será atualizado ao fim da sincronização em andamento.", construido.Mensagem);
+        Assert.False(File.Exists(ultimo));
+
+        sincronizacao.Terminar(ResultadoDoProcesso.Encerrado(0));
+        var sincronizado = await sincronizando;
+
+        Assert.EndsWith($"Build concluído durante a sincronização: Log gravado em {LogDeBuild.UltimoNoRepositorio}.", sincronizado.Mensagem);
+        Assert.Contains("Resultado: Sucesso: build de servico.", File.ReadAllText(ultimo));
+        Assert.Equal($"Log gravado em {LogDeBuild.UltimoNoRepositorio}. Histórico não gravado: configure a pasta de logs.", construido.Valor!.MensagemDoLog);
+    }
+
+    [Fact]
+    public async Task CancelarASincronizacaoQueAguardaAGravacaoDoLogPreservaASincronizacaoAnterior()
+    {
+        var repositorio = Repositorio();
+        var primeira = central.SincronizarAsync(repositorio, script, []);
+        sincronizacao.Terminar(ResultadoDoProcesso.Encerrado(0));
+        var anterior = (await primeira).Valor!;
+        caminhosFisicos.Consultado.Reset();
+        using var bloqueio = new ManualResetEventSlim();
+        caminhosFisicos.Bloqueio = bloqueio;
+        var construindo = central.ExecutarBuildAsync(repositorio, FerramentaDeBuild.Gradle, AcaoDeBuild.Construir);
+        var cadastrados = new CadastradosObservados();
+        Resultado<Execucao> cancelada;
+        try
+        {
+            build.Terminar(ResultadoDoProcesso.Encerrado(0));
+            Assert.True(caminhosFisicos.Consultado.Wait(TimeSpan.FromSeconds(10)));
+            var contexto = new ContextoControlado();
+            var contextoAnterior = SynchronizationContext.Current;
+            SynchronizationContext.SetSynchronizationContext(contexto);
+            Task<Resultado<Execucao>> sincronizando;
+            try
+            {
+                sincronizando = central.SincronizarAsync(repositorio, script, cadastrados);
+            }
+            finally
+            {
+                SynchronizationContext.SetSynchronizationContext(contextoAnterior);
+            }
+
+            Assert.True(cadastrados.Consultados.Wait(TimeSpan.FromSeconds(10)));
+            cadastrados.Liberacao.Set();
+            contexto.ExecutarProxima();
+            Assert.False(sincronizando.IsCompleted);
+            central.Cancelar(repositorio.Id, TipoDeExecucao.Sincronizacao);
+            while (!sincronizando.IsCompleted)
+            {
+                contexto.ExecutarProxima();
+            }
+
+            cancelada = await sincronizando;
+        }
+        finally
+        {
+            cadastrados.Liberacao.Set();
+            bloqueio.Set();
+            await construindo;
+        }
+
+        Assert.Equal($"A sincronização de servico foi cancelada antes de começar.", cancelada.Mensagem);
+        Assert.Equal(1, sincronizacao.Chamadas);
+        Assert.Same(anterior, central.Obter(repositorio.Id, TipoDeExecucao.Sincronizacao));
+        Assert.True(File.Exists(Path.Combine(raiz, LogDeBuild.UltimoNoRepositorio)));
     }
 
     [Fact]
@@ -376,6 +564,48 @@ public sealed class CentralDeExecucoesTests : IDisposable
         }
     }
 
+    private sealed class ContextoControlado : SynchronizationContext
+    {
+        private readonly System.Collections.Concurrent.BlockingCollection<(SendOrPostCallback Acao, object? Estado)> fila = [];
+
+        public override void Post(SendOrPostCallback d, object? state) => fila.Add((d, state));
+
+        public void ExecutarProxima()
+        {
+            Assert.True(fila.TryTake(out var proxima, TimeSpan.FromSeconds(10)));
+            var anterior = Current;
+            SetSynchronizationContext(this);
+            try
+            {
+                proxima.Acao(proxima.Estado);
+            }
+            finally
+            {
+                SetSynchronizationContext(anterior);
+            }
+        }
+    }
+
+    private sealed class CadastradosObservados : IReadOnlyList<Repositorio>
+    {
+        public ManualResetEventSlim Consultados { get; } = new();
+
+        public ManualResetEventSlim Liberacao { get; } = new();
+
+        public int Count => 0;
+
+        public Repositorio this[int indice] => throw new ArgumentOutOfRangeException(nameof(indice));
+
+        public IEnumerator<Repositorio> GetEnumerator()
+        {
+            Consultados.Set();
+            Liberacao.Wait();
+            return Enumerable.Empty<Repositorio>().GetEnumerator();
+        }
+
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+    }
+
     private sealed class ProcessoControlado : IBuildRunner, IContextPathSynchronizer
     {
         private readonly TaskCompletionSource<ResultadoDoProcesso> termino = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -389,7 +619,7 @@ public sealed class CentralDeExecucoesTests : IDisposable
 
         public ComandoDeBuild? UltimoComando { get; private set; }
 
-        public void Escrever(string texto) => saida!.Report(new LinhaDeSaida(texto, false));
+        public void Escrever(string texto, bool daSaidaDeErro = false) => saida!.Report(new LinhaDeSaida(texto, daSaidaDeErro));
 
         public void Terminar(ResultadoDoProcesso resultado) => termino.TrySetResult(resultado);
 

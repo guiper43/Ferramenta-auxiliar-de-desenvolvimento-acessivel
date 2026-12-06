@@ -83,7 +83,8 @@ public sealed class RepositorioStoreJson(string pastaDeDados, CaminhosPortateis 
                 repositorio.Id == Guid.Empty ||
                 !NomeOriginal.EhValido(repositorio.NomeOriginal) ||
                 string.IsNullOrWhiteSpace(repositorio.CaminhoLocal) ||
-                repositorio.CaminhoDoContextPath is { } contextPath && !Path.IsPathFullyQualified(contextPath)))
+                repositorio.CaminhoDoContextPath is { } contextPath && !Path.IsPathFullyQualified(contextPath) ||
+                repositorio.PastaDeLogs is { } pastaDeLogs && !Path.IsPathFullyQualified(pastaDeLogs)))
         {
             throw new JsonException("O cadastro está incompleto.");
         }

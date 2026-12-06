@@ -10,10 +10,11 @@ public class CadastroDeRepositoriosTests
 
     private readonly RepositorioStoreEmMemoria repositorioStore = new();
     private readonly GitSimulado git = new();
+    private readonly CaminhosFisicosSimulados caminhosFisicos = new();
 
     private async Task<CadastroDeRepositorios> CriarAsync(string? pastaDoOneDrive = OneDrive)
     {
-        var cadastro = new CadastroDeRepositorios(repositorioStore, git, new PublicacaoDoContextPath(pastaDoOneDrive));
+        var cadastro = new CadastroDeRepositorios(repositorioStore, git, new PublicacaoDoContextPath(pastaDoOneDrive), caminhosFisicos);
         await cadastro.CarregarAsync();
         return cadastro;
     }
@@ -24,6 +25,50 @@ public class CadastroDeRepositoriosTests
         var proposta = await cadastro.AnalisarPastaAsync(raiz);
         var adicionado = await cadastro.AdicionarAsync(proposta.Valor!, proposta.Valor!.NomeDetectado!);
         return adicionado.Valor!;
+    }
+
+    [Theory]
+    [InlineData(Raiz)]
+    [InlineData(Raiz + @"\logs")]
+    [InlineData(@"logs")]
+    [InlineData(@"X:\logs")]
+    public async Task RecusaPastaDeLogsDentroDoRepositorioOuSemCaminhoCompleto(string pasta)
+    {
+        caminhosFisicos.Apelidar(@"X:\", Raiz);
+        var cadastro = await CriarAsync();
+        var repositorio = await CadastrarAsync(cadastro);
+
+        var resultado = await cadastro.AlterarPastaDeLogsAsync(repositorio.Id, pasta);
+
+        Assert.False(resultado.Sucesso);
+        Assert.Null(repositorioStore.Salvos.Single().PastaDeLogs);
+    }
+
+    [Fact]
+    public async Task RecusaPastaDeLogsDentroDeOutroRepositorioCadastrado()
+    {
+        var cadastro = await CriarAsync();
+        var repositorio = await CadastrarAsync(cadastro);
+        await CadastrarAsync(cadastro, @"C:\repos\outro", "https://github.com/empresa/outro.git");
+
+        var resultado = await cadastro.AlterarPastaDeLogsAsync(repositorio.Id, @"C:\repos\outro\logs");
+
+        Assert.False(resultado.Sucesso);
+        Assert.StartsWith("Escolha outra pasta de logs, fora de outro:", resultado.Mensagem);
+        Assert.Null(cadastro.Buscar(repositorio.Id)!.PastaDeLogs);
+    }
+
+    [Fact]
+    public async Task SalvaAPastaDeLogsForaDoRepositorio()
+    {
+        var cadastro = await CriarAsync();
+        var repositorio = await CadastrarAsync(cadastro);
+
+        var resultado = await cadastro.AlterarPastaDeLogsAsync(repositorio.Id, Raiz + "-logs");
+
+        Assert.True(resultado.Sucesso);
+        Assert.Equal(Raiz + "-logs", repositorioStore.Salvos.Single().PastaDeLogs);
+        Assert.Equal(Raiz + "-logs", cadastro.Buscar(repositorio.Id)!.PastaDeLogs);
     }
 
     [Fact]

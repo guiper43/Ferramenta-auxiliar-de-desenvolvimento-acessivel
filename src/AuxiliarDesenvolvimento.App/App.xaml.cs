@@ -43,6 +43,7 @@ public partial class App : Application
         colecao.AddSingleton(new CaminhosPortateis(pastaDoAplicativo));
         colecao.AddSingleton<IRepositorioStore>(provedor => new RepositorioStoreJson(pastaDeDados, provedor.GetRequiredService<CaminhosPortateis>()));
         colecao.AddSingleton<IGitRepositoryInfo, GitCli>();
+        colecao.AddSingleton<ICaminhosFisicos, CaminhosFisicosDoWindows>();
         colecao.AddSingleton(new PublicacaoDoContextPath(PastaDoOneDrive.Localizar()));
         colecao.AddSingleton<IScriptDeSincronizacao>(new ScriptDeSincronizacaoNaPasta(pastaDoAplicativo));
         colecao.AddSingleton<CadastroDeRepositorios>();

@@ -20,7 +20,7 @@ Cada item traz uma recomendação para o usuário confirmar ou trocar. Em 5 de d
 | D3 | Foco inicial da confirmação de saída e saída direta sem operações ativas | Incremento 2 | Foco em Cancelar; sem operações ativas, incluindo preparação e finalização, sair sem confirmar |
 | D4 | Debug ao sair: só desconectar ou também oferecer terminar a JVM | Incremento 2 | Só desconectar, informando que a aplicação continua em execução |
 | D5 | ContextPath existente: pasta indisponível, OneDrive no modo explícito, pastas com dono divergente ou sem registro | Incremento 3 | Ver seção ContextPath |
-| D6 | Padrão de nomes, conteúdo e local dos logs conforme os `.bat` do Sicredi | Incremento 5 | Aguardar os `.bat`; ver seção Logs |
+| D6 | Padrão de nomes, conteúdo e local dos logs conforme os `.bat` do Sicredi | Incremento 5 | Último log em `copilot-build-evidence/latest-gradle-build.txt` dentro do repositório, que o script de sincronização indexa como evidência, e histórico com um arquivo por execução na pasta de logs escolhida, fora do repositório; ver seção Logs |
 | D7 | Caminho fixo da instalação de uso | Incremento 4 | `%LOCALAPPDATA%\Programs\AuxiliarDesenvolvimento`, fora de pastas sincronizadas pelo OneDrive; com D8, `%LOCALAPPDATA%\Programs\FADDA` |
 | D8 | Alcance da troca do nome para Ferramenta auxiliar de desenvolvimento acessível, sigla FADDA | Renomeação | Título da janela, LEIA-ME, mensagens do atualizador, `FADDA.exe`, pasta padrão `Programs\FADDA` e pacotes `FADDA-<versão>`; projetos, namespaces e pacote Java mantidos |
 
@@ -149,6 +149,16 @@ Mudanças propostas, sujeitas a D6:
 Questão para D6: se o log deve ficar dentro do repositório para entrar no ContextPath como conteúdo ou evidência, ou fora dele, como os `.bat` costumam fazer.
 
 Recomendação: implementar depois de receber os `.bat`.
+
+Decisão D6 em 6 de dezembro de 2026: sem os `.bat`, o usuário enviou o script de sincronização na versão 3, que só leva ao contexto do Copilot os logs em `copilot-build-evidence/latest-gradle-build.txt` e `gradle-logs/latest.txt`, como a versão 4.0.2 distribuída. O usuário aprovou a recomendação, para confirmação na escuta:
+
+- Ao terminar cada build, inclusive com falha, falha ao iniciar (também sem o wrapper na raiz) ou cancelamento, a FADDA substitui `copilot-build-evidence/latest-gradle-build.txt` na raiz do repositório, por arquivo temporário e troca, depois de confirmar que a pasta `copilot-build-evidence` fica fisicamente dentro do repositório, sem coincidir com a raiz, e que ela não é uma junção ou um link, cujo conteúdo o script ignora. Um caminho completo acima de 259 caracteres, que o script não lê, também é recusado, com a orientação de mover o repositório. As verificações e gravações em disco rodam fora da thread da interface. O nome é o que o script indexa, também para Maven.
+- Durante a sincronização do mesmo repositório, o script lê esse arquivo em etapas e aborta se ele mudar. Por isso, um build que termina durante a sincronização guarda o conteúdo e a própria sincronização o grava ao terminar, inclusive cancelada; a mensagem do build avisa o adiamento, a da sincronização informa a gravação e a situação do build passa a mostrar o resultado.
+- A mesma gravação cria na pasta de logs um arquivo `<aaaa-MM-dd_HH-mm-ss>-<nome-original>.txt`, que começa pela data para ordenar por horário e nunca coincidir com um nome reservado do Windows, com o nome original limitado a 100 caracteres, escrito em temporário e movido sem sobrescrever, com sufixo `-2`, `-3` quando o nome já existe. A pasta de logs fica fora do repositório, para que o histórico não apareça no Git nem no ContextPath; a verificação compara também o caminho físico informado pelo Windows (`GetFinalPathNameByHandle`, no ancestral existente mais próximo), que cobre junções, links, unidades do `subst` e nomes curtos, ao configurar e a cada gravação. Se o Windows não informar o caminho físico, a pasta é recusada. Ao configurar e a cada gravação, a pasta também é recusada dentro de outro repositório cadastrado, cuja sincronização levaria o histórico; uma pasta em outro repositório Git não cadastrado fica por conta do usuário, para não consultar o Git a cada build.
+- No primeiro build sem pasta de logs, a FADDA pede a pasta. Cancelar a escolha não inicia o build e informa o motivo. O fechamento do repositório aguarda a gravação da pasta escolhida e informa uma falha dela, como faz com o ContextPath. O botão Configurar pasta de logs troca a pasta depois. A pasta é conferida ao gravar: se faltar, é criada; se a gravação falhar, o resultado do build não muda e a mensagem orienta a configurar outra pasta.
+- O arquivo traz repositório, pasta, ação, comando, início, término, resultado final e a saída, com as linhas da saída de erro marcadas com `[erro]`. Como o script ignora arquivos acima de 20 MiB, o `latest-gradle-build.txt` fica limitado a 16 MiB: acima disso, guarda o cabeçalho e o final da saída, com um aviso de quantas linhas iniciais foram omitidas (se a última linha sozinha passar do limite, fica o final dela, marcado como cortado) e, só nesse caso, o resultado encurtado a 4000 caracteres; o arquivo do histórico, gravado linha a linha, fica integral. Um build cancelado ainda na preparação, antes de registrar a execução (por exemplo, ao fechar o repositório enquanto o Git confere a raiz), não grava log: o `latest-gradle-build.txt` continua descrevendo o último build que chegou a ser executado ou que falhou ao iniciar.
+- A mensagem final informa o resultado do build e, em seguida, o da gravação dos logs, numa só notificação para que um anúncio não interrompa o outro.
+- Questões para a escuta: o `latest-gradle-build.txt` aparece como arquivo não rastreado no Git; se a FADDA deve ignorá-lo localmente ou se o repositório já o ignora.
 
 ## Renomeação para FADDA
 
@@ -417,6 +427,41 @@ Pendente, conforme o roteiro `renomeacao-fadda.html`.
   - Rodada 2, thread `01a248da-dd88-7691-8313-9f3ef447b4fb`. Achados corrigidos: retornos de carro no lugar de `\r` nos caminhos do cadastro no `LEIA-ME`, retomada sem manifesto sem o aviso e nomes antigos no roteiro da fase 6.
   - Rodadas 3 e 4, threads `01a248e0-73d7-7ac1-850d-9218a89e2144` e `01a248e6-3c78-79c2-b78b-a8a734dce4ec`. Achados corrigidos: aviso perdido quando a cópia do manifesto falha depois da remoção, aviso antes da remoção do executável antigo e teste que não reproduzia a falha. Em vez do registro persistente de migração sugerido na rodada 3, o aviso entra na mensagem de interrupção, sem estado novo a manter.
   - Rodada 5, thread `01a248ea-a4cd-7f72-be09-be561905604f`: sem achados.
+- Gemini Neon e Astra não foram acionados: os achados de cada rodada eram corrigíveis e foram confirmados na rodada seguinte.
+
+## Resultados do incremento 5
+
+Situação em 6 de dezembro de 2026: implementado em `feature/ajustes-versao-inicial`, aguardando o aceite do commit. Versão de teste em `artefatos\FADDA-incremento5-logs`, com o roteiro `artefatos\FADDA-incremento5-logs-roteiro-de-teste.html`, copiado de `docs/roteiros/incremento5-logs.html`.
+
+D6 aplicada como descrito na decisão de 6 de dezembro, para confirmação na escuta. O passo 6 do roteiro pergunta se o `latest-gradle-build.txt` deve ser ignorado localmente no Git.
+
+Escopo:
+
+- `LogDeBuild` reúne o nome do arquivo no histórico, o conteúdo, a recusa da pasta de logs e as duas gravações. A cópia no repositório fica limitada a 16 MiB, abaixo do limite de 20 MiB do script, mantendo o cabeçalho e o final da saída; o histórico é gravado linha a linha, sem montar o texto inteiro em memória. A gravação no repositório recusa uma pasta de evidências que seja junção ou link e um caminho acima de 259 caracteres, que o script ignoraria. `ICaminhosFisicos`, implementado por `CaminhosFisicosDoWindows`, informa o caminho físico pelo `GetFinalPathNameByHandle`.
+- `CentralDeExecucoes` grava os logs ao fim do build e coordena a evidência com a sincronização do mesmo repositório por um semáforo curto e uma marca de publicação. A sincronização cancelada enquanto espera a gravação não chega a se registrar e não fica pendente durante o fechamento.
+- `CadastroDeRepositorios.AlterarPastaDeLogsAsync` recusa caminho incompleto e pasta dentro do repositório ou de outro repositório cadastrado, que também é conferido a cada gravação do histórico; o cadastro em disco também recusa uma `PastaDeLogs` incompleta.
+- Interface: botão Configurar pasta de logs (Alt+P), pedido da pasta no primeiro build ou teste de classe, situação do build com o resultado dos logs e a pasta configurada, e fechamento que aguarda a gravação da pasta.
+
+### Build e testes automatizados
+
+- `dotnet build AuxiliarDesenvolvimento.slnx -c Release`: 0 avisos e 0 erros.
+- `AuxiliarDesenvolvimento.Aplicacao.Tests`: 224 aprovados. Os novos cobrem o conteúdo, o limite da cópia no repositório (linhas omitidas, última linha cortada, resultado encurtado só quando necessário) e o nome dos arquivos, a junção real em `copilot-build-evidence`, o caminho longo, a pasta dentro de outro cadastro, a numeração sem sobrescrever, a recusa por caminho físico e indeterminado, a pasta de evidências fora do repositório ou na raiz, o build com falha ao iniciar, cancelado e durante a sincronização, o cancelamento na preparação e o da sincronização que aguarda a gravação.
+- `AuxiliarDesenvolvimento.Infraestrutura.Tests`: 117 aprovados e a mesma falha ambiental dos incrementos anteriores. Os novos de `CaminhosFisicosDoWindowsTests` usam junção com link relativo e unidade do `subst`. Junções e unidades do `subst` com destino acima de 260 caracteres não foram testadas porque o Windows recusa criá-las ou abri-las.
+
+### NVDA
+
+Pendente, conforme o roteiro `incremento5-logs.html`.
+
+### Revisão
+
+- Codex pelo plugin oficial, GPT-6.2-Sol em esforço médio, 29 rodadas, da thread `01a24961-2588-7723-b558-f574de05fde4` (rodada 1) à `01a24a1f-18e1-7683-b3d2-8e64b70cb547` (rodada 29). Achados corrigidos, em resumo:
+  - Rodadas 1 a 3: primeiro build depois do fechamento, build trocando a evidência durante a sincronização, evidência antiga quando falta o wrapper, histórico dentro do repositório, arquivo incompleto com nome definitivo, JSON inválido em teste, link relativo sob junção, resultado da configuração perdido no fechamento, situação desatualizada depois da sincronização e gravações concorrentes da pasta.
+  - Rodadas 4 a 8: nomes curtos 8.3, unidade alternativa e caminho físico longo, levando à resolução pelo Windows; falha da resolução tratada como recusa; prefixos `\\?\`; nomes de repositório longos ou reservados, resolvidos com a data no início e o limite de 100 caracteres; junção de `copilot-build-evidence` para fora do repositório.
+  - Rodadas 9 a 13: verificações e gravações fora da thread da interface, evidência apontando para a raiz, caractere de controle no roteiro, histórico lento atrasando a evidência ou a sincronização, ferramenta trocada durante a escolha da pasta e cancelamento na preparação. Na rodada 12, em vez de gravar log de um build que não chegou a ser registrado, o cancelamento na preparação preserva o último log; o Codex aceitou na rodada 13.
+  - Rodadas 14 a 18: sincronização cancelada enquanto aguardava a gravação, que deixou de se registrar e de ficar pendente no fechamento, e o teste correspondente, que passou a usar um `SynchronizationContext` controlado e falha sem a correção.
+  - Rodadas 16 a 27: o script ignora arquivos acima de 20 MiB, levando ao limite de 16 MiB na cópia do repositório, com o resultado encurtado só quando necessário, o final da última linha preservado em bytes UTF-8 e avisos neutros; o histórico passou a ser gravado linha a linha. Rodada 23: junção em `copilot-build-evidence`, cujo conteúdo o script ignora. Rodadas 24 e 25: histórico dentro de outro repositório cadastrado, recusado na configuração e na gravação; uma árvore Git não cadastrada fica por conta do usuário, como o Codex aceitou na rodada 25.
+  - Rodada 28: caminho do último log acima de 259 caracteres, recusado na gravação em vez de bloquear a sincronização; também foi corrigida uma instabilidade antiga no teste do log adiado.
+  - Rodada 29, thread `01a24a1f-18e1-7683-b3d2-8e64b70cb547`: sem achados.
 - Gemini Neon e Astra não foram acionados: os achados de cada rodada eram corrigíveis e foram confirmados na rodada seguinte.
 
 ## Feature adicional planejada: editor de código acessível

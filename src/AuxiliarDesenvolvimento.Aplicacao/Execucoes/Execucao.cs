@@ -54,6 +54,17 @@ public sealed class Execucao(Guid idDoRepositorio, string nomeDoRepositorio, Tip
 
     public string? Comando { get; } = comando;
 
+    public DateTimeOffset Inicio { get; } = DateTimeOffset.Now;
+
+    public DateTimeOffset? Termino { get; private set; }
+
+    private volatile string? logNoRepositorio;
+    private volatile string? logNoHistorico;
+
+    public string? MensagemDoLog => logNoRepositorio is null && logNoHistorico is null
+        ? null
+        : string.Join(" ", new[] { logNoRepositorio, logNoHistorico }.OfType<string>());
+
     public ResumoDaExecucao Resumo => resumo;
 
     public bool EmExecucao => Resumo.Situacao == SituacaoDaExecucao.EmExecucao;
@@ -91,5 +102,13 @@ public sealed class Execucao(Guid idDoRepositorio, string nomeDoRepositorio, Tip
         return true;
     }
 
-    public void Concluir(ResumoDaExecucao final) => resumo = final;
+    public void Concluir(ResumoDaExecucao final)
+    {
+        Termino = DateTimeOffset.Now;
+        resumo = final;
+    }
+
+    public void RegistrarLogNoRepositorio(string mensagem) => logNoRepositorio = mensagem;
+
+    public void RegistrarLogNoHistorico(string mensagem) => logNoHistorico = mensagem;
 }

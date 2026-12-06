@@ -118,7 +118,7 @@ public sealed partial class MainWindowViewModel(
             {
                 if (!ConfirmarFechamento(item.Nome, operacoes, depuracaoAtiva))
                 {
-                    var falhaPendente = execucoes.ConsumirFalhaDaGravacaoDoContextPath() is { } falha ? $" {falha}" : string.Empty;
+                    var falhaPendente = execucoes.ConsumirFalhasDasGravacoes() is { } falha ? $" {falha}" : string.Empty;
                     Informar($"Fechamento cancelado. {item.Nome} continua aberto.{falhaPendente}");
                     return false;
                 }
@@ -127,16 +127,16 @@ public sealed partial class MainWindowViewModel(
             }
 
             var inicio = Stopwatch.StartNew();
-            var encerramentoDoRestante = Task.WhenAll(depuracao.FecharRepositorioAsync(), execucoes.GravacaoDaFerramenta, execucoes.GravacaoDoContextPath);
+            var encerramentoDoRestante = Task.WhenAll(depuracao.FecharRepositorioAsync(), execucoes.GravacaoDaFerramenta, execucoes.GravacaoDaPastaDeLogs, execucoes.GravacaoDoContextPath);
             var resultado = await central.CancelarEAguardarAsync(aberto.IdDoRepositorio, Restante(PrazoDoFechamento - inicio.Elapsed));
             if (resultado.Sucesso)
             {
                 resultado = await AguardarEncerramentoAsync(encerramentoDoRestante, Restante(PrazoDoFechamento - inicio.Elapsed));
             }
 
-            if (execucoes.ConsumirFalhaDaGravacaoDoContextPath() is { } falhaDoContextPath)
+            if (execucoes.ConsumirFalhasDasGravacoes() is { } falhaDaGravacao)
             {
-                resultado = Resultado.Falha(resultado.Sucesso ? falhaDoContextPath : $"{resultado.Mensagem} {falhaDoContextPath}");
+                resultado = Resultado.Falha(resultado.Sucesso ? falhaDaGravacao : $"{resultado.Mensagem} {falhaDaGravacao}");
             }
 
             if (!resultado.Sucesso)

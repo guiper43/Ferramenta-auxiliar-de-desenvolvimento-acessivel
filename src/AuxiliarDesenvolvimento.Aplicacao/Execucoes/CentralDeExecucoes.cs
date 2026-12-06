@@ -22,11 +22,15 @@ public sealed class CentralDeExecucoes(
     IBuildRunner buildRunner,
     IContextPathSynchronizer sincronizador,
     IGitRepositoryInfo git,
-    PublicacaoDoContextPath publicacao)
+    PublicacaoDoContextPath publicacao,
+    ICaminhosFisicos caminhosFisicos)
 {
     private readonly Dictionary<(Guid, TipoDeExecucao), Execucao> execucoes = [];
     private readonly Dictionary<(Guid, TipoDeExecucao), Operacao> operacoes = [];
     private readonly HashSet<Guid> fechando = [];
+    private readonly Dictionary<Guid, SemaphoreSlim> evidencias = [];
+    private readonly HashSet<Guid> publicandoEvidencia = [];
+    private readonly Dictionary<Guid, EvidenciaAdiada> evidenciasAdiadas = [];
     private readonly Lock trava = new();
 
     public bool HaSincronizacaoEmAndamento
@@ -101,7 +105,8 @@ public sealed class CentralDeExecucoes(
         Repositorio repositorio,
         FerramentaDeBuild ferramenta,
         AcaoDeBuild acao,
-        ClasseDeTeste? classe = null)
+        ClasseDeTeste? classe = null,
+        Func<IReadOnlyList<Repositorio>>? cadastrados = null)
     {
         var comando = ComandosDeBuild.Montar(ferramenta, acao, classe);
         var descricao = $"{comando.Descricao} de {repositorio.NomeOriginal}";
@@ -118,16 +123,20 @@ public sealed class CentralDeExecucoes(
                 return Resultado<Execucao>.Falha(PastaNaoEncontrada(repositorio));
             }
 
+            operacao.Token.ThrowIfCancellationRequested();
+            var execucao = Registrar(repositorio, TipoDeExecucao.Build, operacao, descricao, comando.Texto);
             if (!File.Exists(Path.Combine(repositorio.CaminhoLocal, comando.Wrapper)))
             {
-                return Resultado<Execucao>.Falha($"O {comando.Wrapper} não foi encontrado na raiz de {repositorio.NomeOriginal}. Confira se o repositório usa {ferramenta}.");
+                var motivo = $"O {comando.Wrapper} não foi encontrado na raiz de {repositorio.NomeOriginal}. Confira se o repositório usa {ferramenta}.";
+                Concluir(execucao, new ResumoDaExecucao(SituacaoDaExecucao.FalhaAoIniciar, motivo));
+                return Resultado<Execucao>.Falha($"{motivo} {await GravarLogAsync(execucao, repositorio, cadastrados)}", execucao);
             }
 
-            var execucao = Registrar(repositorio, TipoDeExecucao.Build, operacao, descricao, comando.Texto);
-            return await ExecutarEConcluirAsync(
+            var concluido = await ExecutarEConcluirAsync(
                 execucao,
                 () => buildRunner.ExecutarAsync(repositorio.CaminhoLocal, comando, execucao, execucao.TokenDeCancelamento),
                 resultado => InterpretadorDeBuild.Interpretar(execucao.Descricao, resultado, execucao.Linhas));
+            return Resultado<Execucao>.Ok(execucao, $"{concluido.Mensagem} {await GravarLogAsync(execucao, repositorio, cadastrados)}");
         }
         catch (OperationCanceledException) when (operacao.Token.IsCancellationRequested)
         {
@@ -136,6 +145,85 @@ public sealed class CentralDeExecucoes(
         finally
         {
             Liberar(repositorio.Id, TipoDeExecucao.Build, operacao);
+        }
+    }
+
+    private async Task<string> GravarLogAsync(Execucao execucao, Repositorio repositorio, Func<IReadOnlyList<Repositorio>>? cadastrados)
+    {
+        var conteudoNoRepositorio = await Task.Run(() => LogDeBuild.ConteudoNoRepositorio(execucao, repositorio.CaminhoLocal));
+        var evidencia = EvidenciaDe(repositorio.Id);
+        await evidencia.WaitAsync();
+        try
+        {
+            bool adiar;
+            lock (trava)
+            {
+                adiar = publicandoEvidencia.Contains(repositorio.Id);
+                if (adiar)
+                {
+                    evidenciasAdiadas[repositorio.Id] = new EvidenciaAdiada(execucao, repositorio.CaminhoLocal, conteudoNoRepositorio);
+                }
+            }
+
+            execucao.RegistrarLogNoRepositorio(adiar
+                ? $"O {LogDeBuild.UltimoNoRepositorio} será atualizado ao fim da sincronização em andamento."
+                : await Task.Run(() => LogDeBuild.GravarNoRepositorioAsync(repositorio.CaminhoLocal, conteudoNoRepositorio, caminhosFisicos)));
+        }
+        finally
+        {
+            evidencia.Release();
+        }
+
+        var outrosCadastrados = cadastrados?.Invoke().Where(outro => outro.Id != repositorio.Id).ToList();
+        execucao.RegistrarLogNoHistorico(await Task.Run(() => LogDeBuild.GravarNoHistoricoAsync(execucao, repositorio.CaminhoLocal, repositorio.PastaDeLogs, caminhosFisicos, outrosCadastrados)));
+        return execucao.MensagemDoLog!;
+    }
+
+    private async Task<string?> EncerrarPublicacaoDaEvidenciaAsync(Guid idDoRepositorio, SemaphoreSlim evidencia)
+    {
+        lock (trava)
+        {
+            if (!evidenciasAdiadas.ContainsKey(idDoRepositorio))
+            {
+                publicandoEvidencia.Remove(idDoRepositorio);
+                return null;
+            }
+        }
+
+        await evidencia.WaitAsync();
+        try
+        {
+            EvidenciaAdiada? adiada;
+            lock (trava)
+            {
+                publicandoEvidencia.Remove(idDoRepositorio);
+                if (!evidenciasAdiadas.Remove(idDoRepositorio, out adiada))
+                {
+                    return null;
+                }
+            }
+
+            var noRepositorio = await Task.Run(() => LogDeBuild.GravarNoRepositorioAsync(adiada.Raiz, adiada.Conteudo, caminhosFisicos));
+            adiada.Execucao.RegistrarLogNoRepositorio(noRepositorio);
+            return noRepositorio;
+        }
+        finally
+        {
+            evidencia.Release();
+        }
+    }
+
+    private SemaphoreSlim EvidenciaDe(Guid idDoRepositorio)
+    {
+        lock (trava)
+        {
+            if (!evidencias.TryGetValue(idDoRepositorio, out var evidencia))
+            {
+                evidencia = new SemaphoreSlim(1, 1);
+                evidencias[idDoRepositorio] = evidencia;
+            }
+
+            return evidencia;
         }
     }
 
@@ -187,11 +275,34 @@ public sealed class CentralDeExecucoes(
             }
 
             var destino = validado.Valor!;
-            var execucao = Registrar(repositorio, TipoDeExecucao.Sincronizacao, operacao, $"sincronização de {repositorio.NomeOriginal}");
-            return await ExecutarEConcluirAsync(
-                execucao,
-                () => sincronizador.SincronizarAsync(repositorio, caminhoDoScript, destino, execucao, execucao.TokenDeCancelamento),
-                resultado => InterpretadorDeSincronizacao.Interpretar(repositorio.NomeOriginal, resultado, execucao.Linhas));
+            var evidencia = EvidenciaDe(repositorio.Id);
+            lock (trava)
+            {
+                publicandoEvidencia.Add(repositorio.Id);
+            }
+
+            Resultado<Execucao>? sincronizado = null;
+            try
+            {
+                await evidencia.WaitAsync(operacao.Token);
+                evidencia.Release();
+                operacao.Token.ThrowIfCancellationRequested();
+                var execucao = Registrar(repositorio, TipoDeExecucao.Sincronizacao, operacao, $"sincronização de {repositorio.NomeOriginal}");
+                sincronizado = await ExecutarEConcluirAsync(
+                    execucao,
+                    () => sincronizador.SincronizarAsync(repositorio, caminhoDoScript, destino, execucao, execucao.TokenDeCancelamento),
+                    resultado => InterpretadorDeSincronizacao.Interpretar(repositorio.NomeOriginal, resultado, execucao.Linhas));
+            }
+            finally
+            {
+                var adiada = await EncerrarPublicacaoDaEvidenciaAsync(repositorio.Id, evidencia);
+                if (sincronizado is not null && adiada is not null)
+                {
+                    sincronizado = sincronizado with { Mensagem = $"{sincronizado.Mensagem} Build concluído durante a sincronização: {adiada}" };
+                }
+            }
+
+            return sincronizado!;
         }
         catch (OperationCanceledException) when (operacao.Token.IsCancellationRequested)
         {
@@ -369,6 +480,8 @@ public sealed class CentralDeExecucoes(
 
     private static string PastaNaoEncontrada(Repositorio repositorio) =>
         $"A pasta de {repositorio.NomeOriginal} não foi encontrada ou não é um repositório Git. Use Localizar repositório.";
+
+    private sealed record EvidenciaAdiada(Execucao Execucao, string Raiz, string Conteudo);
 
     private sealed class Operacao(string descricao)
     {

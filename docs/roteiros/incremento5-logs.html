@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Teste dos logs de build (incremento 5)</title>
+<style>
+body { font-family: Segoe UI, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+fieldset { margin: 1.5rem 0; padding: 1rem; }
+legend { font-weight: bold; }
+textarea { width: 100%; min-height: 4rem; }
+code { background: #eee; padding: 0 .2rem; }
+</style>
+</head>
+<body>
+<main>
+<h1>Teste dos logs de build (incremento 5)</h1>
+<p>Versão de teste: pasta <code>artefatos\FADDA-incremento5-logs</code> do repositório. Atualize a instalação da pasta padrão com o <code>atualizar.cmd</code> dessa pasta, pressionando só Enter. Para cada passo, marque o resultado e escreva o que o NVDA leu ou o que quer mudar. No fim, use Copiar resultado e cole no chat.</p>
+<p>Decisão D6, aplicada pela recomendação: a cada build, o último log fica dentro do repositório, em <code>copilot-build-evidence\latest-gradle-build.txt</code>, nome que o script de sincronização leva ao ContextPath como evidência, também para Maven. Além disso, cada build cria um arquivo próprio na pasta de logs que você escolher, fora do repositório, sem sobrescrever nenhum.</p>
+
+<form id="roteiro">
+<fieldset>
+<legend>Passo 1: Pedido da pasta no primeiro build</legend>
+<p>Abra no <code>FADDA.exe</code> um repositório que ainda não tem pasta de logs. Na aba Build, desça até o campo Situação do build. Esperado: ele termina com “Pasta de logs: não configurada, será pedida no primeiro build.” Acione um build, por exemplo Executar build. Esperado: abre a escolha de pasta com o título “Pasta do histórico dos logs de build de …, fora do repositório”. Pressione Esc. Esperado: o NVDA anuncia “Build não iniciado: escolha a pasta do histórico dos logs para executar o build de …” e nenhum build começa.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 2: Pasta dentro do repositório é recusada</legend>
+<p>Acione o build de novo e escolha a própria pasta do repositório ou uma pasta dentro dela. Esperado: o NVDA anuncia que a pasta de logs precisa ficar fora do repositório e o build não começa. Se tiver outro repositório cadastrado, repita escolhendo uma pasta dentro dele. Esperado: o NVDA pede uma pasta fora desse outro repositório, porque o histórico entraria no Git e na sincronização dele.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 3: Build com os dois logs</legend>
+<p>Acione o build de novo e escolha ou crie uma pasta fora do repositório, por exemplo <code>Documentos\Logs FADDA</code>. Esperado: o build começa sem outra pergunta. Ao terminar, o NVDA anuncia o resultado do build e, na mesma mensagem, “Log gravado em copilot-build-evidence\latest-gradle-build.txt. Histórico gravado como data_hora-nome-do-repositório.txt.” Abra os dois arquivos no Bloco de Notas. Esperado: começam com repositório, pasta, ação, comando, início, término e resultado, seguidos da saída; as linhas de erro começam com <code>[erro]</code>. Diga se o conteúdo e a ordem servem para você e para o Copilot.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 4: Um arquivo por build, inclusive cancelado</legend>
+<p>Execute outro build e, durante ele, acione Cancelar build. Esperado: o anúncio do cancelamento traz também a gravação do log; na pasta de logs há um arquivo novo, e o anterior continua igual; o <code>latest-gradle-build.txt</code> do repositório passa a mostrar o build cancelado. Confira também que o campo Situação do build mostra a mensagem do log e a pasta de logs.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 5: Trocar a pasta de logs</legend>
+<p>Na aba Build, acione Configurar pasta de logs (Alt+P) e escolha outra pasta fora do repositório. Esperado: o NVDA anuncia “O histórico dos logs de build de … vai ficar em …” e o próximo build grava o arquivo na pasta nova. Com Esc na escolha, o anúncio é “Pasta de logs não alterada.”</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 6: Git e sincronização</legend>
+<p>No repositório, rode <code>git status</code>. Diga se o <code>copilot-build-evidence/latest-gradle-build.txt</code> aparece como arquivo não rastreado, e se prefere que a FADDA o esconda do Git só na sua máquina ou se o repositório deve ignorá-lo no <code>.gitignore</code>. Depois execute Sincronizar codebase e confira se o ContextPath ganhou o log em <code>content\copilot-build-evidence</code> e em <code>evidence\build</code>. Se der, inicie um build e, logo em seguida, Sincronizar codebase, de modo que o build termine antes da sincronização. Esperado: o anúncio do build diz que o <code>latest-gradle-build.txt</code> será atualizado ao fim da sincronização em andamento, e o anúncio do fim da sincronização termina com “Build concluído durante a sincronização: Log gravado em …”.</p>
+</fieldset>
+</form>
+<p><button type="button" id="copiar">Copiar resultado</button></p>
+<p id="situacao" role="status" aria-live="polite"></p>
+</main>
+
+<script>
+const formulario = document.getElementById('roteiro');
+formulario.querySelectorAll('fieldset').forEach((grupo, indice) => {
+  const numero = indice + 1;
+  const resultado = document.createElement('div');
+  resultado.setAttribute('role', 'radiogroup');
+  resultado.setAttribute('aria-label', `Resultado do passo ${numero}`);
+  ['Funcionou', 'Falhou', 'Não testado'].forEach((texto, posicao) => {
+    const rotulo = document.createElement('label');
+    const opcao = document.createElement('input');
+    opcao.type = 'radio';
+    opcao.name = `resultado${numero}`;
+    opcao.value = texto;
+    if (posicao === 2) opcao.checked = true;
+    rotulo.append(opcao, ` ${texto} `);
+    resultado.append(rotulo);
+  });
+  const rotuloDaObservacao = document.createElement('label');
+  rotuloDaObservacao.htmlFor = `observacao${numero}`;
+  rotuloDaObservacao.textContent = `Observação do passo ${numero}`;
+  const observacao = document.createElement('textarea');
+  observacao.id = `observacao${numero}`;
+  grupo.append(resultado, rotuloDaObservacao, observacao);
+});
+
+let copiando = false;
+
+async function copiarResultado() {
+  const linhas = ['Teste dos logs de build (incremento 5)'];
+  formulario.querySelectorAll('fieldset').forEach((grupo, indice) => {
+    const numero = indice + 1;
+    const titulo = grupo.querySelector('legend').textContent;
+    const marcado = grupo.querySelector('input:checked').value;
+    const observacao = grupo.querySelector('textarea').value.trim();
+    linhas.push(`${titulo}: ${marcado}${observacao ? '. ' + observacao : ''}`);
+  });
+  const texto = linhas.join('\n');
+  const situacao = document.getElementById('situacao');
+  document.getElementById('resultado-para-copiar')?.remove();
+  try {
+    await navigator.clipboard.writeText(texto);
+    situacao.textContent = 'Resultado copiado. Cole no chat.';
+    return;
+  } catch {
+  }
+  const area = document.createElement('textarea');
+  area.id = 'resultado-para-copiar';
+  area.value = texto;
+  area.setAttribute('aria-label', 'Resultado para copiar');
+  document.getElementById('copiar').after(area);
+  area.focus();
+  area.select();
+  let copiado = false;
+  try {
+    copiado = document.execCommand('copy');
+  } catch {
+  }
+  if (copiado) {
+    area.remove();
+    document.getElementById('copiar').focus();
+    situacao.textContent = 'Resultado copiado. Cole no chat.';
+  } else {
+    situacao.textContent = 'Não foi possível copiar automaticamente. O resultado está selecionado no campo Resultado para copiar. Pressione Ctrl+C e cole no chat.';
+  }
+}
+
+document.getElementById('copiar').addEventListener('click', async () => {
+  if (copiando) return;
+  copiando = true;
+  try {
+    await copiarResultado();
+  } finally {
+    copiando = false;
+  }
+});
+</script>
+</body>
+</html>

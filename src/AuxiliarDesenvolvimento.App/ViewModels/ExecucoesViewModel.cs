@@ -25,19 +25,30 @@ public sealed partial class ExecucoesViewModel : ObservableObject
     private bool configurandoContextPath;
     private Task<string?> gravacaoDoContextPath = Task.FromResult<string?>(null);
 
+    private Task<string?> gravacaoDaPastaDeLogs = Task.FromResult<string?>(null);
+    private bool configurandoPastaDeLogs;
+
     public Task GravacaoDaFerramenta => gravacaoDaFerramenta;
+
+    public Task GravacaoDaPastaDeLogs => gravacaoDaPastaDeLogs;
 
     public Task GravacaoDoContextPath => gravacaoDoContextPath;
 
-    public string? ConsumirFalhaDaGravacaoDoContextPath()
+    public string? ConsumirFalhasDasGravacoes()
     {
-        if (!gravacaoDoContextPath.IsCompleted)
+        string[] falhas = [.. new[] { Consumir(ref gravacaoDoContextPath), Consumir(ref gravacaoDaPastaDeLogs) }.OfType<string>()];
+        return falhas.Length == 0 ? null : string.Join(" ", falhas);
+    }
+
+    private static string? Consumir(ref Task<string?> gravacao)
+    {
+        if (!gravacao.IsCompleted)
         {
             return null;
         }
 
-        var falha = gravacaoDoContextPath.Result;
-        gravacaoDoContextPath = Task.FromResult<string?>(null);
+        var falha = gravacao.Result;
+        gravacao = Task.FromResult<string?>(null);
         return falha;
     }
 
@@ -114,7 +125,8 @@ public sealed partial class ExecucoesViewModel : ObservableObject
         AjudaDaFerramenta = DescreverAjudaDaFerramenta(repositorio, ferramenta);
         var build = central.Obter(id, TipoDeExecucao.Build);
         var ultimoComando = build?.Comando is { } comando ? $" Comando: {comando}." : string.Empty;
-        SituacaoDoBuild = $"{Descrever(build, "Nenhum build executado nesta sessão.")}{ultimoComando} Ferramenta: {DescreverFerramenta(repositorio, ferramenta)}";
+        var ultimoLog = build?.MensagemDoLog is { } log ? $" {log}" : string.Empty;
+        SituacaoDoBuild = $"{Descrever(build, "Nenhum build executado nesta sessão.")}{ultimoComando}{ultimoLog} Ferramenta: {DescreverFerramenta(repositorio, ferramenta)} Pasta de logs: {repositorio.PastaDeLogs ?? "não configurada, será pedida no primeiro build."}";
         BuildEmExecucao = build?.EmExecucao == true;
         SituacaoDaSincronizacao = $"{Descrever(central.Obter(id, TipoDeExecucao.Sincronizacao), "Sincronização não executada nesta sessão.")} Destino: {DescreverDestino(repositorio)}";
     }
@@ -127,18 +139,112 @@ public sealed partial class ExecucoesViewModel : ObservableObject
             return;
         }
 
-        await ExecutarUmaPorVezAsync(
+        await ExecutarUmaPorVezAsync(repositorio, TipoDeExecucao.Build, async () =>
+        {
+            if (await GarantirPastaDeLogsAsync(repositorio, aberto) is not { } preparado)
+            {
+                return;
+            }
+
+            if (repositorio.PastaDeLogs is null && (escolhasPendentes.ContainsKey(repositorio.Id) || FerramentaSelecionada != ferramenta))
+            {
+                notificador.Informar("A ferramenta de build mudou durante a escolha da pasta de logs. Acione o build de novo.");
+                return;
+            }
+
+            await (acao == AcaoDeBuild.TestarClasse
+                ? TestarClasseAsync(preparado, aberto)
+                : IniciarBuildAsync(preparado, ferramenta, acao.Value));
+        });
+    }
+
+    private async Task<Repositorio?> GarantirPastaDeLogsAsync(Repositorio repositorio, AmbienteDoRepositorio aberto)
+    {
+        if (repositorio.PastaDeLogs is not null)
+        {
+            return repositorio;
+        }
+
+        var escolhida = await EscolherPastaDeLogsAsync(
             repositorio,
-            TipoDeExecucao.Build,
-            acao == AcaoDeBuild.TestarClasse
-                ? () => TestarClasseAsync(repositorio, aberto)
-                : () => IniciarBuildAsync(repositorio, ferramenta, acao.Value));
+            aberto,
+            $"Build não iniciado: escolha a pasta do histórico dos logs para executar o build de {repositorio.NomeOriginal}.",
+            anunciarSucesso: false);
+        return escolhida ? cadastro.Buscar(repositorio.Id) : null;
+    }
+
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private async Task ConfigurarPastaDeLogsAsync()
+    {
+        if (ambiente is not { Fechando: false } aberto || Selecionado() is not { } repositorio)
+        {
+            return;
+        }
+
+        await EscolherPastaDeLogsAsync(repositorio, aberto, "Pasta de logs não alterada.", anunciarSucesso: true);
+        AtualizarSituacoes();
+    }
+
+    private async Task<bool> EscolherPastaDeLogsAsync(Repositorio repositorio, AmbienteDoRepositorio aberto, string mensagemAoCancelar, bool anunciarSucesso)
+    {
+        if (configurandoPastaDeLogs)
+        {
+            notificador.Informar($"Aguarde terminar a configuração da pasta de logs de {repositorio.NomeOriginal}.");
+            return false;
+        }
+
+        configurandoPastaDeLogs = true;
+        try
+        {
+            return await PedirEGravarPastaDeLogsAsync(repositorio, aberto, mensagemAoCancelar, anunciarSucesso);
+        }
+        finally
+        {
+            configurandoPastaDeLogs = false;
+        }
+    }
+
+    private async Task<bool> PedirEGravarPastaDeLogsAsync(Repositorio repositorio, AmbienteDoRepositorio aberto, string mensagemAoCancelar, bool anunciarSucesso)
+    {
+        if (dialogos.EscolherPasta($"Pasta do histórico dos logs de build de {repositorio.NomeOriginal}, fora do repositório") is not { } pasta)
+        {
+            notificador.Informar(mensagemAoCancelar);
+            return false;
+        }
+
+        if (!ReferenceEquals(ambiente, aberto) || aberto.Fechando)
+        {
+            return false;
+        }
+
+        var gravacao = cadastro.AlterarPastaDeLogsAsync(repositorio.Id, pasta);
+        gravacaoDaPastaDeLogs = FalhaDaGravacaoAsync(gravacao, "Não foi possível salvar a pasta de logs");
+        var falha = await gravacaoDaPastaDeLogs;
+        if (!ReferenceEquals(ambiente, aberto) || aberto.Fechando)
+        {
+            return false;
+        }
+
+        gravacaoDaPastaDeLogs = Task.FromResult<string?>(null);
+        if (falha is not null)
+        {
+            notificador.Informar(falha);
+            return false;
+        }
+
+        AtualizarSituacoes();
+        if (anunciarSucesso)
+        {
+            notificador.Informar((await gravacao).Mensagem);
+        }
+
+        return true;
     }
 
     private async Task IniciarBuildAsync(Repositorio repositorio, FerramentaDeBuild ferramenta, AcaoDeBuild acao, ClasseDeTeste? classe = null)
     {
         notificador.Informar($"Iniciando {ComandosDeBuild.Descrever(ferramenta, acao, classe)} de {repositorio.NomeOriginal}.");
-        await InformarResultadoAsync(() => central.ExecutarBuildAsync(repositorio, ferramenta, acao, classe));
+        await InformarResultadoAsync(() => central.ExecutarBuildAsync(repositorio, ferramenta, acao, classe, () => cadastro.Repositorios));
     }
 
     private async Task ExecutarUmaPorVezAsync(Repositorio repositorio, TipoDeExecucao tipo, Func<Task> operacao)
@@ -238,7 +344,7 @@ public sealed partial class ExecucoesViewModel : ObservableObject
             }
 
             var gravacao = cadastro.ConfigurarContextPathAsync(preparado, escolha.CaminhoExistente);
-            gravacaoDoContextPath = FalhaDaGravacaoAsync(gravacao);
+            gravacaoDoContextPath = FalhaDaGravacaoAsync(gravacao, "Não foi possível salvar a configuração do ContextPath");
             try
             {
                 notificador.Informar((await gravacao).Mensagem);
@@ -252,7 +358,7 @@ public sealed partial class ExecucoesViewModel : ObservableObject
             }
         });
 
-    private static async Task<string?> FalhaDaGravacaoAsync(Task<Resultado> gravacao)
+    private static async Task<string?> FalhaDaGravacaoAsync(Task<Resultado> gravacao, string prefixoDaExcecao)
     {
         try
         {
@@ -261,7 +367,7 @@ public sealed partial class ExecucoesViewModel : ObservableObject
         }
         catch (Exception falha)
         {
-            return $"Não foi possível salvar a configuração do ContextPath: {falha.Message}";
+            return $"{prefixoDaExcecao}: {falha.Message}";
         }
     }
 

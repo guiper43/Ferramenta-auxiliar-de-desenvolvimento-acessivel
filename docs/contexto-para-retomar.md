@@ -1,6 +1,6 @@
 # Contexto para retomar o trabalho
 
-Resumo para continuar o desenvolvimento em outra máquina ou numa sessão nova de agente. Atualizado em 5 de dezembro de 2026, ao fim dos incrementos 1 e 2 dos ajustes pós-fase 6.
+Resumo para continuar o desenvolvimento em outra máquina ou numa sessão nova de agente. Atualizado em 6 de dezembro de 2026, ao fim do incremento 5 dos ajustes pós-fase 6.
 
 ## Onde está o código
 
@@ -13,7 +13,7 @@ As fases são entregues em branches encadeadas. Nenhuma delas foi integrada à `
 | `feature/depurador-java` | Fase 4: processo auxiliar Java com JDI. |
 | `feature/sessao-de-debug` | Fase 5: aba Debug. |
 | `feature/distribuicao-portatil` | Fase 6, itens 1 e 2: publicação portátil e atualização. Contém todas as anteriores. |
-| `feature/ajustes-versao-inicial` | Ajustes pós-fase 6, incrementos 1 e 2: seleção da ferramenta de build e navegação por repositório. É a branch atual de trabalho e contém todas as anteriores. |
+| `feature/ajustes-versao-inicial` | Ajustes pós-fase 6: incrementos 1 a 5 e a renomeação para FADDA. É a branch atual de trabalho e contém todas as anteriores. |
 
 Para continuar, clone o repositório e use a branch dos ajustes:
 
@@ -74,11 +74,12 @@ Detalhes em `docs/plano-ajustes-pos-fase6.md`.
 - Incremento 3, commit `7c59e40`: “Usar ContextPath existente” no cadastro e no diálogo Configurar ContextPath, cadastro no formato 2 com a cópia `repositorios.v1.json`, validação do destino contra outros cadastros e contra o registro de dono do script. Versão de teste em `artefatos\AuxiliarDesenvolvimento-incremento3-contextpath`.
 - Incremento 4: instalação de uso na pasta padrão `%LOCALAPPDATA%\Programs\AuxiliarDesenvolvimento`, sem instalador novo. O `atualizar.cmd` usa essa pasta quando o usuário só pressiona Enter, e o `LEIA-ME` explica a primeira instalação e a mudança única de uma instalação existente. Versão de teste em `artefatos\AuxiliarDesenvolvimento-incremento4-instalacao-fixa`, commit `5e72eb9`.
 - Renomeação: o aplicativo passa a se chamar Ferramenta auxiliar de desenvolvimento acessível, sigla FADDA (D8). `FADDA.exe`, pasta padrão `%LOCALAPPDATA%\Programs\FADDA`, pacotes `FADDA-<versão>`; projetos e namespaces mantidos. Commit `b2994dc`. Versão de teste em `artefatos\FADDA-renomeacao`.
+- Incremento 5: ao fim de cada build, a FADDA substitui `copilot-build-evidence\latest-gradle-build.txt` no repositório, que o script de sincronização leva ao Copilot, e cria um arquivo por build na pasta de logs, fora do repositório, pedida no primeiro build (D6). Versão de teste em `artefatos\FADDA-incremento5-logs`.
 - A escuta com NVDA dos incrementos está pendente, com os roteiros em `docs/roteiros/`.
 
 ## Próximos passos
 
-0. **Ajustes pós-fase 6.** Escuta com NVDA dos incrementos 1 a 4 e da renomeação pelos roteiros publicados, com a confirmação de D5, D7 e D8, aplicadas pela recomendação. Mudança única da instalação em uso para a pasta padrão `Programs\FADDA`, com a versão da renomeação. Depois, incremento 5 (logs de build, aguardando os `.bat` do Sicredi, D6).
+0. **Ajustes pós-fase 6.** Escuta com NVDA dos incrementos 1 a 4 e da renomeação pelos roteiros publicados, com a confirmação de D5, D7 e D8, aplicadas pela recomendação. Mudança única da instalação em uso para a pasta padrão `Programs\FADDA`, com a versão da renomeação. Escuta do incremento 5 (logs de build), com a confirmação de D6.
 
 1. **Escuta com NVDA da fase 6.** O roteiro está em `docs/roteiros/escuta-fase6.html`. Prepare as pastas antes:
    1. Gere uma versão base com `.\distribuicao\publicar.ps1 -Versao base`.
