@@ -16,7 +16,15 @@ public sealed class NucleoEExemplosTests
     [InlineData("javascript:void(0)", false)]
     public void ValidadorDeNavegacaoBloqueiaOrigensExternasEEsquemasInseguros(string uri, bool permitido)
     {
-        Assert.Equal(permitido, ValidadorDeNavegacaoWebView.NavegacaoPermitida(uri));
+        Assert.Equal(permitido, ValidadorDeNavegacaoWebView.NavegacaoPermitida(uri, paginaJaCarregada: false));
+    }
+
+    [Theory]
+    [InlineData("https://editor.prototipo.local/index.html")]
+    [InlineData("https://editor.prototipo.local/")]
+    public void ValidadorBloqueiaRecargaDepoisDaPrimeiraCarga(string uri)
+    {
+        Assert.False(ValidadorDeNavegacaoWebView.NavegacaoPermitida(uri, paginaJaCarregada: true));
     }
 
     [Fact]
@@ -57,13 +65,30 @@ public sealed class NucleoEExemplosTests
         Assert.Equal(3, doc.Revisao);
         Assert.Equal("linha 1", doc.TextoAtual);
 
-        doc.RegistrarEstadoExterno(modificado: true, tamanhoEmBytes: 128);
+        doc.RegistrarEstadoExterno(modificado: true, comprimentoEmCaracteres: 128);
         Assert.True(doc.Modificado);
-        Assert.Equal(128, doc.TamanhoEmBytesUtf8);
+        Assert.Equal(128, doc.ComprimentoEmCaracteres);
         Assert.Equal(4, doc.Revisao);
 
-        doc.RegistrarEstadoExterno(modificado: false, tamanhoEmBytes: 7);
+        doc.RegistrarEstadoExterno(modificado: false, comprimentoEmCaracteres: 7);
         Assert.False(doc.Modificado);
+    }
+
+    [Fact]
+    public void ComprimentoDoDocumentoContaCaracteresENaoBytesUtf8()
+    {
+        var doc = new DocumentoEmMemoria("doc-1", "acentos", "Acentos", "Acentos.java", "java", "ação");
+
+        Assert.Equal(4, doc.ComprimentoEmCaracteres);
+        Assert.Equal(6, Encoding.UTF8.GetByteCount(doc.TextoAtual));
+    }
+
+    [Fact]
+    public void ComprimentoDoDocumentoContaUnidadesUtf16ComoOMonaco()
+    {
+        var doc = new DocumentoEmMemoria("doc-1", "emoji", "Emoji", "Emoji.java", "java", "a😀");
+
+        Assert.Equal(3, doc.ComprimentoEmCaracteres);
     }
 
     [Fact]
@@ -77,6 +102,7 @@ public sealed class NucleoEExemplosTests
         Assert.Contains("Monaco + WebView2", resumo, StringComparison.Ordinal);
         Assert.Contains("PedidoService.java", resumo, StringComparison.Ordinal);
         Assert.Contains("12.35 ms", resumo, StringComparison.Ordinal);
+        Assert.Contains("2048 caracteres UTF-16", resumo, StringComparison.Ordinal);
     }
 
     [Fact]

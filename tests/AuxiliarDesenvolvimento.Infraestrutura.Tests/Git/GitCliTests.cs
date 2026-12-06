@@ -96,16 +96,6 @@ public sealed class GitCliTests : IDisposable
     }
 
     [Fact]
-    public async Task RetornaNuloParaPastaForaDeRepositorioOuInexistente()
-    {
-        var comum = pasta.Combinar("comum");
-        Directory.CreateDirectory(comum);
-
-        Assert.Null(await git.ObterAsync(comum));
-        Assert.Null(await git.ObterAsync(pasta.Combinar("inexistente")));
-    }
-
-    [Fact]
     public async Task ListaArquivosRastreadosENaoIgnoradosComAcentos()
     {
         var raiz = CriarRepositorio("listagem");

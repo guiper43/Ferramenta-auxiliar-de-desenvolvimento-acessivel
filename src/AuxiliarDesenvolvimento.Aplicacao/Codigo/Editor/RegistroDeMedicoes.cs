@@ -11,7 +11,7 @@ public sealed record RegistroDeMedicao(
     string Operacao,
     double DuracaoMs,
     long MemoriaWorkingSetBytes,
-    int TamanhoTextoBytes);
+    int ComprimentoDoTextoEmCaracteres);
 
 public sealed class RegistroDeMedicoes
 {
@@ -19,7 +19,7 @@ public sealed class RegistroDeMedicoes
 
     public IReadOnlyList<RegistroDeMedicao> Registros => registros;
 
-    public void Adicionar(string controle, string exemplo, string operacao, double duracaoMs, int tamanhoTextoBytes)
+    public void Adicionar(string controle, string exemplo, string operacao, double duracaoMs, int comprimentoDoTextoEmCaracteres)
     {
         var memoria = Process.GetCurrentProcess().WorkingSet64;
         registros.Add(new RegistroDeMedicao(
@@ -29,7 +29,7 @@ public sealed class RegistroDeMedicoes
             operacao,
             Math.Round(duracaoMs, 2, MidpointRounding.AwayFromZero),
             memoria,
-            tamanhoTextoBytes));
+            comprimentoDoTextoEmCaracteres));
     }
 
     public string FormatarResumo()
@@ -43,16 +43,15 @@ public sealed class RegistroDeMedicoes
         foreach (var item in registros)
         {
             var memoriaMiB = item.MemoriaWorkingSetBytes / (1024.0 * 1024.0);
-            var textoKiB = item.TamanhoTextoBytes / 1024.0;
             texto.AppendLine(string.Format(
                 CultureInfo.InvariantCulture,
-                "[{0:HH:mm:ss}] {1} | {2} | {3}: {4:F2} ms | Texto: {5:F1} KiB | Memória (WorkingSet): {6:F1} MiB",
+                "[{0:HH:mm:ss}] {1} | {2} | {3}: {4:F2} ms | Texto: {5} caracteres UTF-16 | Memória (WorkingSet): {6:F1} MiB",
                 item.Momento,
                 item.Controle,
                 item.Exemplo,
                 item.Operacao,
                 item.DuracaoMs,
-                textoKiB,
+                item.ComprimentoDoTextoEmCaracteres,
                 memoriaMiB));
         }
 

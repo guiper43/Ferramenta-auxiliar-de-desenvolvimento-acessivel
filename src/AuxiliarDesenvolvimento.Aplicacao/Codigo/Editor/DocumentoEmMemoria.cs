@@ -1,11 +1,9 @@
-using System.Text;
-
 namespace AuxiliarDesenvolvimento.Aplicacao.Codigo.Editor;
 
 public sealed class DocumentoEmMemoria
 {
     private bool? modificadoExterno;
-    private int? tamanhoExternoBytes;
+    private int? comprimentoExterno;
 
     public DocumentoEmMemoria(string idDocumento, string idExemplo, string titulo, string nomeDoArquivo, string linguagem, string textoInicial)
     {
@@ -39,7 +37,7 @@ public sealed class DocumentoEmMemoria
 
     public bool Modificado => modificadoExterno ?? !string.Equals(TextoAtual, TextoInicial, StringComparison.Ordinal);
 
-    public int TamanhoEmBytesUtf8 => tamanhoExternoBytes ?? Encoding.UTF8.GetByteCount(TextoAtual);
+    public int ComprimentoEmCaracteres => comprimentoExterno ?? TextoAtual.Length;
 
     public string DescricaoDeEstado => Modificado
         ? "Modificado (somente em memória, não salvo)"
@@ -53,23 +51,23 @@ public sealed class DocumentoEmMemoria
         }
 
         modificadoExterno = null;
-        tamanhoExternoBytes = null;
+        comprimentoExterno = null;
         TextoAtual = novoTexto;
         Revisao++;
         return true;
     }
 
-    public void RegistrarEstadoExterno(bool modificado, int tamanhoEmBytes)
+    public void RegistrarEstadoExterno(bool modificado, int comprimentoEmCaracteres)
     {
         modificadoExterno = modificado;
-        tamanhoExternoBytes = Math.Max(0, tamanhoEmBytes);
+        comprimentoExterno = Math.Max(0, comprimentoEmCaracteres);
         Revisao++;
     }
 
     public void RecarregarOriginal()
     {
         modificadoExterno = null;
-        tamanhoExternoBytes = null;
+        comprimentoExterno = null;
         TextoAtual = TextoInicial;
         Revisao++;
     }

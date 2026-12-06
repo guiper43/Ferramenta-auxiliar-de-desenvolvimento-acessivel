@@ -21,6 +21,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\AuxiliarDesenvolvimento.Aplicacao\AuxiliarDesenvolvimento.Aplicacao.csproj" />
+    <ProjectReference Include="..\..\src\AuxiliarDesenvolvimento.App\AuxiliarDesenvolvimento.App.csproj" />
   </ItemGroup>
 
 </Project>

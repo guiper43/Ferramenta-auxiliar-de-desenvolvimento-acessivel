@@ -9,7 +9,10 @@ namespace AuxiliarDesenvolvimento.App.Editor.Views;
 
 public partial class PainelTextBoxReferencia : UserControl
 {
+    public const string OperacaoDeEdicao = "Edição até a renderização do WPF";
     private bool carregandoDocumento;
+    private bool medicaoDeEdicaoPendente;
+    private int geracaoDoDocumento;
     private int ultimaLinha = 1;
     private int ultimaColuna = 1;
     private int totalDeLinhas = 1;
@@ -30,7 +33,7 @@ public partial class PainelTextBoxReferencia : UserControl
 
     public event EventHandler<string>? MensagemDeStatus;
 
-    public event EventHandler<(string Operacao, double DuracaoMs)>? MedicaoRegistrada;
+    public event EventHandler<(string Operacao, double DuracaoMs, int ComprimentoEmCaracteres)>? MedicaoRegistrada;
 
     public bool TabMoveFoco => !EditorTexto.AcceptsTab;
 
@@ -50,6 +53,8 @@ public partial class PainelTextBoxReferencia : UserControl
     {
         var cronometro = Stopwatch.StartNew();
         carregandoDocumento = true;
+        geracaoDoDocumento++;
+        medicaoDeEdicaoPendente = false;
         try
         {
             EditorTexto.Text = texto;
@@ -63,7 +68,7 @@ public partial class PainelTextBoxReferencia : UserControl
 
         cronometro.Stop();
         AtualizarPosicao();
-        MedicaoRegistrada?.Invoke(this, ("Abertura de exemplo", cronometro.Elapsed.TotalMilliseconds));
+        MedicaoRegistrada?.Invoke(this, ("Abertura de exemplo", cronometro.Elapsed.TotalMilliseconds, EditorTexto.Text.Length));
     }
 
     public void DefinirModoTab(bool tabMoveFoco, bool notificar)
@@ -173,7 +178,7 @@ public partial class PainelTextBoxReferencia : UserControl
 
         cronometro.Stop();
         AtualizarPosicao();
-        MedicaoRegistrada?.Invoke(this, (desindentar ? "Desindentação" : "Indentação", cronometro.Elapsed.TotalMilliseconds));
+        MedicaoRegistrada?.Invoke(this, (desindentar ? "Desindentação" : "Indentação", cronometro.Elapsed.TotalMilliseconds, EditorTexto.Text.Length));
         MensagemDeStatus?.Invoke(this, desindentar ? "Indentação reduzida no TextBox." : "Indentação aplicada no TextBox.");
     }
 
@@ -242,11 +247,36 @@ public partial class PainelTextBoxReferencia : UserControl
             return;
         }
 
-        var cronometro = Stopwatch.StartNew();
+        MedirEdicaoAteOProximoQuadro();
         AtualizarPosicao();
         ConteudoAlterado?.Invoke(this, EditorTexto.Text);
-        cronometro.Stop();
-        MedicaoRegistrada?.Invoke(this, ("Edição no buffer", cronometro.Elapsed.TotalMilliseconds));
+    }
+
+    private void MedirEdicaoAteOProximoQuadro()
+    {
+        if (medicaoDeEdicaoPendente || !IsVisible)
+        {
+            return;
+        }
+
+        medicaoDeEdicaoPendente = true;
+        var geracaoMedida = geracaoDoDocumento;
+        var cronometro = Stopwatch.StartNew();
+        Dispatcher.BeginInvoke(DispatcherPriority.Render, () =>
+        {
+            if (geracaoMedida != geracaoDoDocumento)
+            {
+                return;
+            }
+
+            medicaoDeEdicaoPendente = false;
+            if (!IsVisible)
+            {
+                return;
+            }
+
+            MedicaoRegistrada?.Invoke(this, (OperacaoDeEdicao, cronometro.Elapsed.TotalMilliseconds, EditorTexto.Text.Length));
+        });
     }
 
     private void AoAlterarSelecao(object sender, RoutedEventArgs e)
@@ -311,6 +341,13 @@ public partial class PainelTextBoxReferencia : UserControl
         if (shift && e.Key == Key.Tab && !TabMoveFoco)
         {
             AjustarIndentacao(true);
+            e.Handled = true;
+            return;
+        }
+
+        if (ctrl && e.Key == Key.S)
+        {
+            AtalhoReservadoAcionado?.Invoke(this, "Ctrl+S");
             e.Handled = true;
             return;
         }

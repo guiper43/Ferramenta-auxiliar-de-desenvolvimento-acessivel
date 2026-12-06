@@ -20,7 +20,7 @@ public sealed record MensagemDoEditor(
     [property: JsonPropertyName("revisao")] int? Revisao = null,
     [property: JsonPropertyName("texto")] string? Texto = null,
     [property: JsonPropertyName("modificado")] bool? Modificado = null,
-    [property: JsonPropertyName("tamanhoBytes")] int? TamanhoBytes = null,
+    [property: JsonPropertyName("comprimentoEmCaracteres")] int? ComprimentoEmCaracteres = null,
     [property: JsonPropertyName("linha")] int? Linha = null,
     [property: JsonPropertyName("coluna")] int? Coluna = null,
     [property: JsonPropertyName("tamanhoSelecao")] int? TamanhoSelecao = null,
@@ -57,6 +57,7 @@ public static class ProtocoloDaPonte
     private static readonly HashSet<string> AtalhosPermitidos = new(StringComparer.Ordinal)
     {
         "Ctrl+P",
+        "Ctrl+S",
         "Ctrl+G",
         "Ctrl+L",
         "Ctrl+Tab",

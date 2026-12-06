@@ -9,6 +9,7 @@
   let tabMoveFoco = true;
   let ignorarEventoAlteracao = false;
   let temporizadorAlteracao = null;
+  let quadroDeMedicao = null;
 
   function enviarParaHost(payload) {
     if (window.chrome && window.chrome.webview) {
@@ -51,7 +52,7 @@
     });
   }
 
-  function notificarConteudo(duracaoMs) {
+  function notificarConteudo() {
     if (!editor) {
       return;
     }
@@ -62,25 +63,48 @@
     const estado = obterEstadoPosicao();
     revisaoAtual += 1;
     const modificado = model.getAlternativeVersionId() !== versaoInicialId;
-    const tamanhoBytes = model.getValueLength();
+    const comprimentoEmCaracteres = model.getValueLength();
     enviarParaHost({
       tipo: 'conteudoAlterado',
       idDocumento: idDocumentoAtual,
       revisao: revisaoAtual,
       modificado: modificado,
-      tamanhoBytes: tamanhoBytes,
+      comprimentoEmCaracteres: comprimentoEmCaracteres,
       linha: estado.linha,
       coluna: estado.coluna,
       tamanhoSelecao: estado.tamanhoSelecao,
       totalLinhas: estado.totalLinhas
     });
-    if (typeof duracaoMs === 'number') {
+  }
+
+  function comprimentoDoModelo() {
+    const model = editor ? editor.getModel() : null;
+    return model ? model.getValueLength() : 0;
+  }
+
+  function cancelarMedicaoDeEdicao() {
+    if (quadroDeMedicao !== null) {
+      cancelAnimationFrame(quadroDeMedicao);
+      quadroDeMedicao = null;
+    }
+  }
+
+  function medirEdicaoAteOProximoQuadro() {
+    if (quadroDeMedicao !== null || document.hidden) {
+      return;
+    }
+    const inicio = performance.now();
+    const idDocumentoMedido = idDocumentoAtual;
+    quadroDeMedicao = requestAnimationFrame(function () {
+      quadroDeMedicao = null;
       enviarParaHost({
         tipo: 'metricaRegistrada',
-        operacao: 'Edição no buffer',
-        duracaoMs: duracaoMs
+        idDocumento: idDocumentoMedido,
+        operacao: 'Edição até o próximo quadro do navegador',
+        duracaoMs: performance.now() - inicio,
+        comprimentoEmCaracteres: comprimentoDoModelo()
       });
-    }
+    });
   }
 
   function aplicarModoTab(novoValor, notificarHost) {
@@ -100,6 +124,7 @@
     if (!editor) {
       return;
     }
+    cancelarMedicaoDeEdicao();
     const inicio = performance.now();
     idDocumentoAtual = mensagem.idDocumento || '';
     const textoCarregado = typeof mensagem.texto === 'string' ? mensagem.texto : '';
@@ -128,8 +153,10 @@
     const duracao = performance.now() - inicio;
     enviarParaHost({
       tipo: 'metricaRegistrada',
+      idDocumento: idDocumentoAtual,
       operacao: 'Abertura de exemplo',
-      duracaoMs: duracao
+      duracaoMs: duracao,
+      comprimentoEmCaracteres: comprimentoDoModelo()
     });
     notificarPosicao();
   }
@@ -231,13 +258,13 @@
       if (ignorarEventoAlteracao) {
         return;
       }
-      const momentoEvento = performance.now();
+      medirEdicaoAteOProximoQuadro();
       if (temporizadorAlteracao !== null) {
         clearTimeout(temporizadorAlteracao);
       }
       temporizadorAlteracao = setTimeout(function () {
         temporizadorAlteracao = null;
-        notificarConteudo(performance.now() - momentoEvento);
+        notificarConteudo();
       }, 60);
     });
 
@@ -265,6 +292,13 @@
           tipo: 'saidaDeFocoSolicitada',
           atalho: eventoTecla.shiftKey ? 'Shift+Tab' : 'Tab'
         });
+        return;
+      }
+
+      if (ctrl && !eventoTecla.shiftKey && eventoTecla.keyCode === monaco.KeyCode.KeyS) {
+        eventoTecla.preventDefault();
+        eventoTecla.stopPropagation();
+        enviarParaHost({ tipo: 'atalhoReservado', atalho: 'Ctrl+S' });
         return;
       }
 
@@ -309,6 +343,12 @@
     if (window.chrome && window.chrome.webview) {
       window.chrome.webview.addEventListener('message', tratarMensagemDoHost);
     }
+
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) {
+        cancelarMedicaoDeEdicao();
+      }
+    });
 
     enviarParaHost({
       tipo: 'metricaRegistrada',

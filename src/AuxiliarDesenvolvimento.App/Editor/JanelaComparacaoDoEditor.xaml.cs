@@ -65,14 +65,14 @@ public partial class JanelaComparacaoDoEditor : Window
         PainelTextBox.AtalhoReservadoAcionado += (_, atalho) => TratarAtalhoReservado("TextBox WPF", atalho);
         PainelTextBox.MensagemDeStatus += (_, mensagem) => Anunciar(mensagem);
         PainelTextBox.MedicaoRegistrada += (_, dados) =>
-            medicoes.Adicionar("TextBox WPF", documentoTextBox?.NomeDoArquivo ?? "-", dados.Operacao, dados.DuracaoMs, documentoTextBox?.TamanhoEmBytesUtf8 ?? 0);
+            medicoes.Adicionar("TextBox WPF", documentoTextBox?.NomeDoArquivo ?? "-", dados.Operacao, dados.DuracaoMs, dados.ComprimentoEmCaracteres);
 
         PainelMonaco.ConteudoAlterado += (_, dados) =>
         {
             if (documentoMonaco is not null && string.Equals(documentoMonaco.IdDocumento, dados.IdDocumento, StringComparison.Ordinal))
             {
                 var eraModificado = documentoMonaco.Modificado;
-                documentoMonaco.RegistrarEstadoExterno(dados.Modificado, dados.TamanhoBytes);
+                documentoMonaco.RegistrarEstadoExterno(dados.Modificado, dados.ComprimentoEmCaracteres);
                 if (eraModificado != documentoMonaco.Modificado)
                 {
                     AtualizarIndicadorDocumento();
@@ -96,7 +96,7 @@ public partial class JanelaComparacaoDoEditor : Window
         };
         PainelMonaco.MensagemDeStatus += (_, mensagem) => Anunciar(mensagem);
         PainelMonaco.MedicaoRegistrada += (_, dados) =>
-            medicoes.Adicionar("Monaco + WebView2", documentoMonaco?.NomeDoArquivo ?? "-", dados.Operacao, dados.DuracaoMs, documentoMonaco?.TamanhoEmBytesUtf8 ?? 0);
+            medicoes.Adicionar("Monaco + WebView2", documentoMonaco?.NomeDoArquivo ?? "-", dados.Operacao, dados.DuracaoMs, dados.ComprimentoEmCaracteres);
     }
 
     private void CarregarExemploSelecionado(bool anunciar)
@@ -119,8 +119,7 @@ public partial class JanelaComparacaoDoEditor : Window
 
         if (anunciar)
         {
-            var tamanhoKiB = Math.Round(documentoTextBox.TamanhoEmBytesUtf8 / 1024.0, 1);
-            Anunciar($"Exemplo carregado em memória nos dois controles: {exemplo.NomeDoArquivo} ({tamanhoKiB} KiB). Alterações não são salvas em disco.");
+            Anunciar($"Exemplo carregado em memória nos dois controles: {exemplo.NomeDoArquivo} ({documentoTextBox.ComprimentoEmCaracteres} caracteres). Alterações não são salvas em disco.");
         }
     }
 
@@ -151,6 +150,9 @@ public partial class JanelaComparacaoDoEditor : Window
                 break;
             case "Ctrl+L":
                 AnunciarPosicaoAtual();
+                break;
+            case "Ctrl+S":
+                Anunciar($"Atalho Ctrl+S interceptado em {origem}: a janela de comparação não salva; os exemplos ficam apenas em memória.");
                 break;
             case "Ctrl+P":
                 Anunciar($"Atalho Ctrl+P interceptado em {origem}: reservado no FADDA para busca de arquivo do repositório. Em WebView2/navegador, Ctrl+P nativo abriria impressão.");
@@ -253,6 +255,7 @@ public partial class JanelaComparacaoDoEditor : Window
         sb.AppendLine();
         sb.AppendLine("MEDIÇÕES DA SESSÃO ATUAL");
         sb.AppendLine(medicoes.FormatarResumo());
+        sb.AppendLine("As medições de edição não são equivalentes: no Monaco vão até o próximo quadro do navegador; no TextBox, até a fila de renderização do WPF. Edições com a página do Monaco oculta não são medidas.");
         sb.AppendLine();
         sb.AppendLine("MAPA DE CONFLITOS DE ATALHO MONITORADOS");
         sb.AppendLine("- Ctrl+M: alterna Tab entre mover foco e indentar; no Monaco equivale a editor.action.toggleTabFocusMode.");

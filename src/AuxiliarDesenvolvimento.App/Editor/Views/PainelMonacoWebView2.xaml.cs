@@ -12,6 +12,7 @@ public partial class PainelMonacoWebView2 : UserControl
     private bool inicializacaoIniciada;
     private bool editorPronto;
     private bool encerrado;
+    private ulong? navegacaoDaPagina;
     private bool tabMoveFoco = true;
     private string idDocumentoAtivo = string.Empty;
     private DocumentoEmMemoria? documentoPendente;
@@ -26,7 +27,7 @@ public partial class PainelMonacoWebView2 : UserControl
         CampoDiagnostico.Text = "Aguardando inicialização do ambiente Monaco + WebView2...";
     }
 
-    public event EventHandler<(string IdDocumento, bool Modificado, int TamanhoBytes)>? ConteudoAlterado;
+    public event EventHandler<(string IdDocumento, bool Modificado, int ComprimentoEmCaracteres)>? ConteudoAlterado;
 
     public event EventHandler<PosicaoTextual>? PosicaoAtualizada;
 
@@ -38,7 +39,7 @@ public partial class PainelMonacoWebView2 : UserControl
 
     public event EventHandler<string>? MensagemDeStatus;
 
-    public event EventHandler<(string Operacao, double DuracaoMs)>? MedicaoRegistrada;
+    public event EventHandler<(string Operacao, double DuracaoMs, int ComprimentoEmCaracteres)>? MedicaoRegistrada;
 
     public DiagnosticoAmbienteMonaco? UltimoDiagnostico { get; private set; }
 
@@ -95,6 +96,7 @@ public partial class PainelMonacoWebView2 : UserControl
             core.Settings.AreHostObjectsAllowed = false;
             core.Settings.IsStatusBarEnabled = false;
             core.Settings.AreDevToolsEnabled = false;
+            core.Settings.AreBrowserAcceleratorKeysEnabled = false;
             core.Settings.IsWebMessageEnabled = true;
 
             core.SetVirtualHostNameToFolderMapping(
@@ -103,6 +105,7 @@ public partial class PainelMonacoWebView2 : UserControl
                 CoreWebView2HostResourceAccessKind.DenyCors);
 
             core.NavigationStarting += AoIniciarNavegacao;
+            core.NavigationCompleted += AoConcluirNavegacao;
             core.NewWindowRequested += AoSolicitarNovaJanela;
             core.WebMessageReceived += AoReceberMensagemWeb;
 
@@ -197,6 +200,7 @@ public partial class PainelMonacoWebView2 : UserControl
         if (NavegadorEditor.CoreWebView2 is { } core)
         {
             core.NavigationStarting -= AoIniciarNavegacao;
+            core.NavigationCompleted -= AoConcluirNavegacao;
             core.NewWindowRequested -= AoSolicitarNovaJanela;
             core.WebMessageReceived -= AoReceberMensagemWeb;
         }
@@ -240,11 +244,40 @@ public partial class PainelMonacoWebView2 : UserControl
 
     private void AoIniciarNavegacao(object? sender, CoreWebView2NavigationStartingEventArgs e)
     {
-        if (!ValidadorDeNavegacaoWebView.NavegacaoPermitida(e.Uri))
+        if (!ValidadorDeNavegacaoWebView.NavegacaoPermitida(e.Uri, editorPronto))
         {
             e.Cancel = true;
-            MensagemDeStatus?.Invoke(this, $"Navegação bloqueada por segurança: {e.Uri}");
+            MensagemDeStatus?.Invoke(this, editorPronto
+                ? "Navegação da página do editor bloqueada para preservar o conteúdo editado."
+                : $"Navegação bloqueada por segurança: {e.Uri}");
+            return;
         }
+
+        navegacaoDaPagina = e.NavigationId;
+    }
+
+    private void AoConcluirNavegacao(object? sender, CoreWebView2NavigationCompletedEventArgs e)
+    {
+        if (encerrado || editorPronto || e.NavigationId != navegacaoDaPagina)
+        {
+            return;
+        }
+
+        if (e.IsSuccess)
+        {
+            PainelIndisponivel.Visibility = Visibility.Collapsed;
+            NavegadorEditor.Visibility = Visibility.Visible;
+            return;
+        }
+
+        if (e.WebErrorStatus == CoreWebView2WebErrorStatus.OperationCanceled)
+        {
+            return;
+        }
+
+        var mensagem = $"Não foi possível carregar a página do editor Monaco ({e.WebErrorStatus}). O controle TextBox WPF continua disponível.";
+        MostrarIndisponivel(mensagem);
+        MensagemDeStatus?.Invoke(this, mensagem);
     }
 
     private void AoSolicitarNovaJanela(object? sender, CoreWebView2NewWindowRequestedEventArgs e)
@@ -279,7 +312,7 @@ public partial class PainelMonacoWebView2 : UserControl
                 if (mensagem.IdDocumento is not null && mensagem.Modificado.HasValue)
                 {
                     AtualizarEstadoPosicao(mensagem);
-                    ConteudoAlterado?.Invoke(this, (mensagem.IdDocumento, mensagem.Modificado.Value, mensagem.TamanhoBytes ?? 0));
+                    ConteudoAlterado?.Invoke(this, (mensagem.IdDocumento, mensagem.Modificado.Value, mensagem.ComprimentoEmCaracteres ?? 0));
                 }
 
                 break;
@@ -311,9 +344,11 @@ public partial class PainelMonacoWebView2 : UserControl
                 break;
 
             case "metricaRegistrada":
-                if (!string.IsNullOrWhiteSpace(mensagem.Operacao) && mensagem.DuracaoMs.HasValue)
+                if (!string.IsNullOrWhiteSpace(mensagem.Operacao)
+                    && mensagem.DuracaoMs.HasValue
+                    && (mensagem.IdDocumento is null || string.Equals(mensagem.IdDocumento, idDocumentoAtivo, StringComparison.Ordinal)))
                 {
-                    MedicaoRegistrada?.Invoke(this, (mensagem.Operacao, mensagem.DuracaoMs.Value));
+                    MedicaoRegistrada?.Invoke(this, (mensagem.Operacao, mensagem.DuracaoMs.Value, mensagem.ComprimentoEmCaracteres ?? 0));
                 }
 
                 break;

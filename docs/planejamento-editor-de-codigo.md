@@ -1,6 +1,6 @@
 # Planejamento do editor de código acessível
 
-Estudo e proposta de implementação registrados em 5 de dezembro de 2026, a pedido do usuário. Estado atualizado em 6 de dezembro de 2026: componentes do experimento E0 migrados para os projetos principais; integração funcional e validação com NVDA pendentes. Consulte o [registro da migração e revisão](prototipo-editor-acessivel.md). O Claude implementará; o Codex acompanha especificação e revisão. Não confundir este editor com a escolha de um ContextPath existente: são entregas independentes.
+Estudo e proposta de implementação registrados em 5 de dezembro de 2026, a pedido do usuário. Estado atualizado em 6 de dezembro de 2026: componentes do experimento E0 migrados para os projetos principais; integração funcional e validação com NVDA pendentes. Consulte o [registro da migração e revisão](prototipo-editor-acessivel.md). O [plano em duas etapas](#plano-em-duas-etapas-6-de-dezembro-de-2026), ao final, substitui a ordem E1–E3 para a próxima entrega e aguarda alinhamento com o usuário. O Claude implementará; o Codex acompanha especificação e revisão. Não confundir este editor com a escolha de um ContextPath existente: são entregas independentes.
 
 ## Objetivo e posição no plano
 
@@ -158,3 +158,152 @@ O [estudo do chat com Copilot SDK](estudo-chat-copilot-sdk.md) define como compa
 ## Identificação do produto
 
 O editor pertence ao FADDA — Ferramenta Auxiliar de Desenvolvimento Acessível. Seguir a identificação já adotada no executável principal. Os projetos e namespaces internos continuam com AuxiliarDesenvolvimento, conforme o código vigente do Claude; não renomear globalmente como parte desta feature.
+
+## Plano em duas etapas (6 de dezembro de 2026)
+
+Análise feita pelo Claude sobre o código migrado em `730caa7`, na branch `feature/ajustes-versao-inicial`, com `docs/plano-ajustes-pos-fase6.md` e `mk.txt` alterados localmente e preservados. É um plano para alinhamento: nenhuma linha de código foi alterada nesta análise.
+
+### Situação verificada
+
+- Build da solução: zero avisos e erros. Testes do editor: 42 aprovados. Testes da aplicação: 231 aprovados. Infraestrutura: 117 de 118 aprovados.
+- A falha de Infraestrutura é `GitCliTests.RetornaNuloParaPastaForaDeRepositorioOuInexistente`. Causa: existe um repositório Git em `C:\Users\guilh`, e a pasta temporária do teste fica dentro dele, então o Git encontra essa raiz. É ambiental e anterior ao editor, não regressão. A falha de atualização portátil citada antes não se repetiu nesta execução. Correção proposta no teste: definir `GIT_CEILING_DIRECTORIES` para a pasta temporária. O repositório na pasta do usuário não deve ser alterado sem decisão dele.
+- Nada disso comprova a interface nem a acessibilidade do editor.
+
+### O que pode ser reaproveitado
+
+| Componente | Situação | Uso proposto |
+|---|---|---|
+| `PainelMonacoWebView2` | Inicialização, diagnóstico de runtime ausente, origem virtual, bloqueio de navegação e janelas, ponte tipada, modo de Tab, foco e encerramento | Painel da janela do editor. Acrescentar o pedido de texto para salvar, a marcação de versão salva e o bloqueio de recarga |
+| `editor.js` e `wwwroot/monaco` | Monaco 0.58.0 local, sem CDN; desfazer, refazer, seleção, área de transferência, busca, substituição e indentação nativos; interceptação de Ctrl+P, Ctrl+G, Ctrl+L, Ctrl+Tab e F9 | Mantidos. Acrescentar Ctrl+S e a versão salva. `getAlternativeVersionId` já indica o retorno ao estado salvo sem trafegar o texto a cada tecla |
+| `ProtocoloDaPonte` e `ValidadorDeNavegacaoWebView` | Origem, tamanho, allowlist e descarte de documento anterior, com testes | Ampliados com novas mensagens e um número de pedido para respostas de salvamento |
+| `VerificadorDeRuntimeWebView2` | Diagnóstico acessível sem instalação silenciosa | Reaproveitado sem mudança |
+| `ArquivosDeCodigo.AbrirAsync` | Restrição ao repositório, links e junções, mensagens | A validação de caminho passa a ser compartilhada entre abrir e salvar |
+| `LeitorDeCodigoNoDisco` | Limite de 4 MiB, binário, UTF-8 com e sem BOM, UTF-16 LE, fallback Latin-1 | Passa a informar o formato lido. O visualizador continua recebendo só o texto |
+| `DialogoDeBuscaDeArquivo`, `DialogoIrParaLinha` da aplicação, `IDialogos`, `Notificador`, `AnunciadorUia` | Fluxos validados com NVDA no visualizador | Reaproveitados na janela. A cópia de `DialogoIrParaLinha` em `Editor/Views` fica com a janela de comparação |
+| `AmbienteDoRepositorio` e `FecharRepositorioAsync` | Identidade da abertura e fechamento com confirmação das operações | Ponto de integração do fechamento seguro |
+| `JanelaComparacaoDoEditor`, `PainelTextBoxReferencia`, `DialogoMedicoesEConflitos`, `ExemplosDeCodigo`, `RegistroDeMedicoes`, `AnalisadorDePosicaoTextBox`, `DocumentoEmMemoria` | Instrumentos de comparação do E0, com exemplos fictícios | Não entram na janela do editor. Corrigir as pendências da revisão agora e remover quando o motor for decidido com NVDA |
+
+### O que falta
+
+1. Ler o arquivo com formato: codificação, BOM, quebra de linha predominante, quebra mista, quebra final e impressão do conteúdo em disco.
+2. Obter o texto do Monaco no momento de salvar. Hoje a ponte só informa “modificado” e o tamanho; não há mensagem que devolva o texto.
+3. Gravar com segurança: temporário na mesma pasta, verificação de conflito, substituição e tratamento de removido, somente leitura e falta de permissão.
+4. Estado do documento real: versão salva, versão atual, salvando, falha. O `DocumentoEmMemoria` compara textos e não tem versão salva.
+5. Janela do editor ligada ao repositório aberto, com abertura e troca de arquivo.
+6. Decisão Salvar, Descartar e Cancelar ao fechar a janela, trocar de arquivo, fechar o repositório e sair.
+7. Proteção do buffer dentro do WebView2. Com as teclas de navegador ativas, F5 e Ctrl+R recarregam a página e apagam o conteúdo editado; o validador atual permite essa recarga por ser da mesma origem. Ctrl+S também precisa ser interceptado.
+8. As quatro pendências da revisão, detalhadas no incremento 1.
+
+### Riscos encontrados na análise
+
+- **Quebras de linha no Monaco.** O modelo do Monaco usa uma única sequência de fim de linha. Um arquivo com CRLF e LF misturados seria normalizado ao editar. Por isso a quebra mista precisa de decisão explícita.
+- **Codificação incerta.** O fallback Latin-1 lê qualquer byte, mas não prova que o arquivo era Latin-1 ou Windows-1252. Salvar nesse caso converteria por suposição.
+- **Indentação.** Com `insertSpaces` e `detectIndentation` desligado, Tab insere espaços mesmo em arquivo indentado com tabulação. Tabulações coladas são preservadas. Para arquivos reais, ligar a detecção de indentação.
+- **Falha do processo do WebView2.** O texto editado existe apenas no Monaco. Se o processo do navegador falhar, as alterações não salvas se perdem, como um aplicativo sem recuperação de sessão. Na primeira etapa, tratar `ProcessFailed` com anúncio claro e registrar a limitação; recuperação de rascunho fica fora do escopo.
+- **Tamanho.** O arquivo pode passar de 4 MiB durante a edição. Propor que o salvamento recuse acima do limite de abertura, mantendo o buffer, para o arquivo continuar abrindo no FADDA.
+
+### Arquitetura proposta, a mais simples compatível
+
+Uma janela WPF não modal, pertencente à janela principal, com um único arquivo por vez. Sem outro executável e sem abstração para motores alternativos.
+
+**Aplicação** (`Aplicacao/Codigo/Editor`, sem WPF):
+
+- `FormatoDoArquivo`: codificação, BOM, quebra de linha, quebra mista, quebra final e se a codificação foi identificada com segurança.
+- `ConteudoEmDisco`: texto, formato e impressão do conteúdo (SHA-256 e tamanho).
+- `IArquivoDeTexto`: `LerAsync` e `GravarAsync(caminho, texto, formato, impressaoEsperada)`. A gravação retorna gravado com a nova impressão, conflito externo, removido, somente leitura, sem permissão, acima do limite ou falha de E/S.
+- `DocumentoEditavel`: identidade do ambiente, caminho relativo, formato, impressão, versão salva e estados Sem alterações, Modificado, Salvando e Falha ao salvar. Concluir um salvamento marca a versão enviada; edições feitas durante a gravação continuam pendentes.
+- `EdicaoDeArquivos`: abre e salva usando a validação de caminho de `ArquivosDeCodigo`, extraída para uso comum e revalidada no salvamento.
+
+**Infraestrutura**: `ArquivoDeTextoNoDisco` implementa `IArquivoDeTexto` e reaproveita a decodificação de `LeitorDeCodigoNoDisco`, que continua servindo o visualizador. Gravação com `FileStream` e `FileOptions.WriteThrough` num temporário na mesma pasta e `File.Replace`, que preserva atributos e permissões do original. Antes de substituir, recalcular a impressão do disco. Não remover atributo somente leitura nem recriar arquivo removido sem confirmação.
+
+**Interface** (`App/Editor`):
+
+- `JanelaDoEditor` com o `PainelMonacoWebView2`, campo de arquivo com nome e caminho relativo, campo de estado consultável e botões Salvar, Abrir arquivo, Ir para linha, Modo de Tab e Fechar.
+- `EditorViewModel` com os comandos e o `DocumentoEditavel`; os diálogos chegam por `IDialogos`.
+- `DialogoDeAlteracoesPendentes` próprio, com botões Salvar, Descartar e Cancelar, Escape como Cancelar e o nome do arquivo na pergunta. A `MessageBox` expõe Sim, Não e Cancelar como painéis sem nome adequado.
+- Configurações do WebView2: teclas aceleradoras do navegador desligadas, navegação cancelada depois da primeira carga, pasta de dados em `%LOCALAPPDATA%\FADDA\EditorWebView2`, fora da pasta portátil `dados`, e host virtual com nome do FADDA.
+
+**Fluxo de salvamento:** o host envia `obterTextoParaSalvar` com um número de pedido; o editor devolve o texto e a versão do modelo; a aplicação grava. No sucesso, o host envia `marcarVersaoSalva` e o estado volta a Sem alterações apenas se a versão atual for a gravada. O histórico de desfazer permanece porque o modelo não é recriado.
+
+**Coordenação com a janela principal:** um serviço do aplicativo, registrado na composição, mantém a janela do editor aberta e o ambiente a que pertence. `MainWindowViewModel.FecharRepositorioAsync` pede a ele que resolva o documento antes da confirmação das operações, como já previsto no planejamento. Descartar só se efetiva quando o fechamento termina; se a confirmação seguinte for cancelada, a janela continua com o buffer. Sair do FADDA já passa por esse fechamento.
+
+### Etapa 1 — editor em janela separada
+
+| Incremento | Entrega | Critérios | Evidência para encerrar |
+|---|---|---|---|
+| 1. Correções e proteção do editor | As quatro pendências da revisão; teclas do navegador desligadas, recarga bloqueada e Ctrl+S interceptado; `GIT_CEILING_DIRECTORIES` no teste de Git | Pendências, 10 | Testes novos falham antes e passam depois; suíte completa executada |
+| 2. Formato e gravação segura, sem interface | `FormatoDoArquivo`, `IArquivoDeTexto`, `ArquivoDeTextoNoDisco`, `DocumentoEditavel` e `EdicaoDeArquivos` | 6, 7, 8 | Testes de bytes, conflitos e falhas em pastas temporárias; nenhuma dependência de WPF |
+| 3. Janela do editor: abrir, editar e salvar | Entrada na aba Código, abertura do arquivo atual ou por Ctrl+P, edição, Ctrl+S e comando Salvar, estado acessível, conflito externo | 1 a 8, 10 | Testes da ponte e do ViewModel; roteiro de UI Automation; versão de teste com roteiro NVDA. Ponto de decisão do motor |
+| 4. Fechamento seguro e convivência | Salvar, Descartar e Cancelar ao fechar a janela, trocar de arquivo, fechar o repositório e sair; visualizador atualizado após salvar o arquivo que ele mostra | 9, 11 | Testes de sequência de fechamento; UI Automation do fechamento com operações ativas; roteiro NVDA completo |
+| 5. Revisão e fechamento da etapa | Revisão do Codex em cada incremento de código; aceite do usuário com NVDA; registro no plano e na memória | Todos | Pareceres, testes e escuta registrados separadamente |
+
+**Detalhes do incremento 1:**
+
+- `editor.js`: a medição de edição passa a medir do evento de alteração até o próximo quadro desenhado (`requestAnimationFrame`), separada do aviso de alteração, que continua com debounce de 60 ms. No `TextBox` de referência, medir até o despacho na prioridade `Render`. Os dois pontos finais não são equivalentes, e o relatório da janela de comparação informa essa diferença.
+- `FocoECicloDeVidaWpfTests`: falhar explicitamente quando `Thread.Join` exceder o prazo.
+- Comprimento do texto: renomear `tamanhoBytes` para `comprimentoEmCaracteres` na ponte, no `DocumentoEmMemoria` e nas medições, informando unidades UTF-16. O tamanho em bytes do arquivo real é calculado no host com a codificação do documento.
+- Testes dos painéis reais: o projeto de testes do editor passa a referenciar o projeto do aplicativo e instancia `PainelTextBoxReferencia` e o `PainelMonacoWebView2` sem runtime, verificando diagnóstico, foco e encerramento. O comportamento do Monaco real fica com UI Automation e NVDA.
+
+**Decisões de comportamento propostas para a etapa 1:**
+
+- **Entrada.** Na aba Código, o botão “Editar em janela separada”, com Ctrl+Shift+E, abre o arquivo mostrado no visualizador. Sem arquivo aberto, a janela abre vazia e oferece Ctrl+P. Se a janela já estiver aberta, recebe o foco e oferece a troca de arquivo com a decisão sobre pendências.
+- **Atalhos na janela.** Ctrl+S salva; Ctrl+P abre outro arquivo do repositório; Ctrl+G vai à linha; Ctrl+L informa linha, coluna e estado; Ctrl+M alterna o Tab; Ctrl+F e Ctrl+H buscam e substituem; Ctrl+Z, Ctrl+Y, Ctrl+A, Ctrl+C, Ctrl+X e Ctrl+V seguem o Monaco; Alt+F4 fecha a janela. F9 e os atalhos de depuração continuam apenas na janela principal e são anunciados como indisponíveis no editor.
+- **Tab.** Começa movendo o foco, como no protótipo. Ctrl+M alterna e anuncia o modo. Em modo de indentação, Ctrl+M é a saída identificável; o campo de estado e a ajuda informam o modo atual.
+- **Codificação incerta e quebra mista.** Abrir somente para leitura na janela, explicando o motivo; editar continua possível em outro programa. A alternativa é oferecer conversão explícita para UTF-8 ou normalização explícita da quebra de linha, com confirmação por arquivo.
+- **Arquivo não modificado.** Ctrl+S anuncia que não há alterações e não grava.
+- **Conflito externo.** “O arquivo foi alterado fora do FADDA desde que foi aberto.” Opções: Sobrescrever, com segunda confirmação; Recarregar do disco, descartando as edições; Cancelar, mantendo o buffer. A comparação das versões fica para a etapa 2.
+- **Removido, somente leitura e sem permissão.** Mensagem específica, buffer preservado e nova tentativa possível. Arquivo removido só é recriado se o usuário confirmar.
+- **Anúncios.** “Salvando” não é anunciado; o sucesso é anunciado uma vez após a gravação efetiva, e a falha traz o motivo. O estado fica consultável no campo de estado e no título da janela.
+- **Depuração.** Na etapa 1, editar e salvar não depende da sessão de depuração. Ao salvar um arquivo com breakpoints ou com sessão conectada, anunciar uma vez que a JVM continua executando a versão compilada anteriormente e que os breakpoints desse arquivo podem não corresponder às linhas novas.
+
+### Testes da etapa 1
+
+**Automatizados (xUnit):**
+
+- Infraestrutura, em pastas temporárias: ida e volta byte a byte para UTF-8 com e sem BOM e UTF-16 LE com BOM; CRLF, LF, com e sem quebra final; quebra mista e fallback Latin-1 marcados como não editáveis; binário e limite de 4 MiB; arquivo sem alteração não regravado; conflito por impressão diferente com o mesmo tamanho; arquivo removido; atributo somente leitura preservado; arquivo bloqueado por outro processo; temporário removido após falha; link ou junção que passe a apontar para fora do repositório entre abrir e salvar.
+- Aplicação: estados do `DocumentoEditavel`; edição durante o salvamento continua pendente; falha mantém o documento modificado; sequência de decisões ao fechar, inclusive falha no salvamento impedindo o fechamento e Descartar efetivado só após o fechamento; troca de arquivo com falha de leitura mantém o documento atual; resultado de abertura ou salvamento de ambiente anterior ignorado.
+- Ponte: novas mensagens, número de pedido, resposta de documento anterior descartada, Ctrl+S na lista de atalhos e limite de mensagem compatível com 4 MiB serializado.
+- WPF: painéis reais em thread STA, com prazo verificado.
+
+**Interface com UI Automation** (PowerShell 5.1, UTF-8 com BOM, conforme a memória do projeto), sobre um repositório de teste: abrir a janela pela aba Código; digitar, colar e salvar com SendKeys; comparar bytes do arquivo; modificar o arquivo por fora e conferir o conflito; fechar com pendências e cancelar; fechar o repositório com build simulado em andamento; conferir foco de volta à janela principal. A UI Automation confere foco, nomes e estados, não a fala.
+
+**Roteiro de escuta com NVDA** (HTML preenchível em `docs/roteiros/` e ao lado da versão publicada em `artefatos`):
+
+1. Abrir a janela pelo botão e por Ctrl+Shift+E; ouvir nome do arquivo, caminho e estado.
+2. Ler por caractere, palavra e linha; conferir acentos, tabulações e linhas longas.
+3. Digitar, apagar, Enter e editar no meio da linha; cursor anunciado no lugar esperado.
+4. Selecionar caractere, palavra, linha e Ctrl+A; ouvir a seleção.
+5. Copiar, recortar e colar várias linhas com acentos e tabulação em outro ponto e em outro programa; copiar não altera o estado.
+6. Desfazer e refazer digitação, exclusão, recorte e colagem; sair com Tab, voltar e desfazer de novo.
+7. Ctrl+M: ouvir o modo, indentar com Tab, sair e voltar só pelo teclado.
+8. Ctrl+F, Ctrl+H, Escape e retorno ao cursor.
+9. Ctrl+S e botão Salvar: um anúncio de sucesso; conferir o arquivo em outro programa.
+10. Conflito externo: Cancelar mantém o texto; Sobrescrever pede confirmação.
+11. Somente leitura e arquivo removido: mensagem clara e nova tentativa.
+12. Fechar a janela, trocar de arquivo, fechar o repositório e sair do FADDA com pendências: Salvar, Descartar e Cancelar.
+13. Aba Código continua funcionando, inclusive árvore, Ctrl+F4 e depuração, e mostra o conteúdo salvo.
+
+Escuta, UI Automation e testes automatizados são registrados em colunas separadas. Se a escuta do incremento 3 reprovar o Monaco, a camada de aplicação e infraestrutura continua válida e o painel é substituído pela alternativa decidida com o usuário.
+
+### Etapa 2 — integração ao visualizador da aba Código
+
+Planejada apenas em linhas gerais; será detalhada depois do aceite da etapa 1.
+
+1. **Painel único.** O `PainelMonacoWebView2` substitui o `TextBox` da aba Código. Árvore, Alt+1, Ctrl+P, Ctrl+G, Ctrl+L e Ctrl+F4 passam a operar sobre o `DocumentoEditavel`. Ctrl+F4 e a troca de arquivo pela árvore usam a mesma decisão de pendências da etapa 1. O `CodigoViewModel` deixa de manter `TextoDeCodigo` como fonte para cursor e busca.
+2. **Breakpoints e pausa.** F9 marca pelas decorações do Monaco na margem, com anúncio e consulta por Ctrl+L. A linha pausada vira decoração com texto acessível. Pontos em linhas editadas ficam pendentes de revalidação; um trecho removido nunca move o ponto silenciosamente.
+3. **Callbacks.** `AbrirNaLinhaAsync` e a parada da depuração não substituem documento modificado: posicionam o cursor se for o mesmo arquivo sem alterações, ou anunciam a divergência. Resultados de abertura, salvamento e foco conferem o ambiente e a identidade do documento, como no incremento 2 dos ajustes.
+4. **Consistência com a JVM.** Guardar a impressão de cada fonte ao marcar breakpoints e ao conectar. Se a pausa ocorrer num arquivo salvo depois disso, avisar que a linha pode não corresponder ao código em execução. Build e ContextPath com alterações não salvas oferecem Salvar e continuar, Usar versão em disco ou Cancelar.
+5. **Encerramento do experimento.** Remover a janela separada, ou mantê-la apenas como outra vista do mesmo documento, e remover a janela de comparação, o `TextBox` de referência e os exemplos fictícios.
+
+### Decisões para alinhamento
+
+1. Ordem e escopo dos incrementos 1 a 5 da etapa 1.
+2. Codificação incerta e quebra mista: somente leitura na etapa 1 (recomendado) ou conversão explícita.
+3. Entrada pela aba Código com Ctrl+Shift+E e botão (recomendado) ou menu próprio.
+4. Etapa 1 sem bloqueio de edição durante a depuração, apenas com aviso ao salvar (recomendado), ou edição bloqueada com sessão ativa.
+5. Correção do teste de Git com `GIT_CEILING_DIRECTORIES` neste trabalho (recomendado) ou em entrega própria.
+6. Limitação aceita: sem recuperação de alterações após queda do aplicativo ou do processo do WebView2.
+
+### Revisão
+
+Toda entrega de código segue a skill `revisao-multi-ia`: GPT 6.2 Sol em médio antes de cada commit, com Gemini Neon antecipado no incremento 2 se houver dúvida sobre perda de dados ou concorrência. Este plano é documentação e não passou por revisão do Codex. Nenhum parecer substitui a escuta do usuário com NVDA.

@@ -2,9 +2,9 @@ namespace AuxiliarDesenvolvimento.Aplicacao.Codigo.Editor;
 
 public static class ValidadorDeNavegacaoWebView
 {
-    public static bool NavegacaoPermitida(string? uriTexto)
+    public static bool NavegacaoPermitida(string? uriTexto, bool paginaJaCarregada)
     {
-        if (string.IsNullOrWhiteSpace(uriTexto) || !Uri.TryCreate(uriTexto, UriKind.Absolute, out var uri))
+        if (paginaJaCarregada || string.IsNullOrWhiteSpace(uriTexto) || !Uri.TryCreate(uriTexto, UriKind.Absolute, out var uri))
         {
             return false;
         }

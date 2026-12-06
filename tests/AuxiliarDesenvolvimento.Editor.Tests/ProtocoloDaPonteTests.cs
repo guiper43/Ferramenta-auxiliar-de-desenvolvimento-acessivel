@@ -52,6 +52,19 @@ public sealed class ProtocoloDaPonteTests
     }
 
     [Fact]
+    public void ConteudoAlteradoInformaComprimentoEmCaracteres()
+    {
+        var payload = "{\"tipo\":\"conteudoAlterado\",\"idDocumento\":\"mc-1\",\"modificado\":true,\"comprimentoEmCaracteres\":4}";
+        var resultado = ProtocoloDaPonte.ValidarRecebida(
+            "https://editor.prototipo.local/index.html",
+            payload,
+            "mc-1");
+
+        Assert.True(resultado.Valida);
+        Assert.Equal(4, resultado.Mensagem!.ComprimentoEmCaracteres);
+    }
+
+    [Fact]
     public void IgnoraMensagemDeDocumentoAnterior()
     {
         var payload = "{\"tipo\":\"conteudoAlterado\",\"idDocumento\":\"mc-1\",\"texto\":\"antigo\"}";
@@ -110,6 +123,7 @@ public sealed class ProtocoloDaPonteTests
 
     [Theory]
     [InlineData("Ctrl+P")]
+    [InlineData("Ctrl+S")]
     [InlineData("Ctrl+G")]
     [InlineData("Ctrl+L")]
     [InlineData("Ctrl+Tab")]
