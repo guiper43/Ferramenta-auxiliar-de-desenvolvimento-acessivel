@@ -45,6 +45,22 @@ public sealed class LeitorDeCodigoNoDiscoTests : IDisposable
     }
 
     [Fact]
+    public async Task ContinuaExibindoArquivoComBomEBytesInvalidos()
+    {
+        var caminho = Gravar("bom-invalido.java", [.. Encoding.UTF8.Preamble, 0x61, 0xC3, 0x28]);
+
+        Assert.Equal("a�(", await leitor.LerAsync(caminho));
+    }
+
+    [Fact]
+    public async Task ContinuaExibindoUtf16ComBomESurrogateIsolado()
+    {
+        var caminho = Gravar("utf16-invalido.txt", [0xFF, 0xFE, 0x00, 0xD8, 0x41, 0x00]);
+
+        Assert.Equal("\uFFFDA", await leitor.LerAsync(caminho));
+    }
+
+    [Fact]
     public async Task RecusaArquivoBinario()
     {
         var caminho = Gravar("App.class", [0xCA, 0xFE, 0xBA, 0xBE, 0x00, 0x00]);

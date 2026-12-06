@@ -26,17 +26,13 @@ public sealed class ArquivosDeCodigo(IGitRepositoryInfo git, ILeitorDeCodigo lei
 
     public async Task<Resultado<ArquivoDeCodigo>> AbrirAsync(Repositorio repositorio, string caminhoRelativo, CancellationToken cancelamento = default)
     {
-        var raiz = Path.GetFullPath(repositorio.CaminhoLocal);
-        var caminho = Path.GetFullPath(Path.Combine(raiz, caminhoRelativo));
-        if (!Caminhos.ContemOuCoincide(raiz, caminho) || Caminhos.SaoIguais(raiz, caminho))
+        var resolvido = CaminhoNoRepositorio.Resolver(repositorio, caminhoRelativo);
+        if (!resolvido.Sucesso)
         {
-            return Resultado<ArquivoDeCodigo>.Falha($"{caminhoRelativo} está fora de {repositorio.NomeOriginal}.");
+            return Resultado<ArquivoDeCodigo>.Falha(resolvido.Mensagem);
         }
 
-        if (!LinksPermanecemNaRaiz(raiz, caminho))
-        {
-            return Resultado<ArquivoDeCodigo>.Falha($"{caminhoRelativo} é um link que aponta para fora de {repositorio.NomeOriginal}.");
-        }
+        var caminho = resolvido.Valor!;
 
         try
         {
@@ -49,31 +45,4 @@ public sealed class ArquivosDeCodigo(IGitRepositoryInfo git, ILeitorDeCodigo lei
             return Resultado<ArquivoDeCodigo>.Falha($"Não foi possível abrir {caminhoRelativo}. {falha.Message}");
         }
     }
-
-    private static bool LinksPermanecemNaRaiz(string raiz, string caminho)
-    {
-        try
-        {
-            string[] raizes = [raiz, DestinoFinal(new DirectoryInfo(raiz)) ?? raiz];
-            var atual = raiz;
-            foreach (var parte in Path.GetRelativePath(raiz, caminho).Split(Path.DirectorySeparatorChar))
-            {
-                atual = Path.Combine(atual, parte);
-                FileSystemInfo item = Directory.Exists(atual) ? new DirectoryInfo(atual) : new FileInfo(atual);
-                if (DestinoFinal(item) is { } destino && !raizes.Any(possivel => Caminhos.ContemOuCoincide(possivel, destino)))
-                {
-                    return false;
-                }
-            }
-
-            return true;
-        }
-        catch (Exception excecao) when (excecao is IOException or UnauthorizedAccessException)
-        {
-            return false;
-        }
-    }
-
-    private static string? DestinoFinal(FileSystemInfo item) =>
-        item.LinkTarget is null ? null : item.ResolveLinkTarget(returnFinalTarget: true)?.FullName;
 }

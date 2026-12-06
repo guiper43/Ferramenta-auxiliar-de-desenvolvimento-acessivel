@@ -33,11 +33,17 @@ public sealed class CaminhosFisicosDoWindows : ICaminhosFisicos
     private static string? CaminhoFinal(string pasta)
     {
         using var identificador = CreateFile(pasta, 0, CompartilharTudo, IntPtr.Zero, AbrirExistente, SemanticaDeBackup, IntPtr.Zero);
-        if (identificador.IsInvalid)
-        {
-            return null;
-        }
+        return identificador.IsInvalid ? null : CaminhoFinal(identificador);
+    }
 
+    internal static string LocalDoArquivo(SafeFileHandle arquivo) =>
+        CaminhoFinal(arquivo) ?? throw new IOException("Não foi possível identificar o local do arquivo no disco.");
+
+    internal static bool MesmoLocal(string? primeiro, string? segundo) =>
+        string.Equals(primeiro, segundo, StringComparison.Ordinal);
+
+    private static string? CaminhoFinal(SafeFileHandle identificador)
+    {
         var texto = new StringBuilder(260);
         var tamanho = GetFinalPathNameByHandle(identificador, texto, (uint)texto.Capacity, 0);
         if (tamanho >= texto.Capacity)
