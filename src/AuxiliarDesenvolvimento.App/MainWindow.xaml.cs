@@ -19,7 +19,7 @@ public partial class MainWindow : Window
         DataContext = viewModel;
         viewModel.FocoNaListaSolicitado += (_, item) => FocarNaLista(item);
         viewModel.AmbienteAberto += (_, _) => FocarNaAbaBuild();
-        viewModel.Codigo.PosicaoSolicitada += (_, posicao) => ExibirCodigo(() => PainelDeCodigo.Posicionar(posicao));
+        viewModel.Codigo.PosicaoSolicitada += (_, posicao) => PosicionarNoCodigo(posicao);
         ListaDaPilha.GotKeyboardFocus += (_, e) => FocarItemDaPilha(e);
         ArvoreDeVariaveis.GotKeyboardFocus += (_, e) => FocarPrimeiraVariavel(e);
         BotaoCancelarBuild.IsVisibleChanged += (_, _) => DevolverFocoAoOcultarCancelarBuild();
@@ -128,6 +128,17 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (Keyboard.Modifiers == ModifierKeys.Alt && e.Key == Key.System && e.SystemKey == Key.D1)
+        {
+            if (!e.IsRepeat)
+            {
+                ExibirCodigo(() => _ = PainelDeCodigo.FocarArvoreAsync());
+            }
+
+            e.Handled = true;
+            return;
+        }
+
         if (AtalhoDeDepuracao(e) is { } comando)
         {
             _ = ViewModel.Depuracao.ExecutarAtalhoAsync(comando);
@@ -177,6 +188,18 @@ public partial class MainWindow : Window
         if (!ViewModel.Codigo.BuscarArquivoCommand.IsRunning)
         {
             ViewModel.Codigo.BuscarArquivoCommand.Execute(null);
+        }
+    }
+
+    private void PosicionarNoCodigo(PosicaoNoCodigo posicao)
+    {
+        if (posicao.DeveMoverFoco())
+        {
+            ExibirCodigo(() => PainelDeCodigo.Posicionar(posicao));
+        }
+        else
+        {
+            PainelDeCodigo.Posicionar(posicao);
         }
     }
 

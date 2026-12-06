@@ -1,6 +1,6 @@
 # Plano dos ajustes para a versão inicial após a fase 6
 
-Plano de 5 de dezembro de 2026, revisado com o Codex (rodada 1). Fonte dos requisitos: `docs/decisoes-pos-fase6.md` da branch `main`, commit `ef07220`. O mapeamento do código foi feito em `origin/feature/distribuicao-portatil` (`0749e30`). Os incrementos 1 a 5 e a renomeação para FADDA estão implementados; os resultados ficam nas seções Resultados de cada incremento, ao fim deste plano.
+Plano de 5 de dezembro de 2026, revisado com o Codex (rodada 1). Fonte dos requisitos: `docs/decisoes-pos-fase6.md` da branch `main`, commit `ef07220`. O mapeamento do código foi feito em `origin/feature/distribuicao-portatil` (`0749e30`). Os incrementos 1 a 6 e a renomeação para FADDA estão implementados; os resultados ficam nas seções Resultados de cada incremento, ao fim deste plano.
 
 ## Base e entrega
 
@@ -23,6 +23,7 @@ Cada item traz uma recomendação para o usuário confirmar ou trocar. Em 5 de d
 | D6 | Padrão de nomes, conteúdo e local dos logs conforme os `.bat` do Sicredi | Incremento 5 | Último log em `copilot-build-evidence/latest-gradle-build.txt` dentro do repositório, que o script de sincronização indexa como evidência, e histórico com um arquivo por execução na pasta de logs escolhida, fora do repositório; ver seção Logs |
 | D7 | Caminho fixo da instalação de uso | Incremento 4 | `%LOCALAPPDATA%\Programs\AuxiliarDesenvolvimento`, fora de pastas sincronizadas pelo OneDrive; com D8, `%LOCALAPPDATA%\Programs\FADDA` |
 | D8 | Alcance da troca do nome para Ferramenta auxiliar de desenvolvimento acessível, sigla FADDA | Renomeação | Título da janela, LEIA-ME, mensagens do atualizador, `FADDA.exe`, pasta padrão `Programs\FADDA` e pacotes `FADDA-<versão>`; projetos, namespaces e pacote Java mantidos |
+| D9 | Navegação de arquivos em árvore | Incremento 6 | Árvore fixa à esquerda do código, como a janela Project do IntelliJ; ver seção Incremento 6 |
 
 ## Incremento 1: Build com seleção da ferramenta
 
@@ -172,6 +173,21 @@ Mudanças:
 - `LEIA-ME`, `README` e especificação com o novo nome. Projetos, namespaces, o pacote Java `auxiliar` e o nome do repositório não mudam, porque são nomes técnicos e a troca não muda nada para quem usa.
 
 Testes: `AtualizacaoPortatilTests` para a atualização de uma pasta com o nome antigo, com e sem manifesto, e para a recusa com cada executável aberto.
+
+## Incremento 6: Árvore de arquivos
+
+Pedido do usuário em 6 de dezembro de 2026, antes da integração à `main`: navegar entre os arquivos do repositório numa árvore expansível, como no IntelliJ, em vez de percorrer a lista plana da busca, que vai do primeiro ao último arquivo num só nível.
+
+Decisão D9, pela recomendação, para confirmação na escuta:
+
+- A aba Código ganha, à esquerda da margem e do código, a árvore Arquivos do repositório, como a janela Project do IntelliJ. A busca com Ctrl+P continua igual.
+- Alt+1, o atalho da janela Project no IntelliJ, leva à árvore em qualquer aba do repositório aberto. O foco vai ao arquivo aberto no código, com as pastas dele expandidas; sem arquivo aberto, ao último item selecionado ou ao primeiro. Tab também entra na árvore pela ordem da aba.
+- A árvore mostra os mesmos arquivos da busca: rastreados ou não ignorados pelo Git, sem as saídas de build. Pastas vêm antes dos arquivos, em ordem alfabética sem diferenciar maiúsculas.
+- Uma pasta sem arquivos e com uma única subpasta aparece junto com ela, como `src/main` ou `java/br/com/empresa`, como o IntelliJ faz com pacotes. Isso poupa setas nas pastas de pacote do Java.
+- Teclas do controle nativo: setas para cima e para baixo percorrem os itens visíveis; seta para a direita expande a pasta ou vai ao primeiro filho; seta para a esquerda recolhe ou vai à pasta de cima. Enter abre o arquivo e leva ao código, ou expande e recolhe a pasta. Escape volta ao código. O duplo clique abre o arquivo.
+- A árvore é carregada ao abrir o repositório e lida de novo a cada Alt+1 pressionado fora dela, preservando as pastas expandidas e o item selecionado, para mostrar arquivos criados fora da FADDA. Ela nunca é trocada enquanto tem o foco: Alt+1 dentro da árvore só leva ao arquivo aberto, e uma lista que chega enquanto o foco está na árvore é descartada até o próximo Alt+1. A exceção é a árvore ainda vazia: ela é preenchida mesmo com o foco, inclusive quando um Alt+1 substitui a primeira carga, e o foco vai ao primeiro item; se ela continuar vazia, por falha ou por não haver arquivos, o motivo é anunciado a quem está nela. Se a atualização falhar, a falha é anunciada e o Alt+1 leva à árvore com a última lista carregada. Uma pasta que passa a aparecer junto com a subpasta fica expandida se alguma das pastas juntas estava expandida. Ao fechar o repositório, ela é descartada.
+
+Testes: `ArvoreDeArquivosTests` para a ordem, os caminhos relativos e a junção das pastas; UI Automation do percurso com Alt+1, setas, Enter, Escape e Ctrl+P.
 
 ## Validação e revisão
 
@@ -463,6 +479,42 @@ Pendente, conforme o roteiro `incremento5-logs.html`.
   - Rodada 28: caminho do último log acima de 259 caracteres, recusado na gravação em vez de bloquear a sincronização; também foi corrigida uma instabilidade antiga no teste do log adiado.
   - Rodada 29, thread `01a24a1f-18e1-7683-b3d2-8e64b70cb547`: sem achados.
 - Gemini Neon e Astra não foram acionados: os achados de cada rodada eram corrigíveis e foram confirmados na rodada seguinte.
+
+## Resultados do incremento 6
+
+Situação em 6 de dezembro de 2026: implementado em `feature/ajustes-versao-inicial`, aguardando o aceite do commit. Versão de teste em `artefatos\FADDA-incremento6-arvore-de-arquivos-2`, com o roteiro `artefatos\FADDA-incremento6-arvore-de-arquivos-2-roteiro-de-teste.html`, copiado de `docs/roteiros/incremento6-arvore-de-arquivos.html`. A primeira publicação, `artefatos\FADDA-incremento6-arvore-de-arquivos`, foi feita antes das rodadas 5 a 8 e fica substituída.
+
+D9 aplicada pela recomendação, para confirmação na escuta.
+
+Escopo:
+
+- `ArvoreDeArquivos` monta, a partir da mesma lista da busca, a árvore com pastas antes de arquivos e as pastas de uma única subpasta juntas; cada nó guarda as pastas reais que representa.
+- `CodigoViewModel` carrega a árvore ao abrir o repositório e a cada Alt+1 fora dela, cancela a listagem substituída, só reconstrói quando a lista muda e transfere a expansão e a seleção na thread da interface. Árvore, Ctrl+P e debug seguem uma regra única: cada abertura é numerada ao começar e não é exibida se uma mais nova já foi.
+- `PainelDeCodigo` ganha a árvore Arquivos do repositório, com Alt+1, Enter, Escape e duplo clique. `PedidoDeFoco` descarta o foco pedido por Alt+1 ou pela abertura quando o usuário sai do elemento de origem antes da conclusão, e então a aba Código também não é selecionada.
+
+### Build e testes automatizados
+
+- `dotnet build AuxiliarDesenvolvimento.slnx -c Release`: 0 avisos e 0 erros.
+- `AuxiliarDesenvolvimento.Aplicacao.Tests`: 231 aprovados. `ArvoreDeArquivosTests` cobre a ordem, os caminhos relativos, a junção de pastas e as pastas reais de um nó junto, antes e depois de ele se dividir.
+- `AuxiliarDesenvolvimento.Infraestrutura.Tests`: 117 aprovados e a mesma falha ambiental dos incrementos anteriores.
+- Não há testes automatizados da camada App; o comportamento de foco foi conferido por UI Automation e por revisão.
+
+### UI Automation e NVDA
+
+Roteiro em PowerShell com um repositório de exemplo: Alt+1 a partir da aba Build, setas, Enter em pasta e em arquivo, Alt+1 de volta ao arquivo aberto, Escape, Ctrl+P seguido de Alt+1, arquivo novo aparecendo só no Alt+1 dado fora da árvore com as pastas expandidas preservadas na divisão de `src/main`, Alt+1 seguido de Tab imediato e fechar e reabrir. Passou nas últimas execuções; duas execuções anteriores falharam de forma intermitente (foco no campo Último status e botão Abrir repositório não encontrado a tempo), sem causa atribuída no código pela revisão. Os cenários de listagem ou leitura lenta não são reproduzíveis por UI Automation neste ambiente e foram conferidos só por inspeção.
+
+Escuta com NVDA pendente, conforme o roteiro `incremento6-arvore-de-arquivos.html`.
+
+### Revisão
+
+- Codex pelo plugin oficial, GPT-6.2-Sol em esforço médio, 9 rodadas, da thread `01a24c03-111f-71d2-8db1-02a0dc6a582f` (rodada 1) à `01a24c33-9ead-7942-9b3b-ec8771c781e4` (rodada 9). Achados corrigidos, em resumo:
+  - Rodada 1: listagem atrasada roubando o foco, precedência entre árvore, Ctrl+P e debug, expansão perdida quando a junção de pastas muda, Alt+1 repetido acumulando listagens e Enter sustentado.
+  - Rodadas 2 a 4: diálogo que devolve o foco ao mesmo elemento, estado restaurado antigo, falha silenciosa da atualização, troca da árvore sob o foco, abertura lenta puxando o foco ou a aba Código e pedidos de foco acumulados. Na rodada 4, em vez de transferir o foco entre contêineres, a árvore deixou de ser trocada enquanto tem o foco.
+  - Rodadas 5 a 7: árvore vazia com o foco, pasta que passa a ser junta, Alt+1 sem foco depois de uma falha e anúncio da árvore que continua vazia.
+  - Rodada 8: arquivo aberto localizado ignorando a caixa; passou a valer o caminho exato.
+  - Recusados ou aceitos como limite: publicar a lista depois de o usuário entrar e sair da árvore durante a leitura não perde foco e foi recusado como defeito na rodada 7, com o texto do plano corrigido; num repositório sem arquivos, Alt+1 anuncia o motivo e mantém o foco onde está, em vez de levar a uma árvore vazia, apontado de novo na rodada 9 e mantido como limite.
+  - Rodada 9: correção da rodada 8 confirmada.
+- Gemini Neon e Astra não foram acionados: os achados de cada rodada eram corrigíveis, confirmados na rodada seguinte, e a simplificação da rodada 4 encerrou a classe de problemas de foco.
 
 ## Feature adicional planejada: editor de código acessível
 

@@ -58,6 +58,8 @@ Evolução planejada: o usuário solicitou edição e salvamento de código, doc
 
 Arquivos locais do repositório abrem em modo somente leitura na aba Código. A margem exibe números de linha. O conteúdo mantém a navegação por caracteres e linhas do leitor de telas, com numeração falada sob demanda. O atalho de localização informa linha, coluna e estado do breakpoint.
 
+- **Alt+1.** Leva à árvore Arquivos do repositório, à esquerda do código, no arquivo aberto. A árvore mostra pastas antes de arquivos, junta as pastas que só têm uma subpasta e usa as setas do controle nativo para expandir, recolher e navegar. Enter abre o arquivo no código, e Escape volta ao código.
+
 - **Ctrl+P.** Busca arquivos pelo nome ou caminho relativo no repositório selecionado.
 
 - **Ctrl+G.** Move o cursor até a linha informada.

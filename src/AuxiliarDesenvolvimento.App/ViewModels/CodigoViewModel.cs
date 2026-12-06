@@ -16,10 +16,19 @@ public sealed partial class CodigoViewModel(
     IDialogos dialogos,
     Notificador notificador) : ObservableObject
 {
-    private const string MensagemSemArquivo = "Nenhum arquivo aberto. Use Ctrl+P para buscar um arquivo do repositório selecionado.";
+    private const string MensagemSemArquivo = "Nenhum arquivo aberto. Use Alt+1 para ir à árvore de arquivos ou Ctrl+P para buscar um arquivo do repositório aberto.";
+    private const string MensagemCarregandoArvore = "Carregando os arquivos do repositório.";
     private AmbienteDoRepositorio? ambiente;
     private PontoDeParada? pausa;
     private bool alternandoBreakpoint;
+    private CancellationTokenSource? listagemDaArvore;
+    private IReadOnlyList<string> arquivosDaArvore = [];
+    private int ultimoPedidoDeAbertura;
+    private int pedidoExibido;
+    private string situacaoDaArvore = MensagemCarregandoArvore;
+
+    [ObservableProperty]
+    private IReadOnlyList<NoDaArvoreViewModel> arvore = [];
 
     [ObservableProperty]
     private ArquivoDeCodigo? arquivoAberto;
@@ -38,6 +47,8 @@ public sealed partial class CodigoViewModel(
 
     public event EventHandler<PosicaoNoCodigo>? PosicaoSolicitada;
 
+    public event EventHandler? ArvoreCarregadaSemItens;
+
     public void Exibir(AmbienteDoRepositorio? aberto)
     {
         ambiente = aberto;
@@ -47,6 +58,162 @@ public sealed partial class CodigoViewModel(
         NomeAcessivel = "Código, nenhum arquivo aberto";
         LinhasComBreakpoint = new HashSet<int>();
         LinhaPausada = null;
+        pedidoExibido = ++ultimoPedidoDeAbertura;
+        listagemDaArvore?.Cancel();
+        listagemDaArvore = null;
+        arquivosDaArvore = [];
+        Arvore = [];
+        situacaoDaArvore = MensagemCarregandoArvore;
+        if (aberto is not null)
+        {
+            _ = CarregarArvoreAsync(() => true);
+        }
+    }
+
+    public async Task<bool> CarregarArvoreAsync(Func<bool> podeSubstituir)
+    {
+        if (ambiente is not { } ambienteDaArvore || cadastro.Buscar(ambienteDaArvore.IdDoRepositorio) is not { } repositorio)
+        {
+            return false;
+        }
+
+        listagemDaArvore?.Cancel();
+        var listagem = new CancellationTokenSource();
+        listagemDaArvore = listagem;
+        try
+        {
+            var lista = await arquivos.ListarAsync(repositorio, listagem.Token);
+            if (!ListagemContinua(listagem, ambienteDaArvore, repositorio))
+            {
+                return false;
+            }
+
+            if (!lista.SequenceEqual(arquivosDaArvore, StringComparer.Ordinal))
+            {
+                var nova = await Task.Run(() => ArvoreDeArquivos.Montar(lista).Select(no => new NoDaArvoreViewModel(no, null)).ToList(), listagem.Token);
+                if (!ListagemContinua(listagem, ambienteDaArvore, repositorio) || (Arvore.Count > 0 && !podeSubstituir()))
+                {
+                    return false;
+                }
+
+                TransferirEstado(Arvore, nova);
+                Arvore = nova;
+                arquivosDaArvore = lista;
+            }
+
+            situacaoDaArvore = $"Nenhum arquivo encontrado em {repositorio.NomeOriginal}.";
+            AvisarSeFicouSemItens();
+            return true;
+        }
+        catch (OperationCanceledException)
+        {
+            return false;
+        }
+        catch (FalhaDeOperacaoException falha)
+        {
+            if (!ReferenceEquals(listagemDaArvore, listagem))
+            {
+                return false;
+            }
+
+            situacaoDaArvore = falha.Message;
+            if (Arvore.Count > 0)
+            {
+                notificador.Informar($"{falha.Message} A árvore continua com a última lista de arquivos carregada.");
+            }
+
+            AvisarSeFicouSemItens();
+            return true;
+        }
+        finally
+        {
+            if (ReferenceEquals(listagemDaArvore, listagem))
+            {
+                listagemDaArvore = null;
+            }
+
+            listagem.Dispose();
+        }
+    }
+
+    private void AvisarSeFicouSemItens()
+    {
+        if (Arvore.Count == 0)
+        {
+            ArvoreCarregadaSemItens?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    private bool ListagemContinua(CancellationTokenSource listagem, AmbienteDoRepositorio ambienteDaArvore, Repositorio repositorio) =>
+        ReferenceEquals(listagemDaArvore, listagem) && AmbienteContinua(ambienteDaArvore, repositorio);
+
+    private static void TransferirEstado(IReadOnlyList<NoDaArvoreViewModel> anterior, IReadOnlyList<NoDaArvoreViewModel> nova)
+    {
+        var anteriores = anterior.SelectMany(no => no.ComDescendentes()).ToList();
+        var expandidas = anteriores.Where(no => no.EstaExpandida).SelectMany(no => no.No.PastasReais).ToHashSet(StringComparer.Ordinal);
+        var selecionado = anteriores.FirstOrDefault(no => no.EstaSelecionado)?.CaminhoRelativo;
+        var nos = nova.SelectMany(no => no.ComDescendentes()).ToList();
+        foreach (var no in nos)
+        {
+            no.EstaExpandida = no.EhPasta && no.No.PastasReais.Any(expandidas.Contains);
+        }
+
+        if (selecionado is not null && nos.FirstOrDefault(no => no.No.Representa(selecionado)) is { } restaurado)
+        {
+            restaurado.EstaSelecionado = true;
+            foreach (var ancestral in restaurado.Ancestrais())
+            {
+                ancestral.EstaExpandida = true;
+            }
+        }
+    }
+
+    public NoDaArvoreViewModel? RevelarNaArvore()
+    {
+        var nos = Arvore.SelectMany(no => no.ComDescendentes()).ToList();
+        var alvo = (ArquivoAberto is { } arquivo ? NoDoArquivo(nos, arquivo.CaminhoRelativo) : null)
+            ?? nos.FirstOrDefault(no => no.EstaSelecionado)
+            ?? nos.FirstOrDefault();
+        if (alvo is null)
+        {
+            notificador.Informar(situacaoDaArvore);
+            return null;
+        }
+
+        foreach (var ancestral in alvo.Ancestrais())
+        {
+            ancestral.EstaExpandida = true;
+        }
+
+        foreach (var no in nos)
+        {
+            no.EstaSelecionado = ReferenceEquals(no, alvo);
+        }
+
+        return alvo;
+    }
+
+    private static NoDaArvoreViewModel? NoDoArquivo(IReadOnlyList<NoDaArvoreViewModel> nos, string caminhoRelativo)
+    {
+        var arquivos = nos.Where(no => !no.EhPasta).ToList();
+        if (arquivos.FirstOrDefault(no => no.CaminhoRelativo.Equals(caminhoRelativo, StringComparison.Ordinal)) is { } exato)
+        {
+            return exato;
+        }
+
+        var semDistinguirCaixa = arquivos.Where(no => no.CaminhoRelativo.Equals(caminhoRelativo, StringComparison.OrdinalIgnoreCase)).Take(2).ToList();
+        return semDistinguirCaixa.Count == 1 ? semDistinguirCaixa[0] : null;
+    }
+
+    public async Task AbrirDaArvoreAsync(NoDaArvoreViewModel no, Func<bool> podeMoverFoco)
+    {
+        if (ambiente is not { } ambienteDaAbertura || cadastro.Buscar(ambienteDaAbertura.IdDoRepositorio) is not { } repositorio)
+        {
+            notificador.Informar("Abra um repositório antes de abrir um arquivo.");
+            return;
+        }
+
+        await AbrirEscolhidoAsync(ambienteDaAbertura, repositorio, no.CaminhoRelativo, "Abertura do arquivo", podeMoverFoco);
     }
 
     [RelayCommand]
@@ -61,7 +228,7 @@ public sealed partial class CodigoViewModel(
         try
         {
             var lista = await arquivos.ListarAsync(repositorio);
-            if (SelecaoMudou(ambienteDaBusca, repositorio))
+            if (SelecaoMudou(ambienteDaBusca, repositorio, "Busca de arquivo"))
             {
                 return;
             }
@@ -78,23 +245,12 @@ public sealed partial class CodigoViewModel(
                 return;
             }
 
-            if (SelecaoMudou(ambienteDaBusca, repositorio))
+            if (SelecaoMudou(ambienteDaBusca, repositorio, "Busca de arquivo"))
             {
                 return;
             }
 
-            var aberto = await arquivos.AbrirAsync(repositorio, escolhido);
-            if (SelecaoMudou(ambienteDaBusca, repositorio))
-            {
-                return;
-            }
-
-            if (aberto.Sucesso)
-            {
-                Exibir(aberto.Valor!);
-            }
-
-            notificador.Informar(aberto.Mensagem);
+            await AbrirEscolhidoAsync(ambienteDaBusca, repositorio, escolhido, "Busca de arquivo", null);
         }
         catch (FalhaDeOperacaoException falha)
         {
@@ -102,19 +258,41 @@ public sealed partial class CodigoViewModel(
         }
     }
 
-    private bool SelecaoMudou(AmbienteDoRepositorio ambienteDaBusca, Repositorio repositorioDaBusca)
+    private async Task AbrirEscolhidoAsync(AmbienteDoRepositorio ambienteDaAbertura, Repositorio repositorio, string caminhoRelativo, string acao, Func<bool>? podeMoverFoco)
     {
-        if (ReferenceEquals(ambiente, ambienteDaBusca)
-            && !ambienteDaBusca.Fechando
-            && cadastro.Buscar(repositorioDaBusca.Id) is { } atual
-            && Caminhos.SaoIguais(atual.CaminhoLocal, repositorioDaBusca.CaminhoLocal))
+        var pedido = ++ultimoPedidoDeAbertura;
+        var aberto = await arquivos.AbrirAsync(repositorio, caminhoRelativo);
+        if (SelecaoMudou(ambienteDaAbertura, repositorio, acao) || pedido < pedidoExibido)
+        {
+            return;
+        }
+
+        if (aberto.Sucesso)
+        {
+            pedidoExibido = pedido;
+            Mostrar(aberto.Valor!);
+            PosicaoSolicitada?.Invoke(this, new PosicaoNoCodigo(0, () => pedidoExibido == pedido, podeMoverFoco));
+        }
+
+        notificador.Informar(aberto.Mensagem);
+    }
+
+    private bool AmbienteContinua(AmbienteDoRepositorio ambienteDaAcao, Repositorio repositorioDaAcao) =>
+        ReferenceEquals(ambiente, ambienteDaAcao)
+            && !ambienteDaAcao.Fechando
+            && cadastro.Buscar(repositorioDaAcao.Id) is { } atual
+            && Caminhos.SaoIguais(atual.CaminhoLocal, repositorioDaAcao.CaminhoLocal);
+
+    private bool SelecaoMudou(AmbienteDoRepositorio ambienteDaAcao, Repositorio repositorioDaAcao, string acao)
+    {
+        if (AmbienteContinua(ambienteDaAcao, repositorioDaAcao))
         {
             return false;
         }
 
-        notificador.Informar(ambienteDaBusca.Fechando
-            ? "Busca de arquivo descartada porque o repositório está sendo fechado."
-            : "Busca de arquivo descartada porque o repositório aberto mudou.");
+        notificador.Informar(ambienteDaAcao.Fechando
+            ? $"{acao} descartada porque o repositório está sendo fechado."
+            : $"{acao} descartada porque o repositório aberto mudou.");
         return true;
     }
 
@@ -198,6 +376,7 @@ public sealed partial class CodigoViewModel(
         }
 
         var ambienteDaAbertura = ambiente;
+        var pedido = ++ultimoPedidoDeAbertura;
         var aberto = await arquivos.AbrirAsync(repositorio, caminhoRelativo);
         if (!ReferenceEquals(ambiente, ambienteDaAbertura))
         {
@@ -214,6 +393,13 @@ public sealed partial class CodigoViewModel(
             return Resultado.Falha(aberto.Mensagem);
         }
 
+        if (pedido < pedidoExibido)
+        {
+            return Resultado.Falha("O código da pausa não foi exibido porque outro arquivo foi aberto depois. Use Ir ao ponto de parada para voltar a ele.");
+        }
+
+        pedidoExibido = pedido;
+        bool PosicaoValida() => continuaValido() && pedidoExibido == pedido;
         var arquivo = aberto.Valor!;
         if (EstaAbertoComOMesmoConteudo(arquivo) is { } atual)
         {
@@ -226,11 +412,11 @@ public sealed partial class CodigoViewModel(
 
         if (linha < 1 || linha > arquivo.Texto.TotalDeLinhas)
         {
-            PosicaoSolicitada?.Invoke(this, new PosicaoNoCodigo(0, continuaValido));
+            PosicaoSolicitada?.Invoke(this, new PosicaoNoCodigo(0, PosicaoValida));
             return Resultado.Falha($"A linha {linha} não existe em {arquivo.Nome}, que tem {arquivo.Texto.TotalDeLinhas} linhas. O código local pode estar diferente do que está em execução.");
         }
 
-        PosicaoSolicitada?.Invoke(this, new PosicaoNoCodigo(arquivo.Texto.InicioDaLinha(linha), continuaValido));
+        PosicaoSolicitada?.Invoke(this, new PosicaoNoCodigo(arquivo.Texto.InicioDaLinha(linha), PosicaoValida));
         return Resultado.Ok($"{arquivo.Nome}, linha {linha}.");
     }
 
@@ -246,12 +432,6 @@ public sealed partial class CodigoViewModel(
         {
             LinhasComBreakpoint = pontosDeParada.LinhasDe(arquivo.Repositorio, arquivo.CaminhoRelativo);
         }
-    }
-
-    private void Exibir(ArquivoDeCodigo arquivo)
-    {
-        Mostrar(arquivo);
-        PosicaoSolicitada?.Invoke(this, PosicaoNoCodigo.Fixa(0));
     }
 
     private ArquivoDeCodigo? EstaAbertoComOMesmoConteudo(ArquivoDeCodigo lido) =>
