@@ -443,6 +443,159 @@ public sealed class AtualizacaoPortatilTests : IDisposable
         Assert.Contains("'4.0.1'", Ler(instalacao, Script));
     }
 
+    [Fact]
+    public void EnterNaPerguntaAtualizaAPastaPadrao()
+    {
+        var localAppData = pasta.Combinar("LocalAppData");
+        var pastaPadrao = Path.Combine(localAppData, "Programs", "AuxiliarDesenvolvimento");
+        CriarInstalacao("1.0", "4.0.1", comManifesto: true);
+        Directory.CreateDirectory(Path.GetDirectoryName(pastaPadrao)!);
+        Directory.Move(instalacao, pastaPadrao);
+        CriarPacote("2.0", "4.0.1");
+
+        var resultado = AtualizarRespondendo(string.Empty, localAppData);
+
+        Assert.Equal(0, resultado.Codigo);
+        Assert.Contains($"Usando a pasta padrão {pastaPadrao}.", resultado.Saida);
+        Assert.Equal("executável 2.0", Ler(pastaPadrao, Executavel));
+        Assert.Equal("cadastro original", Ler(pastaPadrao, Cadastro));
+    }
+
+    [Fact]
+    public void OrientaACopiaQuandoAPastaPadraoAindaNaoExiste()
+    {
+        var localAppData = pasta.Combinar("LocalAppData");
+        CriarPacote("2.0", "4.0.1");
+
+        var resultado = AtualizarRespondendo(string.Empty, localAppData);
+
+        Assert.Equal(1, resultado.Codigo);
+        Assert.Contains(@"Programs\AuxiliarDesenvolvimento não existe. Na primeira vez, copie para a pasta padrão", resultado.Erro);
+        Assert.False(Directory.Exists(Path.Combine(localAppData, "Programs")));
+    }
+
+    [Theory]
+    [InlineData("   ")]
+    [InlineData("\"\"")]
+    [InlineData("\"   \"")]
+    public void RespostaSemPastaNaoAtualizaAPastaPadrao(string resposta)
+    {
+        var localAppData = pasta.Combinar("LocalAppData");
+        var pastaPadrao = Path.Combine(localAppData, "Programs", "AuxiliarDesenvolvimento");
+        CriarInstalacao("1.0", "4.0.1", comManifesto: true);
+        Directory.CreateDirectory(Path.GetDirectoryName(pastaPadrao)!);
+        Directory.Move(instalacao, pastaPadrao);
+        CriarPacote("2.0", "4.0.1");
+
+        var resultado = AtualizarRespondendo(resposta, localAppData);
+
+        Assert.Equal(1, resultado.Codigo);
+        Assert.Contains("A resposta não informou uma pasta", resultado.Erro);
+        Assert.Equal("executável 1.0", Ler(pastaPadrao, Executavel));
+    }
+
+    [Fact]
+    public void EntradaEncerradaSemRespostaNaoAtualizaAPastaPadrao()
+    {
+        var localAppData = pasta.Combinar("LocalAppData");
+        var pastaPadrao = Path.Combine(localAppData, "Programs", "AuxiliarDesenvolvimento");
+        CriarInstalacao("1.0", "4.0.1", comManifesto: true);
+        Directory.CreateDirectory(Path.GetDirectoryName(pastaPadrao)!);
+        Directory.Move(instalacao, pastaPadrao);
+        CriarPacote("2.0", "4.0.1");
+
+        var resultado = AtualizarRespondendo(null, localAppData);
+
+        Assert.Equal(1, resultado.Codigo);
+        Assert.Contains("Nenhuma resposta foi lida", resultado.Erro);
+        Assert.Equal("executável 1.0", Ler(pastaPadrao, Executavel));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void DestinoExplicitoFuncionaComLocalAppDataIndisponivelOuMalformado(bool malformado)
+    {
+        var letraLivre = LetraDeUnidadeLivre();
+        CriarInstalacao("1.0", "4.0.1", comManifesto: true);
+        CriarPacote("2.0", "4.0.1");
+        var localAppData = malformado ? $@"{letraLivre}:\invalido|" : $@"{letraLivre}:\Usuario\AppData\Local";
+
+        var resultado = Atualizar(instalacao, localAppData: localAppData);
+
+        Assert.Equal(0, resultado.Codigo);
+        Assert.Equal("executável 2.0", Ler(instalacao, Executavel));
+    }
+
+    [Fact]
+    public void EnterComLocalAppDataEmUnidadeIndisponivelExplicaOMotivo()
+    {
+        CriarPacote("2.0", "4.0.1");
+
+        var resultado = AtualizarRespondendo(string.Empty, $@"{LetraDeUnidadeLivre()}:\Usuario\AppData\Local");
+
+        Assert.Equal(1, resultado.Codigo);
+        Assert.Contains("não está disponível ou não é um caminho válido", resultado.Erro);
+        Assert.Contains("Nada foi alterado.", resultado.Erro);
+    }
+
+    [Theory]
+    [InlineData(@"..\OutroPerfil")]
+    [InlineData(@"\\servidor")]
+    [InlineData(@"\\servidor\")]
+    [InlineData(@"\\servidor\/")]
+    [InlineData(@"\\?\C:\Usuario")]
+    [InlineData(@"\\.\C:")]
+    public void EnterComLocalAppDataIncompletoNaoAtualizaOutraInstalacao(string localAppData)
+    {
+        var pastaDeTrabalho = pasta.Combinar("Trabalho");
+        Directory.CreateDirectory(pastaDeTrabalho);
+        var outraInstalacao = Path.Combine(pasta.Combinar("OutroPerfil"), "Programs", "AuxiliarDesenvolvimento");
+        CriarInstalacao("1.0", "4.0.1", comManifesto: true);
+        Directory.CreateDirectory(Path.GetDirectoryName(outraInstalacao)!);
+        Directory.Move(instalacao, outraInstalacao);
+        CriarPacote("2.0", "4.0.1");
+
+        var resultado = AtualizarRespondendo(string.Empty, localAppData, pastaDeTrabalho);
+
+        Assert.Equal(1, resultado.Codigo);
+        Assert.Contains("LOCALAPPDATA não contém um caminho completo", resultado.Erro);
+        Assert.Equal("executável 1.0", Ler(outraInstalacao, Executavel));
+    }
+
+    [Fact]
+    public void RespostaSemPastaComLocalAppDataIncompletoNaoSugereEnter()
+    {
+        CriarPacote("2.0", "4.0.1");
+
+        var resultado = AtualizarRespondendo("   ", @"..\OutroPerfil");
+
+        Assert.Equal(1, resultado.Codigo);
+        Assert.Contains("A resposta não informou uma pasta", resultado.Erro);
+        Assert.DoesNotContain("Enter", resultado.Erro);
+    }
+
+    [Fact]
+    public void RecusaDestinoExplicitoVazioMesmoComAPastaPadrao()
+    {
+        var localAppData = pasta.Combinar("LocalAppData");
+        var pastaPadrao = Path.Combine(localAppData, "Programs", "AuxiliarDesenvolvimento");
+        CriarInstalacao("1.0", "4.0.1", comManifesto: true);
+        Directory.CreateDirectory(Path.GetDirectoryName(pastaPadrao)!);
+        Directory.Move(instalacao, pastaPadrao);
+        CriarPacote("2.0", "4.0.1");
+
+        var resultado = Atualizar(string.Empty, localAppData: localAppData);
+
+        Assert.Equal(1, resultado.Codigo);
+        Assert.Contains("O parâmetro -Destino foi informado vazio", resultado.Erro);
+        Assert.Equal("executável 1.0", Ler(pastaPadrao, Executavel));
+    }
+
+    private static char LetraDeUnidadeLivre() =>
+        Enumerable.Range('D', 23).Select(letra => (char)letra)
+            .First(letra => !DriveInfo.GetDrives().Any(unidade => char.ToUpperInvariant(unidade.Name[0]) == letra));
+
     private void CriarPacote(string versao, string versaoDoScript, params string[] arquivos)
     {
         Directory.CreateDirectory(pacote);
@@ -512,7 +665,39 @@ public sealed class AtualizacaoPortatilTests : IDisposable
 
     private static string Ler(string raiz, string relativo) => File.ReadAllText(Path.Combine(raiz, relativo));
 
-    private (int Codigo, string Saida, string Erro) Atualizar(string destino, string opcoes = "")
+    private (int Codigo, string Saida, string Erro) AtualizarRespondendo(string? resposta, string localAppData, string? pastaDeTrabalho = null)
+    {
+        var inicio = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe"))
+        {
+            WorkingDirectory = pastaDeTrabalho ?? string.Empty,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            StandardOutputEncoding = Encoding.UTF8,
+            StandardErrorEncoding = Encoding.UTF8,
+        };
+        inicio.Environment["LOCALAPPDATA"] = localAppData;
+        foreach (var argumento in (string[])["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", $"[Console]::OutputEncoding = [Text.Encoding]::UTF8; & '{Path.Combine(pacote, "atualizar.ps1").Replace("'", "''")}'; exit $LASTEXITCODE"])
+        {
+            inicio.ArgumentList.Add(argumento);
+        }
+
+        using var processo = Process.Start(inicio)!;
+        if (resposta is not null)
+        {
+            processo.StandardInput.WriteLine(resposta);
+        }
+
+        processo.StandardInput.Close();
+        var erro = processo.StandardError.ReadToEndAsync();
+        var saida = processo.StandardOutput.ReadToEnd();
+        processo.WaitForExit();
+        return (processo.ExitCode, saida, erro.Result);
+    }
+
+    private (int Codigo, string Saida, string Erro) Atualizar(string destino, string opcoes = "", string? localAppData = null)
     {
         static string Literal(string valor) => $"'{valor.Replace("'", "''")}'";
         var comando = $"[Console]::OutputEncoding = [Text.Encoding]::UTF8; & {Literal(Path.Combine(pacote, "atualizar.ps1"))} -Destino {Literal(destino)} {opcoes}; exit $LASTEXITCODE";
@@ -525,6 +710,11 @@ public sealed class AtualizacaoPortatilTests : IDisposable
             StandardOutputEncoding = Encoding.UTF8,
             StandardErrorEncoding = Encoding.UTF8,
         };
+        if (localAppData is not null)
+        {
+            inicio.Environment["LOCALAPPDATA"] = localAppData;
+        }
+
         foreach (var argumento in (string[])["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", Convert.ToBase64String(Encoding.Unicode.GetBytes(comando))])
         {
             inicio.ArgumentList.Add(argumento);

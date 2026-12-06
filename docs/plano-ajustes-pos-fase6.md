@@ -154,7 +154,7 @@ Recomendação: implementar depois de receber os `.bat`.
 - Em cada incremento: `dotnet build AuxiliarDesenvolvimento.slnx -c Release` e `dotnet test AuxiliarDesenvolvimento.slnx -c Release`, roteiro de UI Automation quando houver, roteiro HTML de escuta com NVDA para o usuário. Cada resultado é registrado separadamente no plano de implementação da branch.
 - Revisão adversarial do Codex sobre o diff do incremento antes do commit, conforme [revisão conjunta](revisao-conjunta.md).
 - O plugin `codex@openai-codex` 1.0.6 passou a funcionar depois da instalação do Node.js, a partir da rodada 4 do incremento 1. As rodadas anteriores usaram a CLI `codex exec -s read-only`. A coordenação segue a skill `revisao-multi-ia`, com GPT-6.2-Sol em esforço médio.
-- Cada incremento termina com uma versão publicada em `artefatos\AuxiliarDesenvolvimento-<incremento>` e o roteiro `roteiro-de-teste.html` dentro dela, copiado de `docs/roteiros/`. O usuário escuta as versões com NVDA depois e pede correções de interface uma a uma.
+- Cada incremento termina com uma versão publicada em `artefatos\AuxiliarDesenvolvimento-<incremento>` e, ao lado dela, o roteiro `AuxiliarDesenvolvimento-<incremento>-roteiro-de-teste.html`, copiado de `docs/roteiros/`. O roteiro fica fora da pasta publicada porque o `atualizar.cmd` recusa arquivos que não estão no manifesto. O usuário escuta as versões com NVDA depois e pede correções de interface uma a uma.
 
 ## Revisão do plano pelo Codex
 
@@ -177,7 +177,7 @@ O escopo da próxima rodada é o diff de cada incremento.
 
 ## Resultados do incremento 1
 
-Situação em 5 de dezembro de 2026: commit `44804f5` em `feature/ajustes-versao-inicial`. Versão de teste em `artefatos\AuxiliarDesenvolvimento-incremento1-build`, com o roteiro `roteiro-de-teste.html`.
+Situação em 5 de dezembro de 2026: commit `44804f5` em `feature/ajustes-versao-inicial`. Versão de teste em `artefatos\AuxiliarDesenvolvimento-incremento1-build`, com o roteiro `artefatos\AuxiliarDesenvolvimento-incremento1-build-roteiro-de-teste.html`.
 
 Escopo: `ComboBox` “Ferramenta de build” como primeiro controle da área Build, com a escolha salva por repositório. Cada botão mostra o comando real em inglês, como “Executar clean install” ou “Executar build”, sem citar `mvnw.cmd`, `gradlew.bat` nem a ferramenta. A ajuda de cada botão explica em português o que o comando faz. “Cancelar build” só aparece enquanto um build do repositório selecionado está em execução; se ele estava com o foco ao sumir, o foco vai para a situação do build. O anúncio “Iniciando …” sai no clique, antes das validações do Git, e o teste de classe anuncia “Listando as classes de teste de …”. A `CentralDeExecucoes` recebe a ferramenta escolhida. Uma reserva por repositório e tipo cobre a operação inteira, inclusive a listagem e o diálogo do teste de classe. A listagem tem prazo de 60 segundos, e o `GitCli` encerra o processo do Git que não responder em 60 segundos.
 
@@ -241,7 +241,7 @@ Versão atual, com o comando real nos botões, pelo plugin oficial do Codex e GP
 
 ## Resultados do incremento 2
 
-Situação em 5 de dezembro de 2026: implementado na árvore de trabalho de `feature/ajustes-versao-inicial`, ainda sem commit. Versão de teste em `artefatos\AuxiliarDesenvolvimento-incremento2-navegacao`, com o roteiro `roteiro-de-teste.html`, copiado de `docs/roteiros/incremento2-navegacao.html`.
+Situação em 5 de dezembro de 2026: commit `071f10e` em `feature/ajustes-versao-inicial`. Versão de teste em `artefatos\AuxiliarDesenvolvimento-incremento2-navegacao`, com o roteiro `artefatos\AuxiliarDesenvolvimento-incremento2-navegacao-roteiro-de-teste.html`, copiado de `docs/roteiros/incremento2-navegacao.html`.
 
 Escopo:
 
@@ -294,7 +294,7 @@ NVDA pendente, conforme o roteiro `incremento2-navegacao.html`.
 
 ## Resultados do incremento 3
 
-Situação em 5 de dezembro de 2026: implementado na árvore de trabalho de `feature/ajustes-versao-inicial`, ainda sem commit. Versão de teste em `artefatos\AuxiliarDesenvolvimento-incremento3-contextpath`, com o roteiro `roteiro-de-teste.html`, copiado de `docs/roteiros/incremento3-contextpath.html`.
+Situação em 5 de dezembro de 2026: commit `7c59e40` em `feature/ajustes-versao-inicial`. Versão de teste em `artefatos\AuxiliarDesenvolvimento-incremento3-contextpath`, com o roteiro `artefatos\AuxiliarDesenvolvimento-incremento3-contextpath-roteiro-de-teste.html`, copiado de `docs/roteiros/incremento3-contextpath.html`.
 
 D5 aplicada pela recomendação, para confirmação na escuta: pasta explícita indisponível não inicia a sincronização e não é criada; OneDrive exigido só no modo automático; dono divergente e pasta não vazia sem registro são recusados com mensagem. Os passos 7 a 9 do roteiro pedem a opinião do usuário sobre esses casos.
 
@@ -337,6 +337,40 @@ NVDA pendente, conforme o roteiro `incremento3-contextpath.html`.
   - Rodadas 4 a 7, threads `01a247fc-db7a-7162-bc3e-4a94a7b4d59d`, `01a24802-3c38-7eb1-97f3-b537c7109239`, `01a24807-b722-7f22-abdd-e6374feb7e91` e `01a2480d-3bb7-79d2-9b90-309af892d9d9`. Achados corrigidos no fechamento: espera pela gravação do ContextPath, falha da gravação mantendo o repositório aberto, consumo do resultado com outra falha simultânea ou ao cancelar e falha citada no cancelamento.
   - Rodada 8, thread `01a24812-2ac9-7e50-8f86-1d82af490b00`, com nova verificação do diff completo. Achado corrigido: a situação consultava a pasta na thread da interface; a mesma correção foi aplicada às conferências da sincronização.
   - Rodada 9, thread `01a24818-0d13-7563-ab46-18ea8a138ad3`: sem achados.
+- Gemini Neon e Astra não foram acionados: os achados de cada rodada eram corrigíveis e foram confirmados na rodada seguinte.
+
+## Resultados do incremento 4
+
+Situação em 5 de dezembro de 2026: implementado em `feature/ajustes-versao-inicial`, aguardando o aceite do commit. Versão de teste em `artefatos\AuxiliarDesenvolvimento-incremento4-instalacao-fixa`, com o roteiro `artefatos\AuxiliarDesenvolvimento-incremento4-instalacao-fixa-roteiro-de-teste.html`, copiado de `docs/roteiros/incremento4-instalacao-fixa.html`.
+
+D7 aplicada pela recomendação, para confirmação na escuta: pasta fixa `%LOCALAPPDATA%\Programs\AuxiliarDesenvolvimento`, fora do OneDrive. O passo 6 do roteiro pede a opinião do usuário sobre a pasta e sobre um atalho. A cópia única da instalação atual fica com o usuário, pelos passos do `LEIA-ME`, porque a pasta em uso só ele conhece.
+
+Escopo:
+
+- `atualizar.ps1`: sem `-Destino`, a pergunta oferece a pasta padrão; só Enter a usa e informa “Usando a pasta padrão …”. Resposta com espaços ou aspas vazias, entrada encerrada sem resposta e `-Destino ''` são recusados sem alterar nada. A pasta padrão só é oferecida quando `LOCALAPPDATA`, com `/` trocado por `\`, é um caminho completo com letra de unidade ou com servidor e compartilhamento; caminho relativo, servidor sem compartilhamento e os prefixos `\\?\` e `\\.\` são recusados, e as mensagens só sugerem Enter quando a pasta padrão é oferecida. A falha de resolução vira mensagem. Quando a pasta padrão não existe ou não tem o executável, a mensagem orienta a primeira cópia. Um `-Destino` explícito não depende de `LOCALAPPDATA`.
+- `LEIA-ME`: seções Pasta padrão (com a criação das pastas pelo teclado), Primeira instalação na pasta padrão, Mudar uma instalação existente para a pasta padrão (pasta vazia, cópia completa de `dados` e `scripts`, conferir a lista, sincronizar cada repositório e só apagar a pasta antiga se nenhum repositório ou ContextPath existente estiver dentro dela) e o passo 4 da atualização com Enter.
+- O aviso de formato do cadastro já estava no atualizador desde o incremento 3.
+- Roteiros: passam a ficar ao lado da pasta publicada, como `artefatos\AuxiliarDesenvolvimento-<versão>-roteiro-de-teste.html`, porque o `atualizar.cmd` recusa pacote com arquivo fora do manifesto. Os roteiros dos incrementos 1 a 3 foram movidos e o botão de copiar o resultado ganhou alternativa com campo focado quando a área de transferência falha.
+
+### Build e testes automatizados
+
+- `dotnet build AuxiliarDesenvolvimento.slnx -c Release`: 0 avisos e 0 erros.
+- `AuxiliarDesenvolvimento.Aplicacao.Tests`: 195 aprovados.
+- `AuxiliarDesenvolvimento.Infraestrutura.Tests`: 105 aprovados e a mesma falha ambiental dos incrementos anteriores. Os 51 testes de `AtualizacaoPortatilTests` passam; os novos cobrem Enter na pasta padrão, a orientação sem pasta padrão, respostas sem pasta, entrada encerrada, `-Destino` explícito com `LOCALAPPDATA` em unidade indisponível ou malformado, Enter com unidade indisponível, `LOCALAPPDATA` incompleto (relativo, servidor sem compartilhamento, prefixos de dispositivo) sem atualizar outra instalação, resposta vazia sem sugerir Enter nesse caso e `-Destino ''`.
+- Teste manual: `echo.| atualizar.cmd` com `LOCALAPPDATA` simulado e uma cópia do pacote do incremento 3 atualizou a pasta padrão, preservou `dados` e manteve o script de sincronização.
+
+### NVDA
+
+Pendente, conforme o roteiro `incremento4-instalacao-fixa.html`.
+
+### Revisão
+
+- Codex pelo plugin oficial, GPT-6.2-Sol em esforço médio, rodadas 1 a 18. Cada rodada confirmou a correção anterior; os achados das rodadas 1 a 17 foram corrigidos:
+  - Rodadas 1 a 6, threads `01a24829-ed84-7783-b966-1367db486c91`, `01a2482d-b6a3-7092-b5b9-6b9cc85f8fd4`, `01a24830-f142-7dd3-a713-1760d2672730`, `01a24834-5e23-79b1-a5a0-06934c9d1dd2`, `01a24838-0d96-7061-8dbb-5b0a5067e858` e `01a2483a-cbdb-7901-a9d5-ff686df19145`: orientações do `LEIA-ME` e do roteiro (repositório ou ContextPath dentro da pasta antiga, criação de `Programs`, cópia sobre pasta ocupada, renomear com o aplicativo aberto, roteiro após cópia cancelada, redação).
+  - Rodadas 7 a 11, threads `01a2483e-8a86-7880-9ebd-bbed33468a30`, `01a24844-d675-7dc1-ab52-c7fb22a02d35`, `01a2484a-0a3e-7ca1-9b95-3473512d2984`, `01a2484f-ec55-7f21-b8c3-156895282c1b` e `01a24855-e481-7f50-8a59-c7149a0b442d`: `-Destino ''`, primeira instalação sobre pasta ocupada, entrada encerrada, respostas só com espaços ou aspas, caractere invisível tratado como vazio e a cópia do resultado nos roteiros.
+  - Rodadas 12 a 15, threads `01a2485b-701d-77a2-986a-d18686b8a52d`, `01a24861-a469-72e0-bd60-ca7af8f18b8b`, `01a24865-d51c-79b2-8153-e8b211a1af51` e `01a24869-ff03-77a0-9b8d-80e7dc20be1e`: `LOCALAPPDATA` em unidade indisponível, malformado ou relativo.
+  - Rodadas 16 e 17, threads `01a2486f-fcdc-75b3-8270-9bab3d6aefbb` e `01a24875-4d6e-7dc3-9713-01645f2c35f6`: servidor sem compartilhamento, `\\servidor\/` aceito por causa da barra, pergunta e mensagens que sugeriam Enter com `LOCALAPPDATA` inválido.
+  - Rodada 18, thread `01a2487a-7137-7630-946b-9f08943435c7`: confirmou as correções. Um achado baixo não adotado: suprimir a sugestão de Enter quando a pasta padrão ainda não existe. Nesse caso o Enter não altera nada e devolve a orientação da primeira cópia, que é a informação útil para quem ainda não migrou; conferir a pasta antes da pergunta acessaria o disco, o que pode demorar com perfil em rede.
 - Gemini Neon e Astra não foram acionados: os achados de cada rodada eram corrigíveis e foram confirmados na rodada seguinte.
 
 ## Feature adicional planejada: editor de código acessível

@@ -107,7 +107,9 @@ formulario.querySelectorAll('fieldset').forEach((grupo, indice) => {
   grupo.append(resultado, rotuloDaObservacao, observacao);
 });
 
-document.getElementById('copiar').addEventListener('click', async () => {
+let copiando = false;
+
+async function copiarResultado() {
   const linhas = ['Teste do incremento 3: ContextPath existente'];
   formulario.querySelectorAll('fieldset').forEach((grupo, indice) => {
     const numero = indice + 1;
@@ -118,17 +120,41 @@ document.getElementById('copiar').addEventListener('click', async () => {
   });
   const texto = linhas.join('\n');
   const situacao = document.getElementById('situacao');
+  document.getElementById('resultado-para-copiar')?.remove();
   try {
     await navigator.clipboard.writeText(texto);
     situacao.textContent = 'Resultado copiado. Cole no chat.';
+    return;
   } catch {
-    const area = document.createElement('textarea');
-    area.value = texto;
-    document.body.append(area);
-    area.select();
-    document.execCommand('copy');
+  }
+  const area = document.createElement('textarea');
+  area.id = 'resultado-para-copiar';
+  area.value = texto;
+  area.setAttribute('aria-label', 'Resultado para copiar');
+  document.getElementById('copiar').after(area);
+  area.focus();
+  area.select();
+  let copiado = false;
+  try {
+    copiado = document.execCommand('copy');
+  } catch {
+  }
+  if (copiado) {
     area.remove();
+    document.getElementById('copiar').focus();
     situacao.textContent = 'Resultado copiado. Cole no chat.';
+  } else {
+    situacao.textContent = 'Não foi possível copiar automaticamente. O resultado está selecionado no campo Resultado para copiar. Pressione Ctrl+C e cole no chat.';
+  }
+}
+
+document.getElementById('copiar').addEventListener('click', async () => {
+  if (copiando) return;
+  copiando = true;
+  try {
+    await copiarResultado();
+  } finally {
+    copiando = false;
   }
 });
 </script>

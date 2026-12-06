@@ -34,7 +34,7 @@ O registro completo de cada fase, com decisões, achados de revisão e validaç�
 - A memória técnica do projeto fica em `docs/memoria-do-projeto/indice.md`. O pedido "vamos atualizar" aciona o fechamento descrito em `docs/revisao-conjunta.md`.
 - O usuário é cego e trabalha com o NVDA. Prefere o aplicativo desktop do Claude ao CLI interativo, cuja tela o NVDA não lê bem. Comandos devem ser executados pelo agente de forma não interativa sempre que possível, e as respostas devem ser texto simples, sem depender de layout visual.
 - A escuta com NVDA é feita pelo usuário e registrada separadamente dos testes automatizados. O roteiro é entregue como página HTML acessível e preenchível, com resultado por passo (Funcionou, Falhou ou Não testado), campo de observação e botão para copiar o resultado e colar no chat.
-- Quando algo depende de decisão ou teste do usuário, o agente segue com a recomendação, publica a versão com `.\distribuicao\publicar.ps1 -Versao <incremento>` e coloca o roteiro `roteiro-de-teste.html` dentro da pasta publicada em `artefatos`, com cópia em `docs/roteiros/`. O usuário testa as versões depois e pede correções de interface uma a uma.
+- Quando algo depende de decisão ou teste do usuário, o agente segue com a recomendação, publica a versão com `.\distribuicao\publicar.ps1 -Versao <incremento>` e coloca o roteiro ao lado da pasta publicada, como `artefatos\AuxiliarDesenvolvimento-<incremento>-roteiro-de-teste.html`, com cópia em `docs/roteiros/`. Dentro da pasta ele faria o `atualizar.cmd` recusar o pacote, porque não está no manifesto. O usuário testa as versões depois e pede correções de interface uma a uma.
 
 ## Requisitos da máquina
 
@@ -61,7 +61,7 @@ Nesta máquina, o build e os testes exigem remover antes a variável do processo
 Detalhes em `docs/plano-de-implementacao.md`, seção Resultados da fase 6.
 
 - `distribuicao\publicar.ps1` gera `artefatos\AuxiliarDesenvolvimento-<versão>` e o zip, com o aplicativo self-contained, o JAR do depurador, o script de sincronização, `atualizar.cmd`, `atualizar.ps1`, `LEIA-ME.txt`, `versao.txt` e `manifesto.txt`. Recusa uma pasta de saída que já exista.
-- `atualizar.cmd`, aberto na pasta extraída da nova versão, atualiza a pasta em uso no lugar, preservando `dados`, removendo só os arquivos que saíram do manifesto e mantendo o script de sincronização mais novo. Antes de alterar qualquer coisa, valida o pacote, a pasta, os processos abertos e os caminhos.
+- `atualizar.cmd`, aberto na pasta extraída da nova versão, atualiza a pasta em uso no lugar, preservando `dados`, removendo só os arquivos que saíram do manifesto e mantendo o script de sincronização mais novo. Antes de alterar qualquer coisa, valida o pacote, a pasta, os processos abertos e os caminhos. Com Enter sem caminho, usa a pasta padrão `%LOCALAPPDATA%\Programs\AuxiliarDesenvolvimento` (D7).
 - Decisões do usuário: atualização por script incluído no pacote; o script de sincronização mais novo prevalece; o JDK continua vindo de `JAVA_HOME` ou do `PATH`.
 - A revisão do Codex teve sete rodadas. Ficaram dois pontos justificados no plano: a perda da troca do script depois de duas falhas de E/S seguidas e a assinatura dos scripts sob uma GPO `AllSigned`.
 
@@ -71,11 +71,13 @@ Detalhes em `docs/plano-ajustes-pos-fase6.md`.
 
 - Incremento 1, commit `44804f5`: caixa Ferramenta de build, botões com o comando real em inglês, ajuda em português, Cancelar build só durante o build e anúncio de início no clique. Versão de teste em `artefatos\AuxiliarDesenvolvimento-incremento1-build`.
 - Incremento 2: lista de repositórios como entrada, ambiente do repositório aberto com abas nativas, Ctrl+Shift+W para fechar e confirmação do que será cancelado. O fechamento cancela e aguarda as operações e a depuração. Versão de teste em `artefatos\AuxiliarDesenvolvimento-incremento2-navegacao`.
-- A escuta com NVDA dos dois incrementos está pendente, com os roteiros em `docs/roteiros/`.
+- Incremento 3, commit `7c59e40`: “Usar ContextPath existente” no cadastro e no diálogo Configurar ContextPath, cadastro no formato 2 com a cópia `repositorios.v1.json`, validação do destino contra outros cadastros e contra o registro de dono do script. Versão de teste em `artefatos\AuxiliarDesenvolvimento-incremento3-contextpath`.
+- Incremento 4: instalação de uso na pasta padrão `%LOCALAPPDATA%\Programs\AuxiliarDesenvolvimento`, sem instalador novo. O `atualizar.cmd` usa essa pasta quando o usuário só pressiona Enter, e o `LEIA-ME` explica a primeira instalação e a mudança única de uma instalação existente. Versão de teste em `artefatos\AuxiliarDesenvolvimento-incremento4-instalacao-fixa`.
+- A escuta com NVDA dos incrementos está pendente, com os roteiros em `docs/roteiros/`.
 
 ## Próximos passos
 
-0. **Ajustes pós-fase 6.** Escuta com NVDA dos incrementos 1 e 2 pelos roteiros publicados. Depois, incremento 3 (ContextPath existente, decisão D5), incremento 4 (instalação em local fixo, D7) e incremento 5 (logs de build, aguardando os `.bat` do Sicredi, D6).
+0. **Ajustes pós-fase 6.** Escuta com NVDA dos incrementos 1 a 4 pelos roteiros publicados, com a confirmação de D5 e D7, aplicadas pela recomendação. Mudança única da instalação em uso para a pasta padrão. Depois, incremento 5 (logs de build, aguardando os `.bat` do Sicredi, D6).
 
 1. **Escuta com NVDA da fase 6.** O roteiro está em `docs/roteiros/escuta-fase6.html`. Prepare as pastas antes:
    1. Gere uma versão base com `.\distribuicao\publicar.ps1 -Versao base`.

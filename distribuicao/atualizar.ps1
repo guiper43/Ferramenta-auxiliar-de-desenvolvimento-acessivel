@@ -274,16 +274,49 @@ function Update-ScriptDeSincronizacao([string]$origem, [string]$destino) {
     return "Script de sincronização mantido na versão $versaoInstalada, porque não foi possível compará-la com a versão $versaoDoPacote do pacote. A do pacote foi guardada em $scriptNaoAdotado. Para usá-la, escolha esse arquivo em Instalar nova versão do script."
 }
 
-if (-not $Destino) {
-    $Destino = Read-Host 'Informe a pasta onde está o auxiliar em uso'
+$localAppData = "$env:LOCALAPPDATA".Replace('/', '\')
+$pastaPadrao = if ($localAppData -match '^([A-Za-z]:\\|\\\\(?![?.]\\)[^\\]+\\[^\\]+)') { $localAppData.TrimEnd('\') + '\Programs\AuxiliarDesenvolvimento' } else { $null }
+$alternativaDaPastaPadrao = if ($pastaPadrao) { ', ou pressione só Enter para usar a pasta padrão' } else { '' }
+$destinoPerguntado = -not $PSBoundParameters.ContainsKey('Destino')
+if ($destinoPerguntado) {
+    $pergunta = if ($pastaPadrao) { "Informe a pasta onde está o auxiliar em uso, ou só pressione Enter para usar a pasta padrão $pastaPadrao" } else { 'Informe a pasta onde está o auxiliar em uso' }
+    $Destino = Read-Host $pergunta
+    if ($null -eq $Destino) {
+        Stop-Atualizacao "Nenhuma resposta foi lida. Abra o atualizar.cmd de novo e informe a pasta do auxiliar em uso$alternativaDaPastaPadrao. Nada foi alterado."
+    }
 }
 
-$Destino = $Destino.Trim().Trim('"')
-if (-not $Destino) {
-    Stop-Atualizacao 'Nenhuma pasta foi informada. Nada foi alterado.'
+$usaPastaPadrao = $destinoPerguntado -and $Destino.Length -eq 0
+$Destino = "$Destino".Trim().Trim('"').Trim()
+if (-not $Destino -and -not $usaPastaPadrao) {
+    if ($destinoPerguntado) {
+        Stop-Atualizacao "A resposta não informou uma pasta. Abra o atualizar.cmd de novo e digite a pasta do auxiliar em uso$alternativaDaPastaPadrao. Nada foi alterado."
+    }
+
+    $alternativaSemDestino = if ($pastaPadrao) { ', ou execute sem -Destino e pressione Enter na pergunta para usar a pasta padrão' } else { '' }
+    Stop-Atualizacao "O parâmetro -Destino foi informado vazio. Informe a pasta do auxiliar em uso$alternativaSemDestino. Nada foi alterado."
 }
 
-$Destino = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Destino)
+if ($usaPastaPadrao) {
+    if (-not $env:LOCALAPPDATA) {
+        Stop-Atualizacao 'Nenhuma pasta foi informada, e a pasta padrão não pôde ser identificada porque a variável LOCALAPPDATA não está definida. Nada foi alterado.'
+    }
+
+    if (-not $pastaPadrao) {
+        Stop-Atualizacao "Nenhuma pasta foi informada, e a pasta padrão não pôde ser identificada porque a variável LOCALAPPDATA não contém um caminho completo: $env:LOCALAPPDATA. Abra o atualizar.cmd de novo e digite a pasta do auxiliar em uso. Nada foi alterado."
+    }
+
+    $Destino = $pastaPadrao
+    Write-Output "Usando a pasta padrão $pastaPadrao."
+}
+
+$orientacaoDaPastaPadrao = if ($usaPastaPadrao) { ' Na primeira vez, copie para a pasta padrão a pasta do auxiliar em uso, como explica o LEIA-ME, ou informe a pasta em uso ao executar a atualização.' } else { '' }
+try {
+    $Destino = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Destino)
+}
+catch {
+    Stop-Atualizacao "A pasta $Destino não está disponível ou não é um caminho válido: $($_.Exception.Message)$orientacaoDaPastaPadrao Nada foi alterado."
+}
 $origem = Resolve-CaminhoLongo $PSScriptRoot
 
 if (-not (Test-Path -LiteralPath (Join-Path $origem $nomeDoManifesto) -PathType Leaf)) {
@@ -291,7 +324,7 @@ if (-not (Test-Path -LiteralPath (Join-Path $origem $nomeDoManifesto) -PathType 
 }
 
 if (-not (Test-Path -LiteralPath $Destino -PathType Container)) {
-    Stop-Atualizacao "A pasta $Destino não existe. Nada foi alterado."
+    Stop-Atualizacao "A pasta $Destino não existe.$orientacaoDaPastaPadrao Nada foi alterado."
 }
 
 $Destino = Resolve-CaminhoLongo $Destino
@@ -301,7 +334,7 @@ if ((Test-PastaContida $origem $Destino) -or (Test-PastaContida $Destino $origem
 }
 
 if (-not (Test-Path -LiteralPath (Join-Path $Destino $nomeDoExecutavel) -PathType Leaf)) {
-    Stop-Atualizacao "A pasta $Destino não contém o $nomeDoExecutavel. Informe a pasta do auxiliar em uso. Nada foi alterado."
+    Stop-Atualizacao "A pasta $Destino não contém o $nomeDoExecutavel. Informe a pasta do auxiliar em uso.$orientacaoDaPastaPadrao Nada foi alterado."
 }
 
 if (Test-AuxiliarEmExecucao $Destino) {
