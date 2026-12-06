@@ -113,6 +113,19 @@ public partial class PainelDeCodigo : UserControl
         }
     }
 
+    private void AoPressionarTeclaNoPainel(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.F4 && Keyboard.Modifiers == ModifierKeys.Control)
+        {
+            if (!e.IsRepeat)
+            {
+                ViewModel.FecharArquivo();
+            }
+
+            e.Handled = true;
+        }
+    }
+
     private void AoPressionarTeclaNaArvore(object sender, KeyEventArgs e)
     {
         if (Keyboard.Modifiers != ModifierKeys.None)

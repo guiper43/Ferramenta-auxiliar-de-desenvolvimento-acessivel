@@ -75,7 +75,8 @@ Detalhes em `docs/plano-ajustes-pos-fase6.md`.
 - Incremento 4: instalação de uso na pasta padrão `%LOCALAPPDATA%\Programs\AuxiliarDesenvolvimento`, sem instalador novo. O `atualizar.cmd` usa essa pasta quando o usuário só pressiona Enter, e o `LEIA-ME` explica a primeira instalação e a mudança única de uma instalação existente. Versão de teste em `artefatos\AuxiliarDesenvolvimento-incremento4-instalacao-fixa`, commit `5e72eb9`.
 - Renomeação: o aplicativo passa a se chamar Ferramenta auxiliar de desenvolvimento acessível, sigla FADDA (D8). `FADDA.exe`, pasta padrão `%LOCALAPPDATA%\Programs\FADDA`, pacotes `FADDA-<versão>`; projetos e namespaces mantidos. Commit `b2994dc`. Versão de teste em `artefatos\FADDA-renomeacao`.
 - Incremento 5: ao fim de cada build, a FADDA substitui `copilot-build-evidence\latest-gradle-build.txt` no repositório, que o script de sincronização leva ao Copilot, e cria um arquivo por build na pasta de logs, fora do repositório, pedida no primeiro build (D6). Commit `8e45a12`. Versão de teste em `artefatos\FADDA-incremento5-logs`.
-- Incremento 6, pedido antes da integração à `main`: árvore Arquivos do repositório na aba Código, como a janela Project do IntelliJ, com Alt+1, Enter e Escape (D9). Versão de teste em `artefatos\FADDA-incremento6-arvore-de-arquivos-2`.
+- Incremento 6, pedido antes da integração à `main`: árvore Arquivos do repositório na aba Código, como a janela Project do IntelliJ, com Alt+1, Enter e Escape (D9). Commit `b685870`. Versão de teste em `artefatos\FADDA-incremento6-arvore-de-arquivos-2`.
+- Incremento 7: Ctrl+F4 fecha o arquivo da aba Código; Cancelar sincronização só aparece durante a sincronização, como Cancelar build; Abrir, Localizar e Remover cadastro ficam desabilitados sem repositório selecionado (D10). Versão de teste em `artefatos\FADDA-incremento7-fechar-arquivo-e-botoes`.
 - A escuta com NVDA dos incrementos está pendente, com os roteiros em `docs/roteiros/`.
 
 ## Próximos passos

@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Teste de fechar arquivo e dos botões conforme o estado (incremento 7)</title>
+<style>
+body { font-family: Segoe UI, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+fieldset { margin: 1.5rem 0; padding: 1rem; }
+legend { font-weight: bold; }
+textarea { width: 100%; min-height: 4rem; }
+code { background: #eee; padding: 0 .2rem; }
+</style>
+</head>
+<body>
+<main>
+<h1>Teste de fechar arquivo e dos botões conforme o estado (incremento 7)</h1>
+<p>Versão de teste: pasta <code>artefatos\FADDA-incremento7-fechar-arquivo-e-botoes</code> do repositório. Atualize a instalação da pasta padrão com o <code>atualizar.cmd</code> dessa pasta, pressionando só Enter. Para cada passo, marque o resultado e escreva o que o NVDA leu ou o que quer mudar. No fim, use Copiar resultado e cole no chat.</p>
+<p>Decisão D10, aplicada pela recomendação: Ctrl+F4 fecha o arquivo da aba Código e mantém o foco onde está; Cancelar sincronização só aparece durante a sincronização, como Cancelar build; Abrir, Localizar e Remover cadastro ficam indisponíveis sem repositório selecionado.</p>
+
+<form id="roteiro">
+<fieldset>
+<legend>Passo 1: Ctrl+F4 no código</legend>
+<p>Abra um repositório e um arquivo, pela árvore com Alt+1 ou pelo Ctrl+P. No código, pressione Ctrl+F4. Esperado: o NVDA anuncia “nome do arquivo fechado. Nenhum arquivo aberto…”, o foco continua no código e o nome do campo passa a ser “Código, nenhum arquivo aberto”. Diga se prefere que o foco vá para a árvore depois de fechar.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 2: Ctrl+F4 na árvore e sem arquivo</legend>
+<p>Abra outro arquivo, pressione Alt+1 e, na árvore, pressione Ctrl+F4. Esperado: o arquivo fecha, o anúncio é o mesmo e o foco continua no item da árvore. Pressione Ctrl+F4 de novo. Esperado: só o anúncio de que nenhum arquivo está aberto. Depois, Alt+1 a partir do código volta ao último item selecionado na árvore.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 3: Cancelar sincronização</legend>
+<p>Na aba Sincronização, percorra os botões com Tab sem sincronizar. Esperado: Cancelar sincronização não aparece. Acione Sincronizar codebase e, logo em seguida, pressione Tab. Esperado: Cancelar sincronização aparece enquanto a sincronização roda; se o foco estiver nele quando a sincronização terminar, o foco vai ao campo Situação da sincronização. Repita cancelando de verdade com o botão. Compare com Cancelar build na aba Build, que segue a mesma regra.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 4: Lista com repositório</legend>
+<p>Feche o repositório e volte à lista. Esperado: Abrir repositório, Adicionar repositório, Localizar repositório e Remover cadastro estão disponíveis, e Enter e Delete na lista funcionam como antes.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 5: Lista vazia</legend>
+<p>Só se puder testar sem perder seu cadastro: numa instalação de teste, ou removendo um repositório de teste até a lista ficar vazia. Esperado: ao remover o último, o NVDA lê os botões Abrir repositório, Localizar repositório e Remover cadastro como indisponíveis; Tab passa direto por eles e só Adicionar repositório continua disponível. Delete e Enter na lista vazia não fazem nada.</p>
+</fieldset>
+</form>
+<p><button type="button" id="copiar">Copiar resultado</button></p>
+<p id="situacao" role="status" aria-live="polite"></p>
+</main>
+
+<script>
+const formulario = document.getElementById('roteiro');
+formulario.querySelectorAll('fieldset').forEach((grupo, indice) => {
+  const numero = indice + 1;
+  const resultado = document.createElement('div');
+  resultado.setAttribute('role', 'radiogroup');
+  resultado.setAttribute('aria-label', `Resultado do passo ${numero}`);
+  ['Funcionou', 'Falhou', 'Não testado'].forEach((texto, posicao) => {
+    const rotulo = document.createElement('label');
+    const opcao = document.createElement('input');
+    opcao.type = 'radio';
+    opcao.name = `resultado${numero}`;
+    opcao.value = texto;
+    if (posicao === 2) opcao.checked = true;
+    rotulo.append(opcao, ` ${texto} `);
+    resultado.append(rotulo);
+  });
+  const rotuloDaObservacao = document.createElement('label');
+  rotuloDaObservacao.htmlFor = `observacao${numero}`;
+  rotuloDaObservacao.textContent = `Observação do passo ${numero}`;
+  const observacao = document.createElement('textarea');
+  observacao.id = `observacao${numero}`;
+  grupo.append(resultado, rotuloDaObservacao, observacao);
+});
+
+let copiando = false;
+
+async function copiarResultado() {
+  const linhas = ['Teste de fechar arquivo e dos botões conforme o estado (incremento 7)'];
+  formulario.querySelectorAll('fieldset').forEach((grupo, indice) => {
+    const numero = indice + 1;
+    const titulo = grupo.querySelector('legend').textContent;
+    const marcado = grupo.querySelector('input:checked').value;
+    const observacao = grupo.querySelector('textarea').value.trim();
+    linhas.push(`${titulo}: ${marcado}${observacao ? '. ' + observacao : ''}`);
+  });
+  const texto = linhas.join('\n');
+  const situacao = document.getElementById('situacao');
+  document.getElementById('resultado-para-copiar')?.remove();
+  try {
+    await navigator.clipboard.writeText(texto);
+    situacao.textContent = 'Resultado copiado. Cole no chat.';
+    return;
+  } catch {
+  }
+  const area = document.createElement('textarea');
+  area.id = 'resultado-para-copiar';
+  area.value = texto;
+  area.setAttribute('aria-label', 'Resultado para copiar');
+  document.getElementById('copiar').after(area);
+  area.focus();
+  area.select();
+  let copiado = false;
+  try {
+    copiado = document.execCommand('copy');
+  } catch {
+  }
+  if (copiado) {
+    area.remove();
+    document.getElementById('copiar').focus();
+    situacao.textContent = 'Resultado copiado. Cole no chat.';
+  } else {
+    situacao.textContent = 'Não foi possível copiar automaticamente. O resultado está selecionado no campo Resultado para copiar. Pressione Ctrl+C e cole no chat.';
+  }
+}
+
+document.getElementById('copiar').addEventListener('click', async () => {
+  if (copiando) return;
+  copiando = true;
+  try {
+    await copiarResultado();
+  } finally {
+    copiando = false;
+  }
+});
+</script>
+</body>
+</html>

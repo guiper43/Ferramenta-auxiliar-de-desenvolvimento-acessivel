@@ -72,6 +72,9 @@ public sealed partial class ExecucoesViewModel : ObservableObject
     private string situacaoDaSincronizacao = string.Empty;
 
     [ObservableProperty]
+    private bool sincronizacaoEmExecucao;
+
+    [ObservableProperty]
     private string scriptDeSincronizacao = string.Empty;
 
     public ExecucoesViewModel(
@@ -114,6 +117,7 @@ public sealed partial class ExecucoesViewModel : ObservableObject
         {
             MostrarFerramenta(null);
             BuildEmExecucao = false;
+            SincronizacaoEmExecucao = false;
             AjudaDaFerramenta = "Nenhum repositório selecionado.";
             SituacaoDoBuild = "Nenhum repositório selecionado.";
             SituacaoDaSincronizacao = "Nenhum repositório selecionado.";
@@ -128,7 +132,9 @@ public sealed partial class ExecucoesViewModel : ObservableObject
         var ultimoLog = build?.MensagemDoLog is { } log ? $" {log}" : string.Empty;
         SituacaoDoBuild = $"{Descrever(build, "Nenhum build executado nesta sessão.")}{ultimoComando}{ultimoLog} Ferramenta: {DescreverFerramenta(repositorio, ferramenta)} Pasta de logs: {repositorio.PastaDeLogs ?? "não configurada, será pedida no primeiro build."}";
         BuildEmExecucao = build?.EmExecucao == true;
-        SituacaoDaSincronizacao = $"{Descrever(central.Obter(id, TipoDeExecucao.Sincronizacao), "Sincronização não executada nesta sessão.")} Destino: {DescreverDestino(repositorio)}";
+        var sincronizacao = central.Obter(id, TipoDeExecucao.Sincronizacao);
+        SituacaoDaSincronizacao = $"{Descrever(sincronizacao, "Sincronização não executada nesta sessão.")} Destino: {DescreverDestino(repositorio)}";
+        SincronizacaoEmExecucao = sincronizacao?.EmExecucao == true;
     }
 
     [RelayCommand(AllowConcurrentExecutions = true, CanExecute = nameof(PodeExecutarBuild))]

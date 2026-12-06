@@ -30,11 +30,11 @@ A gravação usa um arquivo temporário no mesmo diretório e substituição do 
 
 - **Resultado do build.** O código de saída determina o estado final. Quando a saída traz uma causa identificável, o aplicativo mostra o resumo e permite ir ao trecho correspondente. Caso contrário, exibe a mensagem final capturada e oferece acesso ao log completo.
 
-Build e sincronização têm status próprios por repositório. O aplicativo captura a saída padrão e a saída de erro sem bloquear a interface. Em execução, o usuário consulta o estado ou solicita cancelamento. No fim, pode reler a mensagem final e abrir a saída completa. Falha ao iniciar, erro de execução e cancelamento têm mensagens distintas.
+Build e sincronização têm status próprios por repositório. O aplicativo captura a saída padrão e a saída de erro sem bloquear a interface. Em execução, o usuário consulta o estado ou solicita cancelamento. Os botões Cancelar build e Cancelar sincronização só aparecem enquanto a operação correspondente do repositório aberto está em execução; se um deles some com o foco, o foco vai ao campo de situação da mesma aba. No fim, pode reler a mensagem final e abrir a saída completa. Falha ao iniciar, erro de execução e cancelamento têm mensagens distintas.
 
 ## 4. Fluxo de teclado e NVDA
 
-A tela inicial oferece uma lista com nome acessível e uma ordem de Tab previsível. As ações ficam próximas à lista. Ao abrir um repositório, a janela troca a lista pelo ambiente daquele repositório: o título mostra o nome, o foco vai para a aba Build e as funções ficam em abas nativas, navegáveis com Ctrl+Tab. Os atalhos de código e depuração só valem com um repositório aberto. Fechar repositório, ou Ctrl+Shift+W, volta à lista com o foco no item do repositório. Se houver build, sincronização ou depuração em andamento, uma confirmação lista o que será cancelado, com o foco em Não; ao confirmar, o aplicativo cancela tudo e só volta à lista depois do término confirmado. A depuração apenas se desconecta, e a aplicação depurada continua em execução. Fechar a janela segue o mesmo fluxo. Nenhuma informação necessária depende apenas de cor.
+A tela inicial oferece uma lista com nome acessível e uma ordem de Tab previsível. As ações ficam próximas à lista. Abrir, Localizar e Remover cadastro ficam indisponíveis enquanto nenhum repositório está selecionado, como na lista vazia; Adicionar repositório fica sempre disponível. Ao abrir um repositório, a janela troca a lista pelo ambiente daquele repositório: o título mostra o nome, o foco vai para a aba Build e as funções ficam em abas nativas, navegáveis com Ctrl+Tab. Os atalhos de código e depuração só valem com um repositório aberto. Fechar repositório, ou Ctrl+Shift+W, volta à lista com o foco no item do repositório. Se houver build, sincronização ou depuração em andamento, uma confirmação lista o que será cancelado, com o foco em Não; ao confirmar, o aplicativo cancela tudo e só volta à lista depois do término confirmado. A depuração apenas se desconecta, e a aplicação depurada continua em execução. Fechar a janela segue o mesmo fluxo. Nenhuma informação necessária depende apenas de cor.
 
 O NVDA anuncia conclusão, falha ou breakpoint uma vez por evento. A mensagem fica disponível para consulta sob demanda. A atualização da saída em segundo plano preserva o foco, a seleção e a posição de leitura. Mudanças de foco ocorrem quando o usuário aciona um comando de navegação.
 
@@ -59,6 +59,8 @@ Evolução planejada: o usuário solicitou edição e salvamento de código, doc
 Arquivos locais do repositório abrem em modo somente leitura na aba Código. A margem exibe números de linha. O conteúdo mantém a navegação por caracteres e linhas do leitor de telas, com numeração falada sob demanda. O atalho de localização informa linha, coluna e estado do breakpoint.
 
 - **Alt+1.** Leva à árvore Arquivos do repositório, à esquerda do código, no arquivo aberto. A árvore mostra pastas antes de arquivos, junta as pastas que só têm uma subpasta e usa as setas do controle nativo para expandir, recolher e navegar. Enter abre o arquivo no código, e Escape volta ao código.
+
+- **Ctrl+F4.** Fecha o arquivo aberto na aba Código, a partir do código ou da árvore. O código volta ao estado sem arquivo, o fechamento é anunciado e o foco continua onde estava. Uma abertura ainda em andamento é descartada. Sem arquivo aberto, o atalho só anuncia que nenhum arquivo está aberto.
 
 - **Ctrl+P.** Busca arquivos pelo nome ou caminho relativo no repositório selecionado.
 

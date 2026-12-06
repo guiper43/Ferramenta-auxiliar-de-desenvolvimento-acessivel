@@ -22,7 +22,8 @@ public partial class MainWindow : Window
         viewModel.Codigo.PosicaoSolicitada += (_, posicao) => PosicionarNoCodigo(posicao);
         ListaDaPilha.GotKeyboardFocus += (_, e) => FocarItemDaPilha(e);
         ArvoreDeVariaveis.GotKeyboardFocus += (_, e) => FocarPrimeiraVariavel(e);
-        BotaoCancelarBuild.IsVisibleChanged += (_, _) => DevolverFocoAoOcultarCancelarBuild();
+        BotaoCancelarBuild.IsVisibleChanged += (_, _) => DevolverFocoAoOcultar(BotaoCancelarBuild, CampoSituacaoDoBuild);
+        BotaoCancelarSincronizacao.IsVisibleChanged += (_, _) => DevolverFocoAoOcultar(BotaoCancelarSincronizacao, CampoSituacaoDaSincronizacao);
         Loaded += async (_, _) => await viewModel.CarregarCommand.ExecuteAsync(null);
         Closing += AoFechar;
     }
@@ -84,11 +85,20 @@ public partial class MainWindow : Window
         });
     }
 
-    private void DevolverFocoAoOcultarCancelarBuild()
+    private void DevolverFocoAoOcultar(Button botao, Control destino)
     {
-        if (!BotaoCancelarBuild.IsVisible && ReferenceEquals(Keyboard.FocusedElement, BotaoCancelarBuild))
+        if (botao.Visibility == Visibility.Visible)
         {
-            CampoSituacaoDoBuild.Focus();
+            return;
+        }
+
+        if (ReferenceEquals(Keyboard.FocusedElement, botao))
+        {
+            destino.Focus();
+        }
+        else if (ReferenceEquals(FocusManager.GetFocusedElement(this), botao))
+        {
+            FocusManager.SetFocusedElement(this, destino);
         }
     }
 

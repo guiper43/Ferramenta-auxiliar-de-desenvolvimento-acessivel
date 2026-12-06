@@ -24,6 +24,7 @@ Cada item traz uma recomendação para o usuário confirmar ou trocar. Em 5 de d
 | D7 | Caminho fixo da instalação de uso | Incremento 4 | `%LOCALAPPDATA%\Programs\AuxiliarDesenvolvimento`, fora de pastas sincronizadas pelo OneDrive; com D8, `%LOCALAPPDATA%\Programs\FADDA` |
 | D8 | Alcance da troca do nome para Ferramenta auxiliar de desenvolvimento acessível, sigla FADDA | Renomeação | Título da janela, LEIA-ME, mensagens do atualizador, `FADDA.exe`, pasta padrão `Programs\FADDA` e pacotes `FADDA-<versão>`; projetos, namespaces e pacote Java mantidos |
 | D9 | Navegação de arquivos em árvore | Incremento 6 | Árvore fixa à esquerda do código, como a janela Project do IntelliJ; ver seção Incremento 6 |
+| D10 | Fechar arquivo e botões que não se aplicam ao estado atual | Incremento 7 | Ctrl+F4 fecha o arquivo e mantém o foco; Cancelar sincronização oculto fora da sincronização, como Cancelar build; Abrir, Localizar e Remover cadastro desabilitados sem seleção; ver seção Incremento 7 |
 
 ## Incremento 1: Build com seleção da ferramenta
 
@@ -188,6 +189,18 @@ Decisão D9, pela recomendação, para confirmação na escuta:
 - A árvore é carregada ao abrir o repositório e lida de novo a cada Alt+1 pressionado fora dela, preservando as pastas expandidas e o item selecionado, para mostrar arquivos criados fora da FADDA. Ela nunca é trocada enquanto tem o foco: Alt+1 dentro da árvore só leva ao arquivo aberto, e uma lista que chega enquanto o foco está na árvore é descartada até o próximo Alt+1. A exceção é a árvore ainda vazia: ela é preenchida mesmo com o foco, inclusive quando um Alt+1 substitui a primeira carga, e o foco vai ao primeiro item; se ela continuar vazia, por falha ou por não haver arquivos, o motivo é anunciado a quem está nela. Se a atualização falhar, a falha é anunciada e o Alt+1 leva à árvore com a última lista carregada. Uma pasta que passa a aparecer junto com a subpasta fica expandida se alguma das pastas juntas estava expandida. Ao fechar o repositório, ela é descartada.
 
 Testes: `ArvoreDeArquivosTests` para a ordem, os caminhos relativos e a junção das pastas; UI Automation do percurso com Alt+1, setas, Enter, Escape e Ctrl+P.
+
+## Incremento 7: Fechar arquivo e botões conforme o estado
+
+Pedido do usuário em 6 de dezembro de 2026: fechar o arquivo da aba Código com Ctrl+F4; deixar os botões Cancelar ativos só quando houver algo em execução, como build ou sincronização; e não oferecer Remover cadastro quando não houver repositório para remover.
+
+Decisão D10, pela recomendação, para confirmação na escuta:
+
+- Ctrl+F4, o atalho de fechar a guia do editor no IntelliJ, fecha o arquivo aberto tanto no código quanto na árvore. O código volta ao texto de nenhum arquivo aberto, o anúncio diz qual arquivo foi fechado e o foco continua onde estava. Uma abertura ainda em andamento é descartada, pela mesma numeração das aberturas do incremento 6. Sem arquivo aberto, o atalho só repete o anúncio de nenhum arquivo aberto. O item da árvore continua selecionado, e o próximo Alt+1 volta a ele.
+- Cancelar sincronização passa a seguir Cancelar build: só aparece enquanto a sincronização do repositório aberto está em execução. Ocultar, em vez de desabilitar, mantém o padrão já aceito no incremento 1 e tira o botão da ordem de Tab. Se ele some com o foco, o foco vai ao campo Situação da sincronização.
+- Remover cadastro, Abrir repositório e Localizar repositório exigem um repositório selecionado e ficam desabilitados sem seleção, como na lista vazia. Enter e Delete na lista usam os mesmos comandos. Adicionar repositório continua sempre disponível. Os demais botões Cancelar da aplicação são os dos diálogos, que só fecham o diálogo e ficam fora desta regra; a depuração não tem botão Cancelar, e Desconectar já depende da sessão ativa.
+
+Testes: UI Automation da lista vazia e com repositório, de Ctrl+F4 no código, na árvore e sem arquivo, e de Cancelar sincronização em repouso, durante e depois de uma sincronização.
 
 ## Validação e revisão
 
@@ -482,7 +495,7 @@ Pendente, conforme o roteiro `incremento5-logs.html`.
 
 ## Resultados do incremento 6
 
-Situação em 6 de dezembro de 2026: implementado em `feature/ajustes-versao-inicial`, aguardando o aceite do commit. Versão de teste em `artefatos\FADDA-incremento6-arvore-de-arquivos-2`, com o roteiro `artefatos\FADDA-incremento6-arvore-de-arquivos-2-roteiro-de-teste.html`, copiado de `docs/roteiros/incremento6-arvore-de-arquivos.html`. A primeira publicação, `artefatos\FADDA-incremento6-arvore-de-arquivos`, foi feita antes das rodadas 5 a 8 e fica substituída.
+Situação em 6 de dezembro de 2026: commit `b685870` em `feature/ajustes-versao-inicial`. Versão de teste em `artefatos\FADDA-incremento6-arvore-de-arquivos-2`, com o roteiro `artefatos\FADDA-incremento6-arvore-de-arquivos-2-roteiro-de-teste.html`, copiado de `docs/roteiros/incremento6-arvore-de-arquivos.html`. A primeira publicação, `artefatos\FADDA-incremento6-arvore-de-arquivos`, foi feita antes das rodadas 5 a 8 e fica substituída.
 
 D9 aplicada pela recomendação, para confirmação na escuta.
 
@@ -515,6 +528,39 @@ Escuta com NVDA pendente, conforme o roteiro `incremento6-arvore-de-arquivos.htm
   - Recusados ou aceitos como limite: publicar a lista depois de o usuário entrar e sair da árvore durante a leitura não perde foco e foi recusado como defeito na rodada 7, com o texto do plano corrigido; num repositório sem arquivos, Alt+1 anuncia o motivo e mantém o foco onde está, em vez de levar a uma árvore vazia, apontado de novo na rodada 9 e mantido como limite.
   - Rodada 9: correção da rodada 8 confirmada.
 - Gemini Neon e Astra não foram acionados: os achados de cada rodada eram corrigíveis, confirmados na rodada seguinte, e a simplificação da rodada 4 encerrou a classe de problemas de foco.
+
+## Resultados do incremento 7
+
+Situação em 6 de dezembro de 2026: implementado em `feature/ajustes-versao-inicial`, aguardando o aceite do commit. Versão de teste em `artefatos\FADDA-incremento7-fechar-arquivo-e-botoes`, com o roteiro `artefatos\FADDA-incremento7-fechar-arquivo-e-botoes-roteiro-de-teste.html`, copiado de `docs/roteiros/incremento7-fechar-arquivo-e-botoes.html`.
+
+D10 aplicada pela recomendação, para confirmação na escuta.
+
+Escopo:
+
+- `CodigoViewModel.FecharArquivo` volta ao estado sem arquivo e sempre avança a numeração das aberturas, mesmo sem arquivo aberto, para descartar uma abertura em andamento. `PainelDeCodigo` trata Ctrl+F4 no painel inteiro, código e árvore, ignorando a repetição da tecla. A abertura do código da pausa descartada por Ctrl+F4 é anunciada como tal pelo debug, antes de qualquer falha da leitura.
+- `ExecucoesViewModel.SincronizacaoEmExecucao` controla a visibilidade de Cancelar sincronização e muda depois da situação, para que o campo receba o foco já com o texto final. `MainWindow.DevolverFocoAoOcultar` serve aos dois botões Cancelar: com o foco de teclado no botão ocultado, leva-o ao campo de situação; com a janela inativa, atualiza o foco lógico.
+- `MainWindowViewModel` desabilita Abrir, Localizar e Remover cadastro sem repositório selecionado.
+- Limite aceito, por simetria com Cancelar build: o botão Cancelar sincronização não aparece durante a preparação, antes de a execução ser registrada; nessa fase o fechamento do repositório continua cancelando a operação.
+
+### Build e testes automatizados
+
+- `dotnet build AuxiliarDesenvolvimento.slnx -c Release`: 0 avisos e 0 erros.
+- `AuxiliarDesenvolvimento.Aplicacao.Tests`: 231 aprovados.
+- `AuxiliarDesenvolvimento.Infraestrutura.Tests`: 117 aprovados e a mesma falha ambiental dos incrementos anteriores.
+- Não há testes automatizados da camada App; o comportamento foi conferido por UI Automation e por revisão.
+
+### UI Automation e NVDA
+
+Roteiro em PowerShell: lista vazia com Abrir, Localizar e Remover cadastro desabilitados e Adicionar habilitado; lista com repositório com todos habilitados; Ctrl+F4 no código, na árvore e sem arquivo, com o foco mantido e o anúncio; Cancelar sincronização ausente em repouso, presente durante uma sincronização real com o script embutido e ausente ao concluir, com o foco devolvido a Situação da sincronização já com o resultado. A sincronização de teste publicou no OneDrive a pasta `servico-de-teste-context-path`, enviada à Lixeira depois de cada execução.
+
+Escuta com NVDA pendente, conforme o roteiro `incremento7-fechar-arquivo-e-botoes.html`.
+
+### Revisão
+
+- Rodada 1 com Gemini 4 Neon (XHigh) pela CLI do Antigravity em modo plan, somente leitura, porque o Codex estava indisponível; o pedido do usuário trocou a ordem da skill nesta entrega. Achados corrigidos: Ctrl+F4 sem arquivo aberto não descartava a abertura em andamento; Cancelar sincronização ocultado antes da atualização da situação, levando o foco a um campo com o texto antigo; mensagem do debug dizendo que outro arquivo foi aberto quando o arquivo foi fechado; foco lógico num botão ocultado com a janela inativa. Aceito como limite: o botão oculto durante a preparação da sincronização.
+- Rodada 2 com o Codex pelo plugin oficial, GPT-6.2-Sol em esforço médio, thread `01a24c50-556c-73f2-b331-7256f600e2cc`: um achado baixo, o debug tratava a falha da leitura antes de verificar o descarte por Ctrl+F4 e afirmava que um arquivo foi fechado com o editor já vazio. Corrigido.
+- Rodada 3, Codex, thread `01a24c55-02bf-79f3-b2f1-cb8c2d2e4be0`: correção confirmada, sem achados.
+- Astra não foi acionado: os achados foram corrigíveis e confirmados.
 
 ## Feature adicional planejada: editor de código acessível
 

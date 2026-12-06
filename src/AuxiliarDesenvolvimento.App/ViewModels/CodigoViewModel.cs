@@ -53,12 +53,7 @@ public sealed partial class CodigoViewModel(
     {
         ambiente = aberto;
         pausa = null;
-        ArquivoAberto = null;
-        Conteudo = MensagemSemArquivo;
-        NomeAcessivel = "Código, nenhum arquivo aberto";
-        LinhasComBreakpoint = new HashSet<int>();
-        LinhaPausada = null;
-        pedidoExibido = ++ultimoPedidoDeAbertura;
+        MostrarSemArquivo();
         listagemDaArvore?.Cancel();
         listagemDaArvore = null;
         arquivosDaArvore = [];
@@ -388,14 +383,16 @@ public sealed partial class CodigoViewModel(
             return Resultado.Falha("A pausa mudou antes de o código ser aberto.");
         }
 
+        if (pedido < pedidoExibido)
+        {
+            return Resultado.Falha(ArquivoAberto is null
+                ? "A abertura do código da pausa foi descartada com Ctrl+F4. Use Ir ao ponto de parada para voltar a ele."
+                : "O código da pausa não foi exibido porque outro arquivo foi aberto depois. Use Ir ao ponto de parada para voltar a ele.");
+        }
+
         if (!aberto.Sucesso)
         {
             return Resultado.Falha(aberto.Mensagem);
-        }
-
-        if (pedido < pedidoExibido)
-        {
-            return Resultado.Falha("O código da pausa não foi exibido porque outro arquivo foi aberto depois. Use Ir ao ponto de parada para voltar a ele.");
         }
 
         pedidoExibido = pedido;
@@ -449,6 +446,23 @@ public sealed partial class CodigoViewModel(
         NomeAcessivel = $"Código: {arquivo.Nome}";
         LinhasComBreakpoint = pontosDeParada.LinhasDe(arquivo.Repositorio, arquivo.CaminhoRelativo);
         AtualizarLinhaPausada();
+    }
+
+    public void FecharArquivo()
+    {
+        var fechado = ArquivoAberto;
+        MostrarSemArquivo();
+        notificador.Informar(fechado is null ? MensagemSemArquivo : $"{fechado.Nome} fechado. {MensagemSemArquivo}");
+    }
+
+    private void MostrarSemArquivo()
+    {
+        ArquivoAberto = null;
+        Conteudo = MensagemSemArquivo;
+        NomeAcessivel = "Código, nenhum arquivo aberto";
+        LinhasComBreakpoint = new HashSet<int>();
+        LinhaPausada = null;
+        pedidoExibido = ++ultimoPedidoDeAbertura;
     }
 
     private void AtualizarLinhaPausada() =>

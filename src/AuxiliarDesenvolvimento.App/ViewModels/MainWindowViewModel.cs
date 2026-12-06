@@ -27,6 +27,7 @@ public sealed partial class MainWindowViewModel(
     private bool fechandoRepositorio;
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(AbrirRepositorioCommand), nameof(LocalizarCommand), nameof(RemoverCommand))]
     private RepositorioItemViewModel? repositorioSelecionado;
 
     [ObservableProperty]
@@ -72,7 +73,9 @@ public sealed partial class MainWindowViewModel(
         });
     }
 
-    [RelayCommand]
+    private bool TemRepositorioSelecionado() => RepositorioSelecionado is not null;
+
+    [RelayCommand(CanExecute = nameof(TemRepositorioSelecionado))]
     private void AbrirRepositorio()
     {
         if (RepositorioAberto is not null)
@@ -232,7 +235,7 @@ public sealed partial class MainWindowViewModel(
         });
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(TemRepositorioSelecionado))]
     private async Task LocalizarAsync()
     {
         await ExecutarAsync(async () =>
@@ -255,7 +258,7 @@ public sealed partial class MainWindowViewModel(
         });
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(TemRepositorioSelecionado))]
     private async Task RemoverAsync()
     {
         await ExecutarAsync(async () =>

@@ -176,7 +176,7 @@
 
                         <WrapPanel Grid.Row="0" Grid.ColumnSpan="3">
                             <Button Content="Sincronizar _codebase" Command="{Binding Execucoes.SincronizarCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" />
-                            <Button Content="Ca_ncelar sincronização" Command="{Binding Execucoes.CancelarSincronizacaoCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" />
+                            <Button x:Name="BotaoCancelarSincronizacao" Content="Ca_ncelar sincronização" Visibility="{Binding Execucoes.SincronizacaoEmExecucao, Converter={StaticResource VisivelSeVerdadeiro}}" Command="{Binding Execucoes.CancelarSincronizacaoCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" />
                             <Button Content="Ver log da s_incronização" Command="{Binding Execucoes.VerLogDaSincronizacaoCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" />
                             <Button Content="Configurar Conte_xtPath" Command="{Binding Execucoes.ConfigurarContextPathCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Escolhe entre o destino automático no OneDrive e um ContextPath existente para este repositório." />
                         </WrapPanel>
