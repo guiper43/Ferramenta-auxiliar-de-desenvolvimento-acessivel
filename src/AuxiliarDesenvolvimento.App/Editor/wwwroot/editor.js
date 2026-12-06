@@ -1,0 +1,325 @@
+(function () {
+  'use strict';
+
+  const baseUrl = 'https://editor.prototipo.local/monaco/vs';
+  let editor = null;
+  let idDocumentoAtual = '';
+  let versaoInicialId = 0;
+  let revisaoAtual = 1;
+  let tabMoveFoco = true;
+  let ignorarEventoAlteracao = false;
+  let temporizadorAlteracao = null;
+
+  function enviarParaHost(payload) {
+    if (window.chrome && window.chrome.webview) {
+      window.chrome.webview.postMessage(payload);
+    }
+  }
+
+  function obterEstadoPosicao() {
+    if (!editor) {
+      return { linha: 1, coluna: 1, tamanhoSelecao: 0, totalLinhas: 1, textoLinha: '' };
+    }
+    const model = editor.getModel();
+    const posicao = editor.getPosition() || { lineNumber: 1, column: 1 };
+    const selecao = editor.getSelection();
+    const tamanhoSelecao = selecao && model ? model.getValueInRange(selecao).length : 0;
+    const totalLinhas = model ? model.getLineCount() : 1;
+    const textoLinha = model ? model.getLineContent(posicao.lineNumber) : '';
+    return {
+      linha: posicao.lineNumber,
+      coluna: posicao.column,
+      tamanhoSelecao: tamanhoSelecao,
+      totalLinhas: totalLinhas,
+      textoLinha: textoLinha
+    };
+  }
+
+  function notificarPosicao() {
+    if (!editor) {
+      return;
+    }
+    const estado = obterEstadoPosicao();
+    enviarParaHost({
+      tipo: 'posicaoAlterada',
+      idDocumento: idDocumentoAtual,
+      linha: estado.linha,
+      coluna: estado.coluna,
+      tamanhoSelecao: estado.tamanhoSelecao,
+      totalLinhas: estado.totalLinhas,
+      textoLinha: estado.textoLinha
+    });
+  }
+
+  function notificarConteudo(duracaoMs) {
+    if (!editor) {
+      return;
+    }
+    const model = editor.getModel();
+    if (!model) {
+      return;
+    }
+    const estado = obterEstadoPosicao();
+    revisaoAtual += 1;
+    const modificado = model.getAlternativeVersionId() !== versaoInicialId;
+    const tamanhoBytes = model.getValueLength();
+    enviarParaHost({
+      tipo: 'conteudoAlterado',
+      idDocumento: idDocumentoAtual,
+      revisao: revisaoAtual,
+      modificado: modificado,
+      tamanhoBytes: tamanhoBytes,
+      linha: estado.linha,
+      coluna: estado.coluna,
+      tamanhoSelecao: estado.tamanhoSelecao,
+      totalLinhas: estado.totalLinhas
+    });
+    if (typeof duracaoMs === 'number') {
+      enviarParaHost({
+        tipo: 'metricaRegistrada',
+        operacao: 'Edição no buffer',
+        duracaoMs: duracaoMs
+      });
+    }
+  }
+
+  function aplicarModoTab(novoValor, notificarHost) {
+    tabMoveFoco = Boolean(novoValor);
+    if (editor) {
+      editor.updateOptions({ tabFocusMode: tabMoveFoco });
+    }
+    if (notificarHost) {
+      enviarParaHost({
+        tipo: 'modoTabAlterado',
+        tabMoveFoco: tabMoveFoco
+      });
+    }
+  }
+
+  function carregarDocumento(mensagem) {
+    if (!editor) {
+      return;
+    }
+    const inicio = performance.now();
+    idDocumentoAtual = mensagem.idDocumento || '';
+    const textoCarregado = typeof mensagem.texto === 'string' ? mensagem.texto : '';
+    revisaoAtual = 1;
+    const linguagem = mensagem.linguagem || 'plaintext';
+
+    ignorarEventoAlteracao = true;
+    try {
+      const modeloAnterior = editor.getModel();
+      const novoModelo = monaco.editor.createModel(textoCarregado, linguagem);
+      versaoInicialId = novoModelo.getAlternativeVersionId();
+      editor.setModel(novoModelo);
+      if (modeloAnterior) {
+        modeloAnterior.dispose();
+      }
+      editor.setPosition({ lineNumber: 1, column: 1 });
+      editor.revealLine(1);
+    } finally {
+      ignorarEventoAlteracao = false;
+    }
+
+    if (typeof mensagem.tabMoveFoco === 'boolean') {
+      aplicarModoTab(mensagem.tabMoveFoco, false);
+    }
+
+    const duracao = performance.now() - inicio;
+    enviarParaHost({
+      tipo: 'metricaRegistrada',
+      operacao: 'Abertura de exemplo',
+      duracaoMs: duracao
+    });
+    notificarPosicao();
+  }
+
+  function executarAcao(acao) {
+    if (!editor) {
+      return;
+    }
+    switch (acao) {
+      case 'desfazer':
+        editor.trigger('host', 'undo', null);
+        break;
+      case 'refazer':
+        editor.trigger('host', 'redo', null);
+        break;
+      case 'indentar':
+        editor.trigger('host', 'editor.action.indentLines', null);
+        break;
+      case 'desindentar':
+        editor.trigger('host', 'editor.action.outdentLines', null);
+        break;
+      case 'consultarPosicao':
+        notificarPosicao();
+        break;
+      default:
+        break;
+    }
+  }
+
+  function tratarMensagemDoHost(evento) {
+    const mensagem = evento.data;
+    if (!mensagem || typeof mensagem.tipo !== 'string') {
+      return;
+    }
+    switch (mensagem.tipo) {
+      case 'carregarDocumento':
+        carregarDocumento(mensagem);
+        break;
+      case 'definirModoTab':
+        aplicarModoTab(mensagem.tabMoveFoco, true);
+        break;
+      case 'irParaLinha':
+        if (editor && typeof mensagem.linha === 'number') {
+          const model = editor.getModel();
+          const maximo = model ? model.getLineCount() : 1;
+          const alvo = Math.max(1, Math.min(mensagem.linha, maximo));
+          editor.setPosition({ lineNumber: alvo, column: 1 });
+          editor.revealLineInCenter(alvo);
+          editor.focus();
+          notificarPosicao();
+        }
+        break;
+      case 'focarEditor':
+        if (editor) {
+          editor.focus();
+        }
+        break;
+      case 'abrirBusca':
+        if (editor) {
+          const acaoBusca = mensagem.substituir
+            ? 'editor.action.startFindReplaceAction'
+            : 'actions.find';
+          editor.focus();
+          editor.trigger('host', acaoBusca, null);
+        }
+        break;
+      case 'executarAcao':
+        executarAcao(mensagem.acao);
+        break;
+      default:
+        break;
+    }
+  }
+
+  require.config({ paths: { vs: baseUrl } });
+  require(['vs/editor/editor.main'], function () {
+    const inicioCriacao = performance.now();
+    const container = document.getElementById('container');
+
+    editor = monaco.editor.create(container, {
+      value: '',
+      language: 'java',
+      theme: 'vs',
+      accessibilitySupport: 'on',
+      ariaLabel: 'Editor de código Monaco (somente em memória, não salvo)',
+      automaticLayout: true,
+      fontFamily: 'Consolas, monospace',
+      fontSize: 16,
+      wordWrap: 'off',
+      minimap: { enabled: false },
+      tabFocusMode: true,
+      renderWhitespace: 'selection',
+      detectIndentation: false,
+      insertSpaces: true,
+      tabSize: 4
+    });
+
+    editor.onDidChangeModelContent(function () {
+      if (ignorarEventoAlteracao) {
+        return;
+      }
+      const momentoEvento = performance.now();
+      if (temporizadorAlteracao !== null) {
+        clearTimeout(temporizadorAlteracao);
+      }
+      temporizadorAlteracao = setTimeout(function () {
+        temporizadorAlteracao = null;
+        notificarConteudo(performance.now() - momentoEvento);
+      }, 60);
+    });
+
+    editor.onDidChangeCursorSelection(function () {
+      if (!ignorarEventoAlteracao) {
+        notificarPosicao();
+      }
+    });
+
+    editor.onKeyDown(function (eventoTecla) {
+      const ctrl = eventoTecla.ctrlKey && !eventoTecla.altKey && !eventoTecla.metaKey;
+      const semModificadores = !eventoTecla.ctrlKey && !eventoTecla.altKey && !eventoTecla.metaKey;
+
+      if (ctrl && !eventoTecla.shiftKey && eventoTecla.keyCode === monaco.KeyCode.KeyM) {
+        eventoTecla.preventDefault();
+        eventoTecla.stopPropagation();
+        aplicarModoTab(!tabMoveFoco, true);
+        return;
+      }
+
+      if (semModificadores && tabMoveFoco && eventoTecla.keyCode === monaco.KeyCode.Tab) {
+        eventoTecla.preventDefault();
+        eventoTecla.stopPropagation();
+        enviarParaHost({
+          tipo: 'saidaDeFocoSolicitada',
+          atalho: eventoTecla.shiftKey ? 'Shift+Tab' : 'Tab'
+        });
+        return;
+      }
+
+      if (ctrl && !eventoTecla.shiftKey && eventoTecla.keyCode === monaco.KeyCode.KeyP) {
+        eventoTecla.preventDefault();
+        eventoTecla.stopPropagation();
+        enviarParaHost({ tipo: 'atalhoReservado', atalho: 'Ctrl+P' });
+        return;
+      }
+
+      if (ctrl && !eventoTecla.shiftKey && eventoTecla.keyCode === monaco.KeyCode.KeyG) {
+        eventoTecla.preventDefault();
+        eventoTecla.stopPropagation();
+        enviarParaHost({ tipo: 'atalhoReservado', atalho: 'Ctrl+G' });
+        return;
+      }
+
+      if (ctrl && !eventoTecla.shiftKey && eventoTecla.keyCode === monaco.KeyCode.KeyL) {
+        eventoTecla.preventDefault();
+        eventoTecla.stopPropagation();
+        enviarParaHost({ tipo: 'atalhoReservado', atalho: 'Ctrl+L' });
+        return;
+      }
+
+      if (ctrl && eventoTecla.keyCode === monaco.KeyCode.Tab) {
+        eventoTecla.preventDefault();
+        eventoTecla.stopPropagation();
+        enviarParaHost({
+          tipo: 'atalhoReservado',
+          atalho: eventoTecla.shiftKey ? 'Ctrl+Shift+Tab' : 'Ctrl+Tab'
+        });
+        return;
+      }
+
+      if (semModificadores && !eventoTecla.shiftKey && eventoTecla.keyCode === monaco.KeyCode.F9) {
+        eventoTecla.preventDefault();
+        eventoTecla.stopPropagation();
+        enviarParaHost({ tipo: 'atalhoReservado', atalho: 'F9' });
+      }
+    });
+
+    if (window.chrome && window.chrome.webview) {
+      window.chrome.webview.addEventListener('message', tratarMensagemDoHost);
+    }
+
+    enviarParaHost({
+      tipo: 'metricaRegistrada',
+      operacao: 'Inicialização do Monaco',
+      duracaoMs: performance.now() - inicioCriacao
+    });
+
+    enviarParaHost({
+      tipo: 'editorPronto',
+      tabMoveFoco: tabMoveFoco,
+      versaoMonaco: '0.58.0'
+    });
+  });
+})();

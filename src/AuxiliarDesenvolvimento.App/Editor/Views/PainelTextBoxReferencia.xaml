@@ -1,0 +1,60 @@
+<UserControl x:Class="AuxiliarDesenvolvimento.App.Editor.Views.PainelTextBoxReferencia"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Border x:Name="BarraDeBusca"
+                Grid.Row="0"
+                Visibility="Collapsed"
+                BorderBrush="{DynamicResource {x:Static SystemColors.ControlDarkBrushKey}}"
+                BorderThickness="0,0,0,1"
+                Padding="8"
+                Margin="0,0,0,6"
+                PreviewKeyDown="AoPressionarTeclaNaBusca">
+            <WrapPanel VerticalAlignment="Center">
+                <Label Content="B_uscar:" Target="{Binding ElementName=CampoBusca}" VerticalAlignment="Center" />
+                <TextBox x:Name="CampoBusca"
+                         Width="200"
+                         Margin="0,0,8,0"
+                         VerticalContentAlignment="Center"
+                         AutomationProperties.Name="Texto para buscar no TextBox"
+                         AutomationProperties.HelpText="Enter busca próxima ocorrência. Shift+Enter busca anterior. Escape fecha a busca e retorna ao editor." />
+
+                <Button Content="Próxima" Padding="8,4" Margin="0,0,6,0" Click="AoBuscarProxima" AutomationProperties.HelpText="F3" />
+                <Button Content="Anterior" Padding="8,4" Margin="0,0,12,0" Click="AoBuscarAnterior" AutomationProperties.HelpText="Shift+F3" />
+
+                <StackPanel x:Name="PainelSubstituicao" Orientation="Horizontal" Visibility="Collapsed">
+                    <Label Content="S_ubstituir por:" Target="{Binding ElementName=CampoSubstituicao}" VerticalAlignment="Center" />
+                    <TextBox x:Name="CampoSubstituicao"
+                             Width="180"
+                             Margin="0,0,8,0"
+                             VerticalContentAlignment="Center"
+                             AutomationProperties.Name="Texto de substituição no TextBox" />
+                    <Button Content="Substituir atual" Padding="8,4" Margin="0,0,6,0" Click="AoSubstituirAtual" />
+                </StackPanel>
+
+                <Button Content="Fechar busca" Padding="8,4" Click="AoFecharBusca" AutomationProperties.HelpText="Escape fecha a busca e devolve o foco ao editor." />
+            </WrapPanel>
+        </Border>
+
+        <TextBox x:Name="EditorTexto"
+                 Grid.Row="1"
+                 AcceptsReturn="True"
+                 AcceptsTab="False"
+                 TextWrapping="NoWrap"
+                 FontFamily="Consolas"
+                 FontSize="16"
+                 HorizontalScrollBarVisibility="Auto"
+                 VerticalScrollBarVisibility="Auto"
+                 IsUndoEnabled="True"
+                 TextChanged="AoAlterarTexto"
+                 SelectionChanged="AoAlterarSelecao"
+                 PreviewKeyDown="AoPressionarTeclaNoEditor"
+                 AutomationProperties.Name="Editor de referência TextBox WPF (somente em memória, não salvo)"
+                 AutomationProperties.HelpText="Ctrl+M alterna Tab entre mover foco e inserir indentação. Ctrl+F busca. Ctrl+H substitui. Ctrl+G vai para linha. Ctrl+L informa linha, coluna e estado. Alt+S sai para os controles." />
+    </Grid>
+</UserControl>

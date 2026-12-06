@@ -1,0 +1,37 @@
+<Window x:Class="AuxiliarDesenvolvimento.App.Editor.Views.DialogoMedicoesEConflitos"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Medições da sessão e mapa de conflitos"
+        Width="780"
+        Height="560"
+        MinWidth="520"
+        MinHeight="380"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False"
+        FocusManager.FocusedElement="{Binding ElementName=CampoRelatorio}">
+    <Grid Margin="14">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Label Grid.Row="0" Content="_Resumo de medições e conflitos de atalho:" Target="{Binding ElementName=CampoRelatorio}" Padding="0,0,0,6" />
+
+        <TextBox x:Name="CampoRelatorio"
+                 Grid.Row="1"
+                 IsReadOnly="True"
+                 IsReadOnlyCaretVisible="True"
+                 TextWrapping="Wrap"
+                 VerticalScrollBarVisibility="Auto"
+                 HorizontalScrollBarVisibility="Auto"
+                 FontFamily="Consolas"
+                 FontSize="14"
+                 AutomationProperties.Name="Resumo de medições e conflitos de atalho" />
+
+        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+            <Button Content="Co_piar resumo" Padding="12,5" Margin="0,0,8,0" Click="AoCopiar" />
+            <Button Content="_Fechar" IsCancel="True" IsDefault="True" Padding="12,5" />
+        </StackPanel>
+    </Grid>
+</Window>

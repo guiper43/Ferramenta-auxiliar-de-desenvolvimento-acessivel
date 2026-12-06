@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>FADDA — Roteiro de escuta NVDA do editor experimental</title>
+<style>
+body { font-family: Segoe UI, sans-serif; max-width: 56rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+fieldset { margin: 1.5rem 0; padding: 1rem; }
+legend { font-weight: bold; }
+textarea { width: 100%; min-height: 4.5rem; margin-top: .35rem; }
+code { background: #eee; padding: 0 .2rem; }
+.aviso { border-left: 4px solid #333; padding: .5rem 1rem; background: #f6f6f6; }
+</style>
+</head>
+<body>
+<main>
+<h1>FADDA — Roteiro de escuta NVDA do editor experimental</h1>
+<p class="aviso"><strong>Estado desta escuta: PENDENTE.</strong> Este roteiro compara lado a lado o <code>TextBox WPF (referência)</code> e o <code>Monaco + WebView2 (candidato)</code> nos componentes migrados para <code>src/AuxiliarDesenvolvimento.App/Editor</code> (janela de comparação ainda sem entrada no menu; ativação pendente). Todas as alterações acontecem somente em memória, sem salvamento em disco e sem salvamento de fontes reais; componentes compilados no FADDA, ainda sem substituição do visualizador. Testes automatizados e UI Automation não substituem esta escuta real com NVDA.</p>
+<p>Execute cada passo primeiro na aba <strong>TextBox WPF (referência)</strong> e depois na aba <strong>Monaco + WebView2 (candidato)</strong>, usando o mesmo exemplo. Marque o resultado e registre o que o NVDA leu, eventuais anúncios duplicados, travamentos ou atalhos conflitantes. Ao final, acione <strong>Copiar resultado</strong> e cole no chat.</p>
+
+<form id="roteiro">
+<fieldset>
+<legend>Passo 1: Abertura do protótipo e identificação de estado</legend>
+<p>Inicie o protótipo conforme os comandos em <code>docs/prototipo-editor-acessivel.md</code>. Verifique o título da janela (<code>NVDA+T</code>), o seletor <strong>Exemplo de código</strong>, o campo <strong>Estado do documento em memória</strong>, o campo <strong>Modo atual da tecla Tab</strong> e o campo <strong>Último status</strong>. Esperado: fica claro que o protótipo opera somente em memória, sem salvamento, e que o modo inicial é “Tab move o foco”. Se o WebView2 Runtime ou o Monaco local estiverem ausentes, confirme se a mensagem de diagnóstico é clara e se o TextBox continua acessível.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 2: Leitura por linha, palavra e caractere (PedidoService.java)</legend>
+<p>Com o exemplo <code>PedidoService.java</code> carregado, entre no editor (<code>Alt+D</code> ou Tab) no <strong>TextBox WPF</strong> e depois no <strong>Monaco + WebView2</strong>. Navegue por linha (Seta para cima/baixo), por palavra (<code>Ctrl+Seta</code>) e por caractere (Seta esquerda/direita). Esperado: leitura contínua e compreensível, sem anúncios duplicados e sem tokenização excessiva que atrapalhe a compreensão do código.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 3: Acentos, pontuação, tabs e linhas vazias</legend>
+<p>Selecione o exemplo <strong>Acentos, pontuação, tabs e linhas vazias</strong> (<code>TextoAcentuadoEPontuacao.java</code>). Nos dois controles, leia as linhas com caracteres acentuados (<code>áàâãéêíóôõúç</code>), símbolos técnicos, tabulações reais (<code>\t</code>) e linhas vazias consecutivas. Esperado: o NVDA pronuncia acentos e pontuação de forma consistente e distingue linhas vazias e indentação por tabulação vs espaços.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 4: Seleção, digitação, copiar, recortar, colar, desfazer e refazer</legend>
+<p>Volte a <code>PedidoService.java</code>. Nos dois controles: selecione um trecho com <code>Shift+Setas</code> e <code>Ctrl+Shift+Seta</code>, copie (<code>Ctrl+C</code>), cole várias linhas (<code>Ctrl+V</code>), recorte (<code>Ctrl+X</code>), digite um trecho novo, desfaça (<code>Ctrl+Z</code>) e refaça (<code>Ctrl+Y</code>). Esperado: o cursor e a seleção não se perdem, não há leitura duplicada a cada tecla e o campo <strong>Estado do documento</strong> passa para “Modificado (somente em memória, não salvo)”.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 5: Alternar Ctrl+M, indentar/desindentar e sair/retornar pelo teclado</legend>
+<p>Dentro de cada editor, pressione <code>Tab</code> e <code>Shift+Tab</code> no modo inicial. Esperado: o foco sai do editor sem armadilha de teclado. Retorne ao editor (<code>Alt+D</code> ou Tab/Shift+Tab), pressione <code>Ctrl+M</code> e ouça o anúncio do novo modo (“Tab insere indentação”). Teste <code>Tab</code> e <code>Shift+Tab</code> para indentar e desindentar. Pressione <code>Ctrl+M</code> novamente para voltar a “Tab move o foco” e teste também os botões <strong>Indentar linha</strong> e <strong>Desindentar linha</strong> e o escape <code>Alt+S</code>. Esperado: estado sempre consultável, anúncio claro e retorno confiável.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 6: Busca, substituição e retorno com Escape</legend>
+<p>Nos dois controles, pressione <code>Ctrl+F</code>, busque por <code>PedidoService</code> ou <code>subtotal</code>, navegue entre ocorrências (<code>F3</code> e <code>Shift+F3</code>), pressione <code>Escape</code> e confira se o foco volta ao editor na ocorrência esperada. Em seguida pressione <code>Ctrl+H</code>, substitua uma ocorrência, pressione <code>Escape</code> e teste <code>Ctrl+Z</code> para desfazer a substituição. Esperado: fluxo operável só por teclado e retorno previsível do cursor.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 7: Atalhos reservados e conflitos (Ctrl+P, Ctrl+G, Ctrl+L, Ctrl+Tab, F9 e NVDA)</legend>
+<p>Dentro de cada editor, teste: <code>Ctrl+G</code> (ir para linha 20), <code>Ctrl+L</code> (consultar linha, coluna, seleção, estado e modo de Tab), <code>Ctrl+P</code> (interceptado sem abrir impressão), <code>F9</code> (anúncio simulado de breakpoint na linha atual) e <code>Ctrl+Tab</code> / <code>Ctrl+Shift+Tab</code> (trocar entre as abas dos dois editores). No Monaco + WebView2, confira também como o NVDA alterna entre modo de foco e modo de navegação (<code>Insert+Espaço</code>) e se algum atalho do leitor de tela conflita.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 8: Linhas longas e arquivo grande (~3,9 MiB) e funcionamento offline</legend>
+<p>Carregue <strong>Linhas longas</strong> e navegue por uma linha extensa nos dois controles. Depois carregue <strong>Arquivo grande (~3,9 MiB, gerado localmente)</strong>, navegue com <code>Ctrl+G</code> até a linha 20000, digite e desfaça uma alteração nos dois controles. Se possível, repita com a rede desconectada para confirmar operação 100% offline. Consulte <strong>Ver medições e conflitos</strong> (<code>Alt+M</code>) e registre a sensação de resposta.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 9: Comparação final e decisão para E0</legend>
+<p>Compare <strong>TextBox WPF</strong> versus <strong>Monaco + WebView2</strong> nos critérios de conforto com NVDA, previsibilidade do foco, velocidade e viabilidade de distribuição (WebView2 Runtime Evergreen ou pacote portátil na máquina de trabalho). Indique nas observações qual componente você aprova para E1/E2 ou se deseja testar outra alternativa antes de decidir.</p>
+</fieldset>
+</form>
+
+<p><button type="button" id="copiar">Copiar resultado</button></p>
+<p id="situacao" role="status" aria-live="polite"></p>
+</main>
+
+<script>
+const formulario = document.getElementById('roteiro');
+formulario.querySelectorAll('fieldset').forEach((grupo, indice) => {
+  const numero = indice + 1;
+  const resultado = document.createElement('div');
+  resultado.setAttribute('role', 'radiogroup');
+  resultado.setAttribute('aria-label', `Resultado do passo ${numero}`);
+  ['Funcionou nos dois', 'Melhor no Monaco', 'Melhor no TextBox', 'Falhou', 'Não testado'].forEach((texto, posicao) => {
+    const rotulo = document.createElement('label');
+    const opcao = document.createElement('input');
+    opcao.type = 'radio';
+    opcao.name = `resultado${numero}`;
+    opcao.value = texto;
+    if (posicao === 4) opcao.checked = true;
+    rotulo.append(opcao, ` ${texto} `);
+    resultado.append(rotulo);
+  });
+  const rotuloDaObservacao = document.createElement('label');
+  rotuloDaObservacao.htmlFor = `observacao${numero}`;
+  rotuloDaObservacao.textContent = `Observação do passo ${numero} (o que o NVDA leu, diferenças entre TextBox e Monaco, conflitos)`;
+  const observacao = document.createElement('textarea');
+  observacao.id = `observacao${numero}`;
+  grupo.append(resultado, rotuloDaObservacao, observacao);
+});
+
+let copiando = false;
+
+async function copiarResultado() {
+  const linhas = ['FADDA — Roteiro de escuta NVDA do editor experimental'];
+  formulario.querySelectorAll('fieldset').forEach((grupo) => {
+    const titulo = grupo.querySelector('legend').textContent;
+    const marcado = grupo.querySelector('input:checked').value;
+    const observacao = grupo.querySelector('textarea').value.trim();
+    linhas.push(`${titulo}: ${marcado}${observacao ? '. ' + observacao : ''}`);
+  });
+  const texto = linhas.join('\n');
+  const situacao = document.getElementById('situacao');
+  document.getElementById('resultado-para-copiar')?.remove();
+  try {
+    await navigator.clipboard.writeText(texto);
+    situacao.textContent = 'Resultado copiado. Cole no chat.';
+    return;
+  } catch {
+  }
+  const area = document.createElement('textarea');
+  area.id = 'resultado-para-copiar';
+  area.value = texto;
+  area.setAttribute('aria-label', 'Resultado para copiar');
+  document.getElementById('copiar').after(area);
+  area.focus();
+  area.select();
+  let copiado = false;
+  try {
+    copiado = document.execCommand('copy');
+  } catch {
+  }
+  if (copiado) {
+    area.remove();
+    document.getElementById('copiar').focus();
+    situacao.textContent = 'Resultado copiado. Cole no chat.';
+  } else {
+    situacao.textContent = 'Não foi possível copiar automaticamente. O resultado está selecionado no campo Resultado para copiar. Pressione Ctrl+C e cole no chat.';
+  }
+}
+
+document.getElementById('copiar').addEventListener('click', async () => {
+  if (copiando) return;
+  copiando = true;
+  try {
+    await copiarResultado();
+  } finally {
+    copiando = false;
+  }
+});
+</script>
+</body>
+</html>

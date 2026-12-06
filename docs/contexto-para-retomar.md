@@ -76,8 +76,8 @@ Detalhes em `docs/plano-ajustes-pos-fase6.md`.
 - Renomeação: o aplicativo passa a se chamar Ferramenta auxiliar de desenvolvimento acessível, sigla FADDA (D8). `FADDA.exe`, pasta padrão `%LOCALAPPDATA%\Programs\FADDA`, pacotes `FADDA-<versão>`; projetos e namespaces mantidos. Commit `b2994dc`. Versão de teste em `artefatos\FADDA-renomeacao`.
 - Incremento 5: ao fim de cada build, a FADDA substitui `copilot-build-evidence\latest-gradle-build.txt` no repositório, que o script de sincronização leva ao Copilot, e cria um arquivo por build na pasta de logs, fora do repositório, pedida no primeiro build (D6). Commit `8e45a12`. Versão de teste em `artefatos\FADDA-incremento5-logs`.
 - Incremento 6, pedido antes da integração à `main`: árvore Arquivos do repositório na aba Código, como a janela Project do IntelliJ, com Alt+1, Enter e Escape (D9). Commit `b685870`. Versão de teste em `artefatos\FADDA-incremento6-arvore-de-arquivos-2`.
-- Incremento 7: Ctrl+F4 fecha o arquivo da aba Código; Cancelar sincronização só aparece durante a sincronização, como Cancelar build; Abrir, Localizar e Remover cadastro ficam desabilitados sem repositório selecionado (D10). Versão de teste em `artefatos\FADDA-incremento7-fechar-arquivo-e-botoes`.
-- A escuta com NVDA dos incrementos está pendente, com os roteiros em `docs/roteiros/`.
+- Incremento 7: Ctrl+F4 fecha o arquivo da aba Código; Cancelar sincronização só aparece durante a sincronização, como Cancelar build; Abrir, Localizar e Remover cadastro ficam desabilitados sem repositório selecionado (D10). Commit `c6b6bc4`. Versão de teste em `artefatos\FADDA-incremento7-fechar-arquivo-e-botoes`.
+- Em 6 de dezembro de 2026, o usuário confirmou testes com NVDA das versões antigas já incorporadas. Isso não abrange o editor novo; seus testes manuais continuam pendentes.
 
 ## Próximos passos
 
@@ -99,3 +99,11 @@ O usuário solicitou planejar edição e salvamento na aba Código reaproveitand
 ## Chat com Copilot planejado
 
 O [estudo do chat com Copilot SDK](estudo-chat-copilot-sdk.md), de 5 de dezembro de 2026, registra pesquisa oficial e etapas C0 a C5. O usuário possui Microsoft 365 Copilot corporativo e uma assinatura pessoal, ainda sem SKU confirmado. A reserva corporativa pelo runtime é candidata a protótipo; Graph beta, Copilot Studio e Foundry têm requisitos e cobranças próprios. Não houve autenticação, execução do SDK ou consumo de créditos na pesquisa. Consultar o estudo antes de implementar e revalidar licenças e APIs.
+
+## Continuidade do editor após migração
+
+Em 6 de dezembro de 2026, os componentes do experimento foram incorporados aos projetos principais em src, com testes na solução atual. Consultar [migração, caminhos atuais e revisão](prototipo-editor-acessivel.md). Não substituir automaticamente o visualizador: a ativação funcional, as três correções da revisão e o aceite NVDA continuam pendentes. A worktree de origem permanece preservada.
+
+## Limpeza das publicações anteriores à identificação FADDA
+
+Em 6 de dezembro de 2026, o usuário confirmou que as versões antigas incorporadas já foram testadas com NVDA. Removidas de artefatos as cinco publicações AuxiliarDesenvolvimento (incrementos 1 a 4 e v0.1.0-7-g0749e30-dirty) e seus zips. Dados da publicação antiga e cópias dos roteiros foram preservados em artefatos/dados-preservados-versoes-antigas, com integridade conferida. As referências anteriores a essas publicações são históricas. A confirmação do usuário não constitui aceite do editor novo ainda não integrado. A limpeza foi concluída também para os pacotes FADDA superados: permanece apenas a publicação do incremento 7. Os nomes internos dos projetos permanecem. Consulte [reorganização para a main](reorganizacao-do-repositorio.md).

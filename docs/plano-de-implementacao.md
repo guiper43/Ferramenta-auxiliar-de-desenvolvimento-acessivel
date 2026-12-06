@@ -1,3 +1,5 @@
+> Organização em 6 de dezembro de 2026: os protótipos de visualizador e JDI da fase 0 foram removidos da árvore atual, pois foram substituídos pelo aplicativo em src/. Os caminhos e comandos de prototipos/ abaixo são registros históricos; consulte o commit b685870 para recuperar esses arquivos. Não são instruções executáveis no checkout atual.
+
 # Plano de implementação inicial
 
 Plano para entregar a primeira versão descrita na [especificação](especificacao-auxiliar-desenvolvimento.md). A ordem das fases ataca primeiro os riscos que podem mudar a arquitetura: a acessibilidade do visualizador de código com NVDA e o contrato do script de sincronização.

@@ -1,6 +1,6 @@
 # Planejamento do editor de código acessível
 
-Estudo e proposta de implementação registrados em 5 de dezembro de 2026, a pedido do usuário. Estado: planejado, sem protótipo, implementação ou validação nova com NVDA. O Claude implementará; o Codex acompanha especificação e revisão. Não confundir este editor com a escolha de um ContextPath existente: são entregas independentes.
+Estudo e proposta de implementação registrados em 5 de dezembro de 2026, a pedido do usuário. Estado atualizado em 6 de dezembro de 2026: componentes do experimento E0 migrados para os projetos principais; integração funcional e validação com NVDA pendentes. Consulte o [registro da migração e revisão](prototipo-editor-acessivel.md). O Claude implementará; o Codex acompanha especificação e revisão. Não confundir este editor com a escolha de um ContextPath existente: são entregas independentes.
 
 ## Objetivo e posição no plano
 
@@ -154,3 +154,7 @@ As fontes oficiais estão vinculadas às conclusões acima. A documentação com
 ## Integração futura com chat
 
 O [estudo do chat com Copilot SDK](estudo-chat-copilot-sdk.md) define como compartilhar seleção e conteúdo com revisão identificada, apresentar respostas acessíveis e investigar uma reserva Microsoft 365. O chat pode começar usando o visualizador; aceitar sugestões no buffer depende das etapas E1/E2 deste editor e deve preservar desfazer, salvamento explícito e proteção contra conflitos. Não incorporar escrita autônoma ao escopo do editor por consequência dessa integração.
+
+## Identificação do produto
+
+O editor pertence ao FADDA — Ferramenta Auxiliar de Desenvolvimento Acessível. Seguir a identificação já adotada no executável principal. Os projetos e namespaces internos continuam com AuxiliarDesenvolvimento, conforme o código vigente do Claude; não renomear globalmente como parte desta feature.
