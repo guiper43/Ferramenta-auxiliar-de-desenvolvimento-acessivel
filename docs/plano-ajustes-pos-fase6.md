@@ -389,7 +389,7 @@ Pendente, conforme o roteiro `incremento4-instalacao-fixa.html`.
 
 ## Resultados da renomeação para FADDA
 
-Situação em 5 de dezembro de 2026: implementada em `feature/ajustes-versao-inicial`, aguardando o aceite do commit. Versão de teste em `artefatos\FADDA-renomeacao`, com o roteiro `artefatos\FADDA-renomeacao-roteiro-de-teste.html`, copiado de `docs/roteiros/renomeacao-fadda.html`. O roteiro do incremento 4 recebeu um aviso de substituição: a mudança para a pasta padrão, a atualização só com Enter e a opinião sobre D7 passaram para o roteiro da renomeação.
+Situação em 5 de dezembro de 2026: implementada em `feature/ajustes-versao-inicial` no commit `b2994dc`. Versão de teste em `artefatos\FADDA-renomeacao`, com o roteiro `artefatos\FADDA-renomeacao-roteiro-de-teste.html`, copiado de `docs/roteiros/renomeacao-fadda.html`. O roteiro do incremento 4 recebeu um aviso de substituição: a mudança para a pasta padrão, a atualização só com Enter e a opinião sobre D7 passaram para o roteiro da renomeação.
 
 D8 aplicada pela recomendação, para confirmação na escuta. O passo 5 do roteiro pede a opinião do usuário sobre o título com um repositório aberto, a pronúncia da sigla e a pasta padrão.
 

@@ -73,7 +73,7 @@ Detalhes em `docs/plano-ajustes-pos-fase6.md`.
 - Incremento 2: lista de repositórios como entrada, ambiente do repositório aberto com abas nativas, Ctrl+Shift+W para fechar e confirmação do que será cancelado. O fechamento cancela e aguarda as operações e a depuração. Versão de teste em `artefatos\AuxiliarDesenvolvimento-incremento2-navegacao`.
 - Incremento 3, commit `7c59e40`: “Usar ContextPath existente” no cadastro e no diálogo Configurar ContextPath, cadastro no formato 2 com a cópia `repositorios.v1.json`, validação do destino contra outros cadastros e contra o registro de dono do script. Versão de teste em `artefatos\AuxiliarDesenvolvimento-incremento3-contextpath`.
 - Incremento 4: instalação de uso na pasta padrão `%LOCALAPPDATA%\Programs\AuxiliarDesenvolvimento`, sem instalador novo. O `atualizar.cmd` usa essa pasta quando o usuário só pressiona Enter, e o `LEIA-ME` explica a primeira instalação e a mudança única de uma instalação existente. Versão de teste em `artefatos\AuxiliarDesenvolvimento-incremento4-instalacao-fixa`, commit `5e72eb9`.
-- Renomeação: o aplicativo passa a se chamar Ferramenta auxiliar de desenvolvimento acessível, sigla FADDA (D8). `FADDA.exe`, pasta padrão `%LOCALAPPDATA%\Programs\FADDA`, pacotes `FADDA-<versão>`; projetos e namespaces mantidos. Versão de teste em `artefatos\FADDA-renomeacao`.
+- Renomeação: o aplicativo passa a se chamar Ferramenta auxiliar de desenvolvimento acessível, sigla FADDA (D8). `FADDA.exe`, pasta padrão `%LOCALAPPDATA%\Programs\FADDA`, pacotes `FADDA-<versão>`; projetos e namespaces mantidos. Commit `b2994dc`. Versão de teste em `artefatos\FADDA-renomeacao`.
 - A escuta com NVDA dos incrementos está pendente, com os roteiros em `docs/roteiros/`.
 
 ## Próximos passos
