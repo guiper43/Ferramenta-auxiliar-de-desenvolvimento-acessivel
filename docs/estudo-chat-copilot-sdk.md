@@ -1,6 +1,6 @@
 # Estudo e planejamento do chat com Copilot no editor
 
-Pesquisa em 5 de dezembro de 2026. Estado: estudo documental e implementação futura; sem SDK instalado no projeto, protótipo executado, autenticação realizada ou consumo de créditos nesta pesquisa. O usuário informou possuir Microsoft 365 Copilot no trabalho e uma assinatura pessoal; os produtos/SKUs, permissões e saldos efetivos dessas contas não foram verificados.
+Pesquisa iniciada em 5 de dezembro de 2026, aprofundada em 6 de dezembro de 2026. Consulte o [planejamento de sessões, persistência e reserva](planejamento-chat-e-sessoes-copilot.md), que detalha e atualiza a sequência C0–C5. Estado: estudo documental e implementação futura; sem SDK instalado no projeto, protótipo executado, autenticação realizada ou consumo de créditos nesta pesquisa. O usuário informou possuir Microsoft 365 Copilot no trabalho e uma assinatura pessoal; os produtos/SKUs, permissões e saldos efetivos dessas contas não foram verificados.
 
 ## Conclusão para decisão
 
@@ -22,7 +22,7 @@ A documentação .NET atual indica `Microsoft.Copilot.SDK` e compatibilidade com
 
 A linha v2 documentada usa JSON-RPC v4 e runtime nativo; oferece execução dentro do processo ou em processo filho. Proposta para WPF: preferir o processo filho com stdio para separar falhas do runtime da interface. Esse isolamento de processo não é um sandbox. Não implementar JSON-RPC manualmente nem automatizar a interface do site Copilot. [Arquitetura do SDK](https://github.com/microsoft/copilot-sdk), [compatibilidade SDK/runtime](https://github.com/microsoft/copilot-sdk/blob/main/docs/troubleshooting/compatibility.md).
 
-As páginas consultadas incluem documentação da branch `main`, que pode antecipar pacotes publicados. Antes do protótipo, escolher uma versão estável realmente disponível, fixar SDK e runtime compatíveis e registrar o commit/tag da documentação correspondente. O NuGet não pôde ser conferido pela ferramenta web nesta pesquisa; nenhuma versão de pacote foi homologada. Não misturar exemplos antigos `GitHub.Copilot.SDK` com tipos novos `Microsoft.Copilot`.
+As páginas consultadas incluem documentação da branch `main`, que pode antecipar pacotes publicados. Antes do protótipo, escolher uma versão estável realmente disponível, fixar SDK e runtime compatíveis e registrar o commit/tag da documentação correspondente. Na atualização de 6 de dezembro, o [NuGet oficial](https://www.nuget.org/packages/Microsoft.Copilot.SDK/2.0.8) confirmou a versão estável 2.0.8, publicada em 4 de dezembro, como candidata a C0. Ainda não foi instalada nem homologada; não foi comprovada a correspondência de todas as APIs experimentais com esse pacote. Não misturar exemplos antigos `GitHub.Copilot.SDK` com tipos novos `Microsoft.Copilot`.
 
 ### Autenticação GitHub e consumo
 
@@ -147,7 +147,7 @@ Não tentar GitHub → Microsoft → GitHub indefinidamente. Uma tentativa da re
 | C4 — Sugestões aplicáveis | Diff acessível e aplicação ao buffer com desfazer | Depende das etapas E1/E2 do editor; conflito de revisão bloqueia aplicação e escrita continua protegida |
 | C5 — Distribuição e aceite | Runtime no pacote, atualização, proxy corporativo, retenção e retomada | Máquina limpa, conta sem licença, rede indisponível e NVDA verificados separadamente |
 
-Ordem proposta: C0 pode acontecer em paralelo ao planejamento do editor; C1/C2 dependem do ciclo de repositório do incremento 2 pós-fase 6. C4 depende da edição segura. C3 não bloqueia um primeiro chat só com GitHub caso o backup corporativo esteja indisponível. O protótipo Graph beta não deve ser promovido à instalação de trabalho como integração de produção suportada.
+Ordem proposta: C0 pode acontecer em paralelo ao planejamento do editor; C1/C2 dependem do ciclo de repositório do incremento 2 pós-fase 6. C4 depende da edição segura. No aprofundamento solicitado em 6 de dezembro, a reserva passa a fazer parte do objetivo inicial do chat, com descoberta de elegibilidade em C0b e entrega em C3a. Se o tenant impedir seu uso, registrar GitHub como entrega parcial e obter aceite do escopo; não declarar backup pronto. O protótipo Graph beta não deve ser promovido à instalação de trabalho como integração de produção suportada.
 
 ### Experimento com as contas do usuário
 
@@ -167,6 +167,6 @@ Revisão de implementação: Sol médio primeiro; Gemini quando risco ou dúvida
 
 ## Pendências explícitas
 
-Ainda faltam: SKU pessoal; elegibilidade Frontier e autorização corporativa; política de gastos; versão publicada SDK/runtime; método de login permitido; modelo disponível em cada serviço; permissões Graph aceitáveis, se essa alternativa for usada; retenção do chat; limites de contexto; atalhos e aceite NVDA. Esses pontos impedem prometer um backup pronto, mas não impedem planejar e implementar o chat GitHub por etapas.
+Ainda faltam: SKU pessoal; elegibilidade Frontier e autorização corporativa; política de gastos; homologação do pacote 2.0.8 candidato e de seu runtime; método de login permitido; modelo disponível em cada serviço; permissões Graph aceitáveis, se essa alternativa for usada; retenção do chat; limites de contexto; atalhos e aceite NVDA. Esses pontos impedem prometer um backup pronto, mas não impedem planejar e implementar o chat GitHub por etapas.
 
 Revalidar fontes, APIs experimentais, licenciamento e pacote antes de C0 e antes da publicação. As conclusões de viabilidade são inferências baseadas em documentação e código público, não resultados de execução com as contas do usuário.

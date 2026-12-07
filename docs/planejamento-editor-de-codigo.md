@@ -362,3 +362,85 @@ Pedido do usuário sobre a base `3d51872`: tornar o editor e o visualizador uma 
   - Home e End: a `TabControl` das abas tratava as duas teclas vindas do WebView2 como troca de aba e as consumia. `AbasDoRepositorio` só aplica esse comportamento com o foco no cabeçalho de uma aba (commit `1097a91`). O usuário confirmou Home, End, Ctrl+Home e Ctrl+End.
   - Anúncios: a notificação UIA da janela WPF não é falada com o foco no conteúdo do WebView2. A página ganhou a região `#anuncios` (`aria-live="assertive"`), e o `AnunciadorUia` envia a ela o anúncio quando o editor está com foco (aviso `focoAlterado` da página, zerado também quando o WPF leva o foco a outro controle) e a janela está ativa; caso contrário, usa a notificação UIA. As sugestões continuam pela notificação UIA, para não competir com a leitura nativa do Monaco. O usuário confirmou que os anúncios funcionam.
   - Revisão do Codex (GPT 6.2 Sol, médio): uma rodada para Home e End e duas para os anúncios, sem bloqueantes; os achados (teste de End sem efeito, foco desatualizado ao sair do editor e sugestões enfileiradas) foram corrigidos. Limite: logo depois de entrar no editor, o primeiro anúncio pode seguir pela notificação UIA até a página avisar o foco.
+
+## Próximo incremento antes do Copilot: abertura e pesquisa de arquivos
+
+Decisão do usuário em 7 de dezembro de 2026. Estado: planejado; implementar no editor integrado à aba Código, preservando o trabalho em andamento. Este incremento precede a implementação do chat/Copilot e substitui as propostas anteriores de Ctrl+P como comando de abertura. Os resultados históricos acima conservam o atalho da versão testada.
+
+### Comportamento e critérios de aceite
+
+1. Ctrl+O passa a acionar Abrir arquivo do repositório aberto. Atualizar o tratamento na janela WPF, no editor Monaco e na ponte, além dos rótulos, ajuda e roteiros. O comando não pode abrir o diálogo nativo do navegador/WebView2 nem executar duas vezes. Ctrl+P deixa de ser o atalho de abertura do FADDA; não atribuir a ele outra função neste incremento.
+2. Manter a navegação pela árvore Arquivos do repositório já existente, com pastas e arquivos, expansão/recolhimento por setas e Enter para abrir. Alt+1 leva à árvore e Escape retorna ao editor. Reutilizar a árvore atual, sem criar uma segunda implementação.
+3. Adicionar ao lado da árvore um botão visível com nome acessível Pesquisar arquivos. Ele abre a busca por nome ou caminho relativo já existente; não é a busca de conteúdo dentro do documento (Ctrl+F). Não depender apenas de um ícone ou tooltip.
+4. Recomendação de implementação: Ctrl+O e o botão usam o mesmo fluxo existente de localizar e escolher arquivo do repositório. Esta decisão não amplia o acesso para arquivos externos nem exige um novo diálogo do sistema. Caso o usuário solicite futuramente um seletor de arquivos do Windows, tratar como decisão própria.
+5. Botão acessível por Tab, acionável por Enter/Espaço. Ao abrir a pesquisa, foco no campo de busca; ao cancelar, restaurar o foco de origem. Ao confirmar arquivo, foco no editor e um anúncio de abertura. Árvore, seleção e arquivo exibido permanecem coerentes.
+6. Abertura pela árvore, pelo atalho ou pelo botão compartilha a proteção Salvar, Descartar e Cancelar. Cancelar ou falhar ao salvar conserva o arquivo atual e o buffer. Reabrir o mesmo arquivo não descarta edições nem reinicia o histórico de desfazer.
+7. Sem repositório aberto, não permitir abertura/pesquisa. Com repositório e sem arquivo aberto, os comandos continuam disponíveis. Busca sem resultados e falha de leitura têm mensagens claras. Resultado assíncrono de ambiente fechado ou substituído não abre arquivo nem move foco.
+8. Preservar Ctrl+S, Ctrl+F4, sugestões, depuração e demais comandos não alterados por esta decisão. Confirmar que Ctrl+O funciona com foco na árvore, no botão e dentro do Monaco.
+
+### Evidências necessárias
+
+Testes dos comandos compartilhados e proteção contra perda de alterações; verificação de teclado/UI Automation de Ctrl+O e do botão; roteiro de NVDA para navegar na árvore, pesquisar, cancelar, abrir, salvar e trocar arquivo com pendências. Registrar cada resultado separadamente. Nenhuma validação nova foi executada ao registrar este planejamento.
+
+### Evoluções Java após a navegação estrutural
+
+Planejamento solicitado em 7 de dezembro de 2026. Reutilizar o worker e o índice Tree-sitter conforme o [estudo técnico](estudo-navegacao-declaracoes-java.md#reaproveitamento-para-java-e-depuração), sem transformar todas as evoluções em pré-requisito do chat.
+
+| Entrega futura | Escopo e aceite principal |
+|---|---|
+| J1 — Estrutura acessível | Lista pesquisável de classes e métodos do arquivo e comando para anunciar classe/método sob o cursor. Preservar hierarquia, distinguir sobrecargas, anunciar resultados e restaurar foco ao cancelar. Reutilizar o índice da revisão atual. |
+| J2 — Seleção e recolhimento | Selecionar método/bloco e ampliar seleção por estrutura; recolher/expandir regiões. A seleção não modifica texto; cópia/recorte usam os comandos existentes. Validar leitura, foco e expansão com NVDA. |
+| J3 — Orientação dos breakpoints | Analisar comentários, imports e package no contexto completo; testar linhas mistas, fonte incompleto, worker indisponível e divergência buffer/disco/JVM. Somente JDI confirma ponto ativo e linha executável. Não reposicionar pontos silenciosamente após edição. |
+| J4 — Contexto estrutural do Copilot | Oferecer método/classe atual como trecho selecionável, integrado a C2 do chat. Mostrar o que será enviado e validar a revisão do buffer; não transmitir automaticamente. |
+| J5 — Navegação semântica Java | Homologar servidor de linguagem, com Eclipse JDT LS como candidato, começando por Ir para implementações (Ctrl+Alt+B). Definições, usos e renomeação segura são expansões posteriores com aceite próprio. |
+
+J1 depende do índice homologado de Alt+Up/Down; J2 e J3 são incrementos separados sobre essa base; J4 depende também de C2; J5 exige estudo de integração e homologação do servidor. Não instalar dependências globais nem exigir administrador como caminho padrão. Preservar o JDK do projeto e do debug; eventual runtime do servidor deve ser isolado. Validar distribuição com conta sem privilégios e respeitar políticas corporativas.
+
+#### Ctrl+Alt+B — Ir para implementações
+
+O [keymap Windows do IntelliJ](https://www.jetbrains.com/help/idea/reference-keymap-win-default.html) atribui Ctrl+Alt+B a Go to Implementation(s). A [navegação oficial](https://www.jetbrains.com/help/idea/navigating-through-the-source-code.html) prevê seleção quando existem várias implementações. Registrar como entrega J5 futura: **Tree-sitter sozinho não resolve implementações com tipos, herança e dependências**, portanto este atalho não integra o aceite imediato de Alt+Up/Down.
+
+Critérios para J5:
+
+1. Com foco no código Java, Ctrl+Alt+B e comando visível equivalente consultam implementações do símbolo sob o cursor por provedor semântico, sem busca aproximada por nome apresentada como resolução correta. Mapear para a capacidade LSP `textDocument/implementation` quando anunciada pelo servidor homologado.
+2. Um destino abre o arquivo e posiciona no símbolo. Vários destinos abrem lista acessível com assinatura, tipo, caminho e módulo quando disponível; Enter navega e Escape cancela restaurando foco e posição. Nenhum destino conserva o cursor e informa o resultado.
+3. Diferenciar ausência de implementações, indexação em andamento, servidor indisponível e capacidade não suportada. Não substituir silenciosamente a consulta por pesquisa textual.
+4. Sincronizar documentos não salvos com o servidor. Validar repositório, documento, revisão e pedido antes de aplicar respostas; cancelar consultas obsoletas. Troca de arquivo respeita Salvar/Descartar/Cancelar e nunca perde texto.
+5. Testar interface com uma e várias implementações, método abstrato, sobrescrita herdada, sobrecargas, nomes iguais em pacotes diferentes, projetos multimódulo e dependências sem fonte disponível. Não prometer abrir fontes de bibliotecas sem política e suporte homologados.
+6. Validar conflito de atalhos WPF/Monaco, execução única e operação completa com teclado/NVDA. Navegar não altera o arquivo nem o histórico de desfazer; o resultado não pretende identificar qual implementação está executando na JVM.
+
+Estado de J1–J5: planejado; sem implementação ou validação de NVDA nesta atualização. A decisão não antecipa a instalação de JDT LS nem amplia o incremento imediato.
+
+### Ordem atual
+
+Concluir a integração do editor em andamento → ajustar abertura com Ctrl+O, árvore e botão Pesquisar arquivos → revisar e validar com NVDA → iniciar C0 do chat/Copilot conforme o plano de sessões.
+
+### Complemento do mesmo incremento: navegação entre declarações
+
+Solicitação do usuário em 7 de dezembro de 2026: facilitar a leitura do código com atalhos semelhantes aos do IntelliJ, logo após o ajuste de abertura de arquivos e antes do Copilot. Estado: planejado, sem alteração funcional nesta especificação.
+
+Referência: no keymap Windows do IntelliJ, Alt+Up corresponde a Previous Method e Alt+Down a Next Method. Ir à declaração de um símbolo usado no código é outra operação; este incremento trata de percorrer declarações do arquivo atual. [Keymap oficial](https://www.jetbrains.com/help/idea/reference-keymap-win-default.html), [navegação no fonte](https://www.jetbrains.com/help/idea/navigating-through-the-source-code.html).
+
+#### Escopo e critérios de aceite
+
+1. Alt+Seta para baixo: ir à próxima declaração reconhecida no arquivo aberto. Alt+Seta para cima: ir à declaração anterior. Proposta inicial para Java: métodos e construtores; incluir declarações de tipos (classes, interfaces, enums e records), inclusive tipos aninhados. Não incluir variáveis locais ou cada uso de um símbolo. Essa inclusão de tipos amplia a referência de métodos do IntelliJ e deve aparecer claramente na ajuda.
+2. Usar ordem de posição no documento, sem circular do fim para o início. Posicionar no nome da declaração. Se o cursor estiver dentro de um método, Alt+Up alcança o início desse método; repetindo no ponto alcançado, vai à declaração precedente. Alt+Down procura o próximo ponto estritamente posterior. No limite, anunciar que não há declaração anterior/próxima e conservar o cursor.
+3. Navegar sobre o buffer atual, inclusive alterações não salvas. Não salvar, recarregar o arquivo, alterar texto, marcar documento como modificado ou criar operação de desfazer ao navegar. Preservar histórico de edição; a seleção pode ser desfeita apenas para posicionar o cursor no destino.
+4. O foco permanece no editor. Anunciar uma vez tipo, nome e linha, por exemplo: “Método calcularTotal, linha 48”. Não ler automaticamente o corpo inteiro. Permitir leitura normal por caractere, palavra e linha após o salto.
+5. Tratar conflitos com os comandos do Monaco: Alt+Up/Down não podem mover linhas, alterar o arquivo nem disparar comandos duplicados no host. Mapear explicitamente os novos atalhos com foco no texto; preservar as setas dos controles nativos, árvore, listas e campos fora do editor. Não remapear Alt+Left/Right neste incremento.
+6. Disponibilizar comandos equivalentes Próxima declaração e Declaração anterior na interface/menu acessível e atualizar a ajuda. Sem arquivo ou sem suporte estrutural para a linguagem, explicar a indisponibilidade, sem executar outro comando como alternativa silenciosa.
+7. Uma análise assíncrona só pode mover o cursor se documento, revisão do buffer e pedido de navegação ainda forem válidos. Ao trocar de arquivo, fechar repositório ou editar durante a análise, descartar resultado obsoleto. Pedidos rápidos não podem gerar saltos ou anúncios atrasados fora de ordem.
+
+#### Implementação recomendada e limite técnico
+
+Reutilizar um provedor de símbolos do Monaco quando realmente disponível. Na inspeção local, o módulo Java empacotado oferece regras de linguagem/tokenização e não foi encontrado registro de provedor de símbolos no editor.js. Não presumir que coloração ou sugestões de palavras entreguem estrutura Java. O Monaco separa providers das funções básicas do editor; usar APIs públicas da versão fixada. [Documentação oficial do Monaco](https://github.com/microsoft/monaco-editor#providers).
+
+Decisão técnica após pesquisa e ensaio em 7/12/2026: usar web-tree-sitter 0.27.2 e tree-sitter-java 0.23.5 em WASM local, dentro de Web Worker, com extração estrutural do buffer e revisão validada. O [estudo técnico e resultados](estudo-navegacao-declaracoes-java.md) compara alternativas, registra o ensaio e define a integração e os critérios para homologar no WebView2. O Claude deve partir dessa escolha, não reiniciar a seleção de parser sem evidência de impedimento. Não inventar um parser por expressões regulares para declarar equivalência ao IntelliJ. Não introduzir servidor de linguagem completo ou indexação de todo o projeto apenas para este incremento sem justificar a necessidade.
+
+Navegação semântica para a declaração de um uso em outro arquivo, referências, hierarquia e refatoração ficam fora deste incremento. A entrega local não deve ser apresentada como resolução semântica Java completa. Se a dependência estrutural exigir trabalho maior, dividir em subentregas dentro deste escopo e registrar o bloqueio, sem substituir a funcionalidade por saltos de linha aproximados.
+
+#### Validação
+
+Testar métodos com anotação e assinatura multilinha, construtores, sobrecargas, métodos de interface, tipos aninhados, records, comentários e strings com texto parecido com declaração, lambdas e arquivo temporariamente incompleto. Conferir buffer não salvo, limites do documento, troca de arquivo durante análise e pressionamentos rápidos. Comparar conteúdo e estado modificado antes/depois de Alt+Up/Down para impedir regressão de mover linhas. Verificar com teclado/UI Automation e registrar separadamente a escuta NVDA do nome, tipo e linha. Nenhuma dessas verificações foi executada nesta etapa documental.
+
+A ordem do incremento passa a ser: Ctrl+O → árvore e botão Pesquisar arquivos → navegação estrutural com Alt+Up/Down → revisão e aceite com NVDA → Copilot.

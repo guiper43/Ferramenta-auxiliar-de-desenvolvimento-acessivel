@@ -62,7 +62,7 @@ Arquivos locais do repositório abrem em modo somente leitura na aba Código. A 
 
 - **Ctrl+F4.** Fecha o arquivo aberto na aba Código, a partir do código ou da árvore. O código volta ao estado sem arquivo, o fechamento é anunciado e o foco continua onde estava. Uma abertura ainda em andamento é descartada. Sem arquivo aberto, o atalho só anuncia que nenhum arquivo está aberto.
 
-- **Ctrl+P.** Busca arquivos pelo nome ou caminho relativo no repositório selecionado.
+- **Ctrl+O (próximo incremento, decidido em 7/12/2026).** Abre o fluxo de escolha de arquivo do repositório, substituindo Ctrl+P. Manter a árvore existente e adicionar ao lado dela o botão Pesquisar arquivos, usando a busca por nome ou caminho relativo. Implementação e validação pendentes; critérios no [planejamento do editor](planejamento-editor-de-codigo.md#próximo-incremento-antes-do-copilot-abertura-e-pesquisa-de-arquivos).
 
 - **Ctrl+G.** Move o cursor até a linha informada.
 
@@ -97,3 +97,7 @@ Antes da implementação, conferir o caminho, a versão de PowerShell, os parâm
 ## Evolução planejada: chat integrado ao editor
 
 O chat com GitHub Copilot via SDK e a investigação de uma reserva Microsoft 365 estão especificados como proposta no [estudo de integração](estudo-chat-copilot-sdk.md). São próximos passos, não recursos da primeira versão já implementados. A proposta começa com leitura e explicação de contexto escolhido; sugestões aplicáveis dependem do editor seguro. Provedor, identidade e destino do contexto devem ser explícitos; troca por esgotamento exige alternativa elegível e não transfere automaticamente histórico entre serviços. APIs experimentais e elegibilidade corporativa/pessoal precisam de prova antes da implementação correspondente.
+
+O [planejamento de chat e sessões](planejamento-chat-e-sessoes-copilot.md), atualizado em 6 de dezembro de 2026, detalha conversas persistentes por repositório/conta/serviço, rascunhos, navegação acessível, leitura offline e retomada pelo SDK. A reserva Microsoft 365 integra o objetivo inicial, condicionada à elegibilidade comprovada; a troca cria conversa vinculada após prévia do contexto. Exclusão, arquivamento e liberação da sessão têm comportamentos distintos. Esses requisitos estão planejados, não implementados.
+
+No mesmo incremento de Ctrl+O, planejar Alt+Seta para cima/baixo para percorrer declarações do arquivo atual, com foco preservado e anúncio de tipo, nome e linha. O alvo inicial é Java, usando estrutura do buffer não salvo; os comandos não podem mover linhas ou alterar texto. Critérios, dependência de provedor/parser e limites estão no [plano do editor](planejamento-editor-de-codigo.md#complemento-do-mesmo-incremento-navegação-entre-declarações). Estado: planejado, antes do Copilot.

@@ -573,6 +573,7 @@ Branch `feature/ajustes-versao-inicial`, criada a partir de `feature/distribuica
 
 - **Incremento 1, Build com seleção da ferramenta.** Commit `44804f5`. Caixa Ferramenta de build como primeiro controle, botões com o comando real em inglês e ajuda em português, Cancelar build visível só durante o build e anúncio de início no clique. Build sem avisos e testes aprovados, exceto a falha ambiental conhecida de `GitCliTests`. Codex sem achados procedentes na última rodada. UI Automation e escuta com NVDA pendentes; roteiro em `docs/roteiros/incremento1-build.html`.
 - **Incremento 2, Navegação por repositório.** Lista de repositórios como entrada, ambiente do repositório aberto com abas nativas, Fechar repositório com Ctrl+Shift+W e confirmação do que será cancelado. Fechamento cancela e aguarda build, sincronização, listagem de classes e depuração, com prazo único de 30 segundos. Build sem avisos, 168 testes de aplicação aprovados e UI Automation do fluxo de abrir e fechar aprovada. Sete rodadas do Codex com GPT-6.2-Sol em esforço médio; a última sem achados procedentes. Escuta com NVDA pendente; roteiro em `docs/roteiros/incremento2-navegacao.html`.
+- **Execução da aplicação Spring Boot.** Shift+F10 executa e Shift+F9 depura pelo `mvnw spring-boot:run`, com perfil do Spring escolhido na aba Build e Ctrl+F2 para parar. O depurador conecta sozinho e libera o início só depois dos breakpoints. Build sem avisos e testes aprovados; cinco rodadas do Codex com GPT-6.2-Sol em esforço médio, a última sem bloqueantes e com um achado baixo aceito. UI Automation e escuta com NVDA pendentes; registro em [planejamento da execução da aplicação](planejamento-execucao-da-aplicacao.md) e roteiro em `docs/roteiros/execucao-da-aplicacao.html`.
 - **Incrementos 3 a 5.** ContextPath existente, instalação em local fixo e logs de build ainda não implementados. O incremento 5 aguarda os `.bat` do Sicredi (D6).
 
 ## Pontos em aberto na especificação
@@ -589,3 +590,19 @@ Branch `feature/ajustes-versao-inicial`, criada a partir de `feature/distribuica
 O [editor de código acessível](planejamento-editor-de-codigo.md) e o [chat com Copilot SDK](estudo-chat-copilot-sdk.md) são entregas futuras, sem inclusão automática na versão inicial de trabalho. O estudo do chat registra integração .NET, acessibilidade, contexto do editor, consumo e opções de reserva Microsoft 365, incluindo diferenças entre conta corporativa e pessoal.
 
 Sequência planejada: C0, viabilidade e elegibilidade das contas; C1, chat WPF acessível; C2, contexto escolhido do editor; C3, controle de consumo e reserva explícita; C4, aplicação de sugestões após edição segura; C5, distribuição e aceite. Os critérios completos e dependências estão no estudo. C0 pode anteceder o editor; C1/C2 dependem do ciclo de repositório pós-fase 6; C4 depende de E1/E2 do editor. Nenhuma etapa C foi implementada ou testada nesta pesquisa.
+
+### Aprofundamento do chat em 6 de dezembro de 2026
+
+O [plano de chat, sessões e reserva](planejamento-chat-e-sessoes-copilot.md) detalha C0a/C0b (GitHub e elegibilidade Microsoft), C1a/C1b (persistência, navegação, streaming e retomada), C2 (contexto), C3a/C3b (reserva inicial e uso), C4 (sugestões futuras) e C5 (distribuição e NVDA). A primeira versão pretendida inclui guardar e alternar conversas, recuperar rascunhos e oferecer reserva Microsoft elegível. Não misturar a sessão de um serviço com a de outro. Sem elegibilidade, o chat GitHub constitui entrega parcial a aceitar explicitamente. Nenhuma etapa foi implementada nesta pesquisa.
+
+### Prioridade antes do chat — 7 de dezembro de 2026
+
+Após a integração do editor em andamento, entregar Ctrl+O para abrir arquivo, preservar a árvore existente e adicionar ao lado dela o botão Pesquisar arquivos. Reutilizar a busca por nome/caminho do repositório e a proteção de alterações pendentes. Este incremento precede C0 do Copilot; [critérios de aceite no plano do editor](planejamento-editor-de-codigo.md#próximo-incremento-antes-do-copilot-abertura-e-pesquisa-de-arquivos). Estado: planejado.
+
+O escopo anterior ao Copilot inclui também navegação entre declarações com Alt+Up/Down, inspirada no IntelliJ, após Ctrl+O e o botão de pesquisa. Implementar sobre a estrutura do arquivo atual e validar que não altera o conteúdo. Conferir a dependência de provedor de símbolos/parser Java conforme os [critérios do editor](planejamento-editor-de-codigo.md#complemento-do-mesmo-incremento-navegação-entre-declarações).
+
+### Evoluções Java registradas — 7 de dezembro de 2026
+
+Planejar J1 (lista de símbolos e anúncio do método atual), J2 (seleção estrutural e recolhimento), J3 (orientação contextual de breakpoints preservando JDI), J4 (contexto de método/classe integrado a C2 do chat) e J5 (navegação semântica, inicialmente Ctrl+Alt+B para ir às implementações). Escopo, dependências e aceite no [plano do editor](planejamento-editor-de-codigo.md#evoluções-java-após-a-navegação-estrutural).
+
+Tree-sitter é a base de estrutura local para J1–J4; Ctrl+Alt+B exige resolução semântica e homologação de servidor, com JDT LS como candidato. Essas evoluções não bloqueiam automaticamente o chat e não pertencem todas ao incremento imediato Ctrl+O/Alt+Up/Down. Manter distribuição por usuário e privilégios mínimos. Estado: planejado, sem implementação nesta atualização.

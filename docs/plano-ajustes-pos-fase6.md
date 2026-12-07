@@ -531,7 +531,7 @@ Escuta com NVDA pendente, conforme o roteiro `incremento6-arvore-de-arquivos.htm
 
 ## Resultados do incremento 7
 
-Situação em 6 de dezembro de 2026: implementado em `feature/ajustes-versao-inicial`, aguardando o aceite do commit. Versão de teste em `artefatos\FADDA-incremento7-fechar-arquivo-e-botoes`, com o roteiro `artefatos\FADDA-incremento7-fechar-arquivo-e-botoes-roteiro-de-teste.html`, copiado de `docs/roteiros/incremento7-fechar-arquivo-e-botoes.html`.
+Situação em 6 de dezembro de 2026: commit `c6b6bc4` em `feature/ajustes-versao-inicial`. Versão de teste em `artefatos\FADDA-incremento7-fechar-arquivo-e-botoes`, com o roteiro `artefatos\FADDA-incremento7-fechar-arquivo-e-botoes-roteiro-de-teste.html`, copiado de `docs/roteiros/incremento7-fechar-arquivo-e-botoes.html`.
 
 D10 aplicada pela recomendação, para confirmação na escuta.
 
