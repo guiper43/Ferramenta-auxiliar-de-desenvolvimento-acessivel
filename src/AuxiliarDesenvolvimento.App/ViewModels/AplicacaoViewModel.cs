@@ -37,6 +37,8 @@ public sealed partial class AplicacaoViewModel : ObservableObject
     private readonly SynchronizationContext? contexto = SynchronizationContext.Current;
     private AmbienteDoRepositorio? ambiente;
     private readonly Dictionary<Guid, ModoDeExecucao> iniciando = [];
+    private readonly HashSet<Guid> desistencias = [];
+    private readonly HashSet<Guid> encerradas = [];
     private readonly Dictionary<Guid, Acompanhamento> acompanhamentos = [];
     private Task gravacaoDoPerfil = Task.CompletedTask;
     private bool exibindoPerfis;
@@ -50,6 +52,12 @@ public sealed partial class AplicacaoViewModel : ObservableObject
 
     [ObservableProperty]
     private bool emExecucao;
+
+    [ObservableProperty]
+    private bool executandoNormal;
+
+    [ObservableProperty]
+    private bool depurandoAplicacao;
 
     public AplicacaoViewModel(
         CentralDeExecucoes central,
@@ -181,6 +189,42 @@ public sealed partial class AplicacaoViewModel : ObservableObject
     [RelayCommand(AllowConcurrentExecutions = true)]
     private Task DepurarAsync() => IniciarAsync(ModoDeExecucao.Depuracao);
 
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private Task AlternarExecucaoAsync() => AlternarAsync(ModoDeExecucao.Normal);
+
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private Task AlternarDepuracaoAsync() => AlternarAsync(ModoDeExecucao.Depuracao);
+
+    private Task AlternarAsync(ModoDeExecucao modo)
+    {
+        if (ambiente is { } aberto && ModoEmAndamento(aberto.IdDoRepositorio) == modo)
+        {
+            Parar();
+            return Task.CompletedTask;
+        }
+
+        return IniciarAsync(modo);
+    }
+
+    private ModoDeExecucao? ModoEmAndamento(Guid id)
+    {
+        if (desistencias.Contains(id) || encerradas.Contains(id))
+        {
+            return null;
+        }
+
+        if (iniciando.TryGetValue(id, out var modo))
+        {
+            return modo;
+        }
+
+        return central.Obter(id, TipoDeExecucao.Aplicacao) is { EmExecucao: true } execucao &&
+            acompanhamentos.TryGetValue(id, out var acompanhamento) &&
+            ReferenceEquals(acompanhamento.Execucao, execucao)
+                ? acompanhamento.Modo
+                : null;
+    }
+
     private async Task IniciarAsync(ModoDeExecucao modo)
     {
         if (ambiente is not { Fechando: false } aberto || cadastro.Buscar(aberto.IdDoRepositorio) is not { } encontrado)
@@ -195,21 +239,34 @@ public sealed partial class AplicacaoViewModel : ObservableObject
             return;
         }
 
-        if (iniciando.ContainsKey(encontrado.Id))
+        if (iniciando.TryGetValue(encontrado.Id, out var pendente))
         {
+            if (pendente == modo && desistencias.Remove(encontrado.Id))
+            {
+                notificador.Informar($"A aplicação {encontrado.NomeOriginal} será iniciada.");
+                AtualizarSituacao();
+                return;
+            }
+
             notificador.Informar($"A aplicação {encontrado.NomeOriginal} já está sendo iniciada.");
             return;
         }
 
         iniciando[encontrado.Id] = modo;
+        AtualizarSituacao();
         try
         {
             await gravacaoDoPerfil;
-            await IniciarRepositorioAsync(encontrado.Id, modo);
+            if (!desistencias.Contains(encontrado.Id))
+            {
+                await IniciarRepositorioAsync(encontrado.Id, modo);
+            }
         }
         finally
         {
             iniciando.Remove(encontrado.Id);
+            desistencias.Remove(encontrado.Id);
+            encerradas.Remove(encontrado.Id);
         }
 
         AtualizarSituacao();
@@ -260,6 +317,13 @@ public sealed partial class AplicacaoViewModel : ObservableObject
         }
 
         var cancelado = central.Cancelar(repositorio.Id, TipoDeExecucao.Aplicacao);
+        if (!cancelado.Sucesso && iniciando.ContainsKey(repositorio.Id) && desistencias.Add(repositorio.Id))
+        {
+            notificador.Informar($"A aplicação {repositorio.NomeOriginal} não será iniciada.");
+            AtualizarSituacao();
+            return;
+        }
+
         notificador.Informar(cancelado.Sucesso ? $"Parando a aplicação {repositorio.NomeOriginal}." : cancelado.Mensagem);
     }
 
@@ -305,6 +369,11 @@ public sealed partial class AplicacaoViewModel : ObservableObject
     {
         if (execucao.Tipo == TipoDeExecucao.Aplicacao)
         {
+            if (iniciando.ContainsKey(execucao.IdDoRepositorio))
+            {
+                encerradas.Add(execucao.IdDoRepositorio);
+            }
+
             AtualizarSituacao();
         }
     }
@@ -358,8 +427,14 @@ public sealed partial class AplicacaoViewModel : ObservableObject
         {
             Situacao = "Nenhum repositório selecionado.";
             EmExecucao = false;
+            ExecutandoNormal = false;
+            DepurandoAplicacao = false;
             return;
         }
+
+        var modoEmAndamento = ModoEmAndamento(repositorio.Id);
+        ExecutandoNormal = modoEmAndamento == ModoDeExecucao.Normal;
+        DepurandoAplicacao = modoEmAndamento == ModoDeExecucao.Depuracao;
 
         var execucao = central.Obter(repositorio.Id, TipoDeExecucao.Aplicacao);
         EmExecucao = execucao?.EmExecucao == true;
@@ -371,6 +446,8 @@ public sealed partial class AplicacaoViewModel : ObservableObject
         var http = acompanhamento?.PortaHttp is { } porta ? $" Porta HTTP {porta}." : string.Empty;
         Situacao = execucao switch
         {
+            not { EmExecucao: true } when modoEmAndamento is { } preparando =>
+                $"Preparando a {(preparando == ModoDeExecucao.Depuracao ? "depuração" : "execução")} da aplicação. {perfil} Ctrl+F2 cancela.",
             null => $"A aplicação não foi executada nesta sessão. {perfil} Shift+F10 executa, Shift+F9 depura e Ctrl+F2 para.",
             { EmExecucao: true } => $"Em execução: {execucao.Descricao}.{efetivo}{http} {perfil} Ctrl+F2 para.",
             _ => $"{execucao.Resumo.MensagemFinal}{efetivo} {perfil}",

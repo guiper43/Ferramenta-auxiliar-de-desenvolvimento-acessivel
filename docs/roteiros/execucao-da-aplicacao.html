@@ -14,8 +14,8 @@ code { background: #eee; padding: 0 .2rem; }
 <body>
 <main>
 <h1>Teste da execução e depuração da aplicação</h1>
-<p>Versão de teste: pasta <code>artefatos\FADDA-execucao-aplicacao</code> do repositório. Feche o FADDA atual e abra o <code>FADDA.exe</code> dessa pasta. Ela traz uma cópia do seu cadastro de repositórios; o FADDA atual em <code>artefatos\FADDA</code> continua intacto até a aprovação. Para cada passo, marque o resultado e escreva o que o NVDA leu ou o que quer mudar. No fim, use Copiar resultado e cole no chat.</p>
-<p>O que mudou: a aba Build ganhou o seletor “Perfil do Spring” (Alt+S), os botões Executar aplicação (Alt+X), Depurar aplicação (Alt+D), Parar aplicação (Alt+R, visível só com a aplicação rodando), Ver saída da aplicação (Alt+V) e o campo de situação da aplicação. Os atalhos valem em qualquer aba, inclusive dentro do editor: Shift+F10 executa, Shift+F9 depura e Ctrl+F2 para. A aplicação roda pelo <code>mvnw.cmd spring-boot:run</code> do repositório. Use um repositório Maven com Spring Boot. Repositórios Gradle ainda recebem uma recusa explicada.</p>
+<p>Versão de teste: a publicação atual em <code>artefatos\FADDA</code> do repositório, que foi substituída por esta versão mantendo a sua pasta <code>dados</code>. Feche o FADDA aberto e abra o <code>FADDA.exe</code> dessa pasta. Para cada passo, marque o resultado e escreva o que o NVDA leu ou o que quer mudar. No fim, use Copiar resultado e cole no chat.</p>
+<p>O que mudou: a aba Build ganhou o seletor “Perfil do Spring” (Alt+S), os botões de estado Executar aplicação (Alt+X) e Depurar aplicação (Alt+D), que ficam pressionados enquanto a aplicação roda naquele modo e param a aplicação quando pressionados de novo, o botão Parar aplicação (Alt+R, visível só com a aplicação rodando), Ver saída da aplicação (Alt+V) e o campo de situação da aplicação. Os atalhos valem em qualquer aba, inclusive dentro do editor: Shift+F10 executa, Shift+F9 depura e Ctrl+F2 para. A aplicação roda pelo <code>mvnw.cmd spring-boot:run</code> do repositório. Use um repositório Maven com Spring Boot. Repositórios Gradle ainda recebem uma recusa explicada.</p>
 
 <form id="roteiro">
 <fieldset>
@@ -55,13 +55,18 @@ code { background: #eee; padding: 0 .2rem; }
 
 <fieldset>
 <legend>Passo 8: Falha ao iniciar</legend>
-<p>Se puder, provoque uma falha: escolha um perfil sem a configuração necessária, ou execute com a porta 8080 ocupada por outra aplicação. Esperado: “A aplicação nome não iniciou:” seguido do motivo que o Spring escreveu, sem precisar abrir a saída. Diga se a mensagem ficou clara.</p>
+<p>Se puder, provoque uma falha: escolha um perfil sem a configuração necessária, ou execute com a porta 8080 ocupada por outra aplicação. Esperado: “A aplicação nome não iniciou:” seguido do motivo que o Spring escreveu, sem precisar abrir a saída. Quando o Spring não mostra o quadro APPLICATION FAILED TO START, o FADDA lê a causa mais interna do erro em vez da linha genérica do Maven. No governanca-cooperativa-api sem a variável <code>CPF_HASH_PEPPER</code>, deve dizer “IllegalStateException: A propriedade security.cpf.pepper (CPF_HASH_PEPPER) deve ser configurada…”. Diga se a mensagem ficou clara.</p>
 </fieldset>
 
 <fieldset>
 <legend>Passo 9: Fechar com a aplicação rodando</legend>
 <p>Com a aplicação em execução, pressione Ctrl+Shift+W ou Alt+F4. Esperado: o diálogo de confirmação diz que a aplicação será parada. Cancelar mantém tudo; confirmar fecha e encerra a aplicação (a porta 8080 fica livre).</p>
 </fieldset>
+<fieldset>
+<legend>Passo 10: Botões de estado Executar e Depurar</legend>
+<p>Na aba Build, vá com Tab até Executar aplicação. Esperado: o NVDA lê “Executar aplicação, botão de alternância, não pressionado”. Pressione Espaço: deve dizer “pressionado” e “Iniciando a execução…”. Pressione Espaço de novo com a aplicação rodando: “Parando a aplicação nome”; quando ela terminar, o botão volta a “não pressionado”. Repita com Depurar aplicação. Confira também que, se a aplicação falhar ao iniciar, o botão volta sozinho a “não pressionado” e o motivo é anunciado.</p>
+</fieldset>
+
 </form>
 <p><button type="button" id="copiar">Copiar resultado</button></p>
 <p id="situacao" role="status" aria-live="polite"></p>

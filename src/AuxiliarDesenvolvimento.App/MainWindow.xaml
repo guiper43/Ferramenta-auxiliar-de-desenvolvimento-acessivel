@@ -17,6 +17,11 @@
             <Setter Property="Margin" Value="0,0,0,8" />
             <Setter Property="HorizontalContentAlignment" Value="Left" />
         </Style>
+        <Style x:Key="BotaoDeEstadoDeAcao" TargetType="views:BotaoDeEstado">
+            <Setter Property="Padding" Value="10,6" />
+            <Setter Property="Margin" Value="0,0,8,8" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+        </Style>
         <Style x:Key="CampoSomenteLeitura" TargetType="TextBox">
             <Setter Property="IsReadOnly" Value="True" />
             <Setter Property="IsReadOnlyCaretVisible" Value="True" />
@@ -171,8 +176,8 @@
                         </StackPanel>
 
                         <WrapPanel Grid.Row="4" Grid.ColumnSpan="2">
-                            <Button Content="E_xecutar aplicação" Command="{Binding Aplicacao.ExecutarCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Shift+F10. Executa a aplicação com mvnw spring-boot:run e o perfil escolhido." />
-                            <Button Content="_Depurar aplicação" Command="{Binding Aplicacao.DepurarCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Shift+F9. Executa a aplicação em modo debug na porta do cadastro e conecta o depurador sozinho." />
+                            <views:BotaoDeEstado Content="E_xecutar aplicação" IsChecked="{Binding Aplicacao.ExecutandoNormal, Mode=OneWay}" Command="{Binding Aplicacao.AlternarExecucaoCommand}" Style="{StaticResource BotaoDeEstadoDeAcao}" AutomationProperties.HelpText="Shift+F10. Executa a aplicação com mvnw spring-boot:run e o perfil escolhido. Fica pressionado enquanto a aplicação roda; pressionar de novo para a aplicação." />
+                            <views:BotaoDeEstado Content="_Depurar aplicação" IsChecked="{Binding Aplicacao.DepurandoAplicacao, Mode=OneWay}" Command="{Binding Aplicacao.AlternarDepuracaoCommand}" Style="{StaticResource BotaoDeEstadoDeAcao}" AutomationProperties.HelpText="Shift+F9. Executa a aplicação em modo debug na porta do cadastro e conecta o depurador sozinho. Fica pressionado enquanto a aplicação roda; pressionar de novo para a aplicação." />
                             <Button x:Name="BotaoPararAplicacao" Content="Pa_rar aplicação" Visibility="{Binding Aplicacao.EmExecucao, Converter={StaticResource VisivelSeVerdadeiro}}" Command="{Binding Aplicacao.PararCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Ctrl+F2. Encerra a aplicação e os processos iniciados por ela." />
                             <Button Content="_Ver saída da aplicação" Command="{Binding Aplicacao.VerSaidaCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" />
                         </WrapPanel>

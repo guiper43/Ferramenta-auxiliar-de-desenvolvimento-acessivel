@@ -21,6 +21,7 @@ public sealed record PortaDeDepuracaoOcupada : EventoDaAplicacao;
 public static partial class SaidaDaAplicacao
 {
     private const int LimiteDaDescricao = 300;
+    private const string PrefixoDaCausa = "Caused by: ";
 
     public static EventoDaAplicacao? Ler(string linha)
     {
@@ -97,7 +98,7 @@ public static partial class SaidaDaAplicacao
             return new ResumoDaExecucao(SituacaoDaExecucao.Falhou, $"A aplicação {nome} não iniciou: a porta de depuração {portaDeDepuracao} já está em uso. Pare o outro processo ou troque a porta na aba Debug.");
         }
 
-        if (DescricaoDaFalha(linhas) is { } motivo)
+        if ((DescricaoDaFalha(linhas) ?? CausaDaFalha(linhas)) is { } motivo)
         {
             return new ResumoDaExecucao(SituacaoDaExecucao.Falhou, $"A aplicação {nome} não iniciou: {motivo}");
         }
@@ -148,9 +149,56 @@ public static partial class SaidaDaAplicacao
             return "o Spring informou APPLICATION FAILED TO START. Veja a saída da aplicação.";
         }
 
-        var descricao = string.Join(" ", partes);
-        return descricao.Length <= LimiteDaDescricao ? descricao : $"{descricao[..LimiteDaDescricao]}…";
+        return Limitar(string.Join(" ", partes));
     }
+
+    private static string? CausaDaFalha(IReadOnlyList<LinhaDeSaida> linhas)
+    {
+        var inicio = -1;
+        for (var indice = 0; indice < linhas.Count; indice++)
+        {
+            var texto = linhas[indice].Texto;
+            if (!texto.Contains("SpringApplication", StringComparison.Ordinal) ||
+                !texto.Contains("Application run failed", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var seguinte = indice + 1;
+            while (seguinte < linhas.Count && string.IsNullOrWhiteSpace(linhas[seguinte].Texto))
+            {
+                seguinte++;
+            }
+
+            if (seguinte < linhas.Count && Excecao().IsMatch(linhas[seguinte].Texto))
+            {
+                inicio = seguinte;
+            }
+        }
+
+        if (inicio < 0)
+        {
+            return null;
+        }
+
+        var causa = linhas[inicio].Texto.Trim();
+        for (var indice = inicio + 1; indice < linhas.Count && FazParteDoRastro(linhas[indice].Texto); indice++)
+        {
+            if (linhas[indice].Texto.StartsWith(PrefixoDaCausa, StringComparison.Ordinal))
+            {
+                causa = linhas[indice].Texto[PrefixoDaCausa.Length..].Trim();
+            }
+        }
+
+        return Limitar(SemPacote().Replace(causa, string.Empty, 1));
+    }
+
+    private static bool FazParteDoRastro(string linha) =>
+        linha.StartsWith(PrefixoDaCausa, StringComparison.Ordinal) ||
+        (linha.Length > 0 && char.IsWhiteSpace(linha[0]));
+
+    private static string Limitar(string descricao) =>
+        descricao.Length <= LimiteDaDescricao ? descricao : $"{descricao[..LimiteDaDescricao]}…";
 
     private static IReadOnlyList<string> Separar(string lista) =>
         [.. lista.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(perfil => perfil.Trim('"'))];
@@ -169,4 +217,10 @@ public static partial class SaidaDaAplicacao
 
     [GeneratedRegex(@"Started (\S+) in ([\d.]+) seconds")]
     private static partial Regex Iniciada();
+
+    [GeneratedRegex(@"^(?:[a-z_][\w$]*\.)+(?=[A-Z])[\w$]*(?:Exception|Error)(?::|\z)")]
+    private static partial Regex Excecao();
+
+    [GeneratedRegex(@"^(?:[a-z_][\w$]*\.)+(?=[A-Z])")]
+    private static partial Regex SemPacote();
 }

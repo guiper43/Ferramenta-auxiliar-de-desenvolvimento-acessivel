@@ -50,3 +50,15 @@ Motivação: no roteiro do editor unificado, o passo de depuração falhou porqu
   - Os demais achados foram corrigidos.
 - **Candidata.** `artefatos\FADDA-execucao-aplicacao`, com cópia do cadastro, e roteiro em `docs/roteiros/execucao-da-aplicacao.html`. A escuta com NVDA está pendente.
 - **Situação em 7 de dezembro de 2026.** Commit feito a pedido do usuário antes da escuta com NVDA, que segue pendente com o roteiro. UI Automation não executada. A candidata só substitui `artefatos\FADDA` depois do aceite com NVDA.
+
+## Ajuste após o primeiro teste: botões de estado e causa da falha
+
+O usuário relatou em 7 de dezembro de 2026 que o botão Executar aplicação não mudava ao ser pressionado e que não ouviu anúncio sobre ele. Relatou também que a versão foi publicada como `FADDA-execucao-aplicacao` em vez de substituir a anterior.
+
+- **Diagnóstico.** Por UI Automation no repositório governanca-cooperativa-api, a execução iniciava e os anúncios chegavam ao Último status. A aplicação falhava em cerca de 10 segundos por falta da variável `CPF_HASH_PEPPER`, e o FADDA anunciava a linha genérica do Maven (`[ERROR] Failed to execute goal ...`) em vez da causa.
+- **Botões de estado.** Executar aplicação e Depurar aplicação viraram botões de alternância (`BotaoDeEstado`). Ficam pressionados da preparação até o fim da aplicação naquele modo, e pressioná-los de novo para a aplicação. O estado vem só do ViewModel e o Toggle por UI Automation também aciona o comando. Shift+F10 e Shift+F9 continuam só iniciando. Desistir antes de o perfil ser gravado cancela o início, e o campo de situação mostra “Preparando…” durante a preparação.
+- **Causa da falha.** Sem o quadro APPLICATION FAILED TO START, o resumo usa a causa mais interna do rastro que segue “Application run failed”, sem o pacote da classe. Exemplo real: “IllegalStateException: A propriedade security.cpf.pepper (CPF_HASH_PEPPER) deve ser configurada com pelo menos 16 caracteres”.
+- **Publicação.** A versão substituiu diretamente `artefatos\FADDA`, preservando `dados`. A pasta, o zip e o roteiro de `FADDA-execucao-aplicacao` foram removidos. A substituição antes da escuta com NVDA segue o pedido do usuário. Se a escuta revelar regressão, a versão anterior é recuperada recompilando o commit `6b21f86` com `distribuicao\publicar.ps1`.
+- **Validações automatizadas.** Build sem avisos; Aplicação 316/316. UI Automation da versão publicada: o botão passa de Off a On ao pressionar, mostra “Preparando a execução”, volta a Off quando a aplicação termina e o motivo real é anunciado.
+- **Revisão do Codex (Sol, médio).** Seis rodadas. Corrigidos: parar durante a gravação do perfil não impedia o início (P2), linha comum aceita como causa, exceções `java.lang.Exception`/`Error` rejeitadas, passo 10 fora do formulário do roteiro, campo de situação sem a preparação e retorno transitório a “Preparando” no fim. Aceito como limite: uma exceção com mensagem multilinha sem indentação faz o resumo usar a exceção externa.
+- **Escuta com NVDA.** Pendente, pelo passo 10 do roteiro.

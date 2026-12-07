@@ -89,6 +89,73 @@ public sealed class SaidaDaAplicacaoTests
     }
 
     [Fact]
+    public void ResumeACausaMaisInternaQuandoOSpringNaoDescreveAFalha()
+    {
+        var resumo = Interpretar(
+            ResultadoDoProcesso.Encerrado(1),
+            "2026-12-07T19:29:45.973-03:00 ERROR 44936 --- [api] [main] o.s.boot.SpringApplication : Application run failed",
+            "",
+            "org.springframework.context.ApplicationContextException: Unable to start web server",
+            "	at org.springframework.boot.SpringApplication.run(SpringApplication.java:318)",
+            "Caused by: org.springframework.boot.web.server.WebServerException: Unable to start embedded Tomcat",
+            "Caused by: java.lang.IllegalStateException: A propriedade security.cpf.pepper deve ser configurada",
+            "	... 25 common frames omitted",
+            "[ERROR] Failed to execute goal org.springframework.boot:spring-boot-maven-plugin:3.5.10:run (default-cli) on project api: Process terminated with exit code: 1 -> [Help 1]");
+
+        Assert.Equal(SituacaoDaExecucao.Falhou, resumo.Situacao);
+        Assert.Equal("A aplicação api não iniciou: IllegalStateException: A propriedade security.cpf.pepper deve ser configurada", resumo.MensagemFinal);
+    }
+
+    [Fact]
+    public void ResumeAExcecaoDoSpringQuandoNaoHaCausaInterna()
+    {
+        var resumo = Interpretar(
+            ResultadoDoProcesso.Encerrado(1),
+            "ERROR o.s.boot.SpringApplication : Application run failed",
+            "java.lang.IllegalArgumentException: Valor inválido",
+            "	at api.Main.main(Main.java:9)");
+
+        Assert.Equal("A aplicação api não iniciou: IllegalArgumentException: Valor inválido", resumo.MensagemFinal);
+    }
+
+    [Fact]
+    public void IgnoraCausasForaDoRastroOuDeExcecoesSuprimidas()
+    {
+        var resumo = Interpretar(
+            ResultadoDoProcesso.Encerrado(1),
+            "ERROR o.s.boot.SpringApplication : Application run failed",
+            "java.lang.IllegalStateException: Falha principal",
+            "	Suppressed: java.lang.RuntimeException: Suprimida",
+            "		Caused by: java.io.IOException: Interna da suprimida",
+            "	at api.Main.main(Main.java:9)",
+            "[INFO] fim",
+            "Caused by: java.lang.Exception: Outro trecho do log");
+
+        Assert.Equal("A aplicação api não iniciou: IllegalStateException: Falha principal", resumo.MensagemFinal);
+    }
+
+    [Theory]
+    [InlineData("java.lang.Exception: Configuração inválida", "Exception: Configuração inválida")]
+    [InlineData("java.lang.Error", "Error")]
+    public void AceitaExcecoesSemPrefixoNoNomeDaClasse(string excecao, string esperado)
+    {
+        var resumo = Interpretar(ResultadoDoProcesso.Encerrado(1), "ERROR o.s.boot.SpringApplication : Application run failed", excecao);
+
+        Assert.Equal($"A aplicação api não iniciou: {esperado}", resumo.MensagemFinal);
+    }
+
+    [Fact]
+    public void NaoTrataLinhaComumComoExcecaoDoSpring()
+    {
+        var resumo = Interpretar(
+            ResultadoDoProcesso.Encerrado(1),
+            "INFO SpringApplication : Application run failed",
+            "server.port: 8080");
+
+        Assert.DoesNotContain("não iniciou", resumo.MensagemFinal);
+    }
+
+    [Fact]
     public void ResumeAPortaDeDepuracaoOcupada()
     {
         var resumo = Interpretar(ResultadoDoProcesso.Encerrado(1), "ERROR: transport error 202: bind failed: Address already in use");
