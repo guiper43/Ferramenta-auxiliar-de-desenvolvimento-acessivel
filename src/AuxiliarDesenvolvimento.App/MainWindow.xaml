@@ -267,7 +267,7 @@
                     </Grid>
                 </TabItem>
 
-                <TabItem x:Name="AbaCodigo" Header="Código" AutomationProperties.HelpText="Alt+1 vai à árvore de arquivos. Ctrl+P busca um arquivo do repositório.">
+                <TabItem x:Name="AbaCodigo" Header="Código" AutomationProperties.HelpText="Alt+1 vai à árvore de arquivos. Ctrl+P busca um arquivo do repositório. Ctrl+Shift+E vai ao editor.">
                     <views:PainelDeCodigo x:Name="PainelDeCodigo" DataContext="{Binding Codigo}" Margin="12" />
                 </TabItem>
             </TabControl>

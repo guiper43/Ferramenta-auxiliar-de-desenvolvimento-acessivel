@@ -1,34 +1,239 @@
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Threading;
+using AuxiliarDesenvolvimento.App.Editor;
 using AuxiliarDesenvolvimento.App.ViewModels;
 
 namespace AuxiliarDesenvolvimento.App.Views;
 
-public partial class PainelDeCodigo : UserControl
+public partial class PainelDeCodigo : UserControl, ISuperficieDoEditor
 {
+    private const string AjudaDoEditor = "Alt+1 vai à árvore de arquivos. Ctrl+P busca arquivo. Ctrl+S salva. Ctrl+F4 fecha o arquivo. Ctrl+Espaço mostra sugestões; Tab aceita a sugestão. Ctrl+M alterna Tab entre mover o foco e indentar. Ctrl+F busca. Ctrl+H substitui. Ctrl+G vai para linha. Ctrl+L informa linha, coluna, breakpoint e estado. F9 marca ou remove breakpoint. Ctrl+Shift+W fecha o repositório.";
+    private const string NomeSemArquivo = "Código, nenhum arquivo aberto";
+    private static readonly TimeSpan PrazoDoTexto = TimeSpan.FromSeconds(10);
+    private CodigoViewModel? viewModel;
     private PedidoDeFoco? pedidoDaArvore;
+    private bool editorJaPronto;
+    private bool focoAposAbertura;
+    private bool focoDaPosicaoVigente;
+    private bool escolhendoLinha;
 
     public PainelDeCodigo()
     {
         InitializeComponent();
-        Margem.Acompanhar(Editor);
         ArvoreDeArquivos.ItemContainerGenerator.StatusChanged += AoGerarItensDaArvore;
-        DataContextChanged += AoTrocarDeViewModel;
+        Painel.DefinirDescricaoAcessivel(NomeSemArquivo, AjudaDoEditor);
+        ConectarPainel();
+        Loaded += async (_, _) => await Painel.InicializarAsync();
     }
 
-    private void AoTrocarDeViewModel(object sender, DependencyPropertyChangedEventArgs e)
+    public event EventHandler<string>? AtalhoGlobalAcionado;
+
+    public event EventHandler? FocoNoEditorSolicitado;
+
+    private CodigoViewModel ViewModel => viewModel ?? throw new InvalidOperationException("O painel de código não foi conectado.");
+
+    public void Conectar(CodigoViewModel codigo)
     {
-        if (e.OldValue is CodigoViewModel anterior)
+        viewModel = codigo;
+        codigo.ArvoreCarregadaSemItens += AoCarregarSemItens;
+        codigo.PropertyChanged += AoAlterarCodigo;
+        codigo.Editor.AberturaIniciada += (_, _) => focoAposAbertura = true;
+        codigo.Editor.FocoNoEditorSolicitado += (_, _) => AoSolicitarFocoNoEditor();
+        codigo.Editor.DefinirSuperficie(this);
+        Painel.DefinirMarcas(codigo.LinhasComBreakpoint, codigo.LinhaPausada);
+    }
+
+    public void Carregar(string idDocumento, string texto, string linguagem, bool somenteLeitura, string rotulo)
+    {
+        Painel.DefinirDescricaoAcessivel(rotulo, AjudaDoEditor);
+        Painel.CarregarArquivo(idDocumento, texto, linguagem, somenteLeitura, rotulo);
+    }
+
+    public void Esvaziar(string mensagem)
+    {
+        Painel.DefinirDescricaoAcessivel(NomeSemArquivo, AjudaDoEditor);
+        Painel.CarregarArquivo("sem-arquivo", mensagem, "plaintext", somenteLeitura: true, NomeSemArquivo);
+    }
+
+    public Task<TextoDoEditor?> ObterTextoAsync() => Painel.ObterTextoAsync(PrazoDoTexto);
+
+    public void MarcarSalvo(string idDocumento, int versao) => Painel.MarcarSalvo(idDocumento, versao);
+
+    public void BloquearEdicao(bool bloqueada) => Painel.BloquearEdicao(bloqueada);
+
+    public void FocarEditor() => Painel.FocarEditor();
+
+    public void CancelarFocoAposAbertura()
+    {
+        focoAposAbertura = false;
+        focoDaPosicaoVigente = false;
+        Painel.CancelarFocoPendente();
+    }
+
+    public void Posicionar(PosicaoNoCodigo posicao)
+    {
+        focoDaPosicaoVigente = true;
+        if (posicao.AindaValida())
         {
-            anterior.ArvoreCarregadaSemItens -= AoCarregarSemItens;
+            Painel.IrParaLinha(posicao.Linha, posicao.AindaValida, () => focoDaPosicaoVigente && posicao.DeveMoverFoco(), posicao.VersaoDoTexto);
+        }
+    }
+
+    public void IrParaLinha() => _ = IrParaLinhaAsync();
+
+    private async Task IrParaLinhaAsync()
+    {
+        if (escolhendoLinha)
+        {
+            return;
         }
 
-        if (e.NewValue is CodigoViewModel atual)
+        escolhendoLinha = true;
+        try
         {
-            atual.ArvoreCarregadaSemItens += AoCarregarSemItens;
+            await EscolherEIrParaLinhaAsync();
+        }
+        finally
+        {
+            escolhendoLinha = false;
+        }
+    }
+
+    private async Task EscolherEIrParaLinhaAsync()
+    {
+        var documento = ViewModel.Editor.Documento;
+        var totalDeLinhas = await ViewModel.Editor.TotalDeLinhasAsync();
+        if (documento is not null && (totalDeLinhas is null || !ReferenceEquals(ViewModel.Editor.Documento, documento)))
+        {
+            ViewModel.Editor.Informar($"Não foi possível conferir o total de linhas de {documento.Nome}. Tente Ctrl+G de novo.");
+            return;
+        }
+
+        if (ViewModel.EscolherLinha(totalDeLinhas ?? 1, Math.Min(Painel.LinhaAtual, totalDeLinhas ?? 1)) is { } linha)
+        {
+            Painel.IrParaLinha(linha);
+            ViewModel.Editor.Informar($"Cursor na linha {linha}.");
+        }
+        else
+        {
+            Painel.FocarEditor();
+        }
+    }
+
+    public async Task FocarArvoreAsync()
+    {
+        pedidoDaArvore?.Encerrar();
+        pedidoDaArvore = null;
+        if (!ArvoreDeArquivos.IsKeyboardFocusWithin)
+        {
+            var pedido = new PedidoDeFoco();
+            pedidoDaArvore = pedido;
+            var carregada = await ViewModel.CarregarArvoreAsync(() => !ArvoreDeArquivos.IsKeyboardFocusWithin);
+            var vigente = pedido.Vigente;
+            pedido.Encerrar();
+            if (!carregada || !vigente || !IsVisible)
+            {
+                return;
+            }
+        }
+
+        if (ViewModel.RevelarNaArvore() is { } alvo)
+        {
+            FocarNo(alvo);
+        }
+    }
+
+    private void ConectarPainel()
+    {
+        Painel.DocumentoCarregado += (_, dados) => ViewModel.Editor.RegistrarCarga(dados.IdDocumento, dados.Versao);
+        Painel.ConteudoAlterado += (_, dados) => ViewModel.Editor.RegistrarAlteracao(dados.IdDocumento, dados.Versao);
+        Painel.ModoTabAlterado += (_, tabMoveFoco) => ViewModel.Editor.Informar(tabMoveFoco
+            ? "Tab agora move o foco entre os controles."
+            : "Tab agora insere indentação no editor. Ctrl+M volta a mover o foco.");
+        Painel.SugestaoAnunciada += (_, anuncio) => ViewModel.Editor.Informar(anuncio);
+        Painel.AtalhoReservadoAcionado += (_, atalho) =>
+        {
+            var posicao = Painel.PosicaoDoUltimoAtalho;
+            Dispatcher.BeginInvoke(() => TratarAtalhoDoEditor(atalho, posicao));
+        };
+        Painel.SaidaDeFocoSolicitada += (_, reverso) =>
+        {
+            CancelarFocoAposAbertura();
+            if (reverso)
+            {
+                _ = FocarArvoreAsync();
+            }
+            else
+            {
+                Painel.MoverFocoParaFora(reverso: false);
+            }
+        };
+        Painel.MensagemDeStatus += (_, mensagem) => AoReceberStatusDoPainel(mensagem);
+    }
+
+    private void AoReceberStatusDoPainel(string mensagem)
+    {
+        if (Painel.EditorPronto && !editorJaPronto)
+        {
+            editorJaPronto = true;
+            return;
+        }
+
+        viewModel?.Editor.Informar(mensagem);
+    }
+
+    private void AoSolicitarFocoNoEditor()
+    {
+        if (focoAposAbertura)
+        {
+            focoAposAbertura = false;
+            FocoNoEditorSolicitado?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    private void AoAlterarCodigo(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(CodigoViewModel.LinhasComBreakpoint) or nameof(CodigoViewModel.LinhaPausada))
+        {
+            Painel.DefinirMarcas(ViewModel.LinhasComBreakpoint, ViewModel.LinhaPausada);
+        }
+    }
+
+    private void TratarAtalhoDoEditor(string atalho, PosicaoNoAtalho? posicao)
+    {
+        CancelarFocoAposAbertura();
+        switch (atalho)
+        {
+            case "Ctrl+S":
+                ExecutarSemRepetir(ViewModel.SalvarCommand);
+                break;
+            case "Ctrl+G":
+                IrParaLinha();
+                break;
+            case "Ctrl+L":
+                ViewModel.AnunciarLocalizacao(posicao, Painel.TamanhoSelecao, Painel.TabMoveFoco);
+                break;
+            case "F9":
+                _ = ViewModel.AlternarBreakpointAsync(posicao);
+                break;
+            case "Ctrl+F4":
+                ExecutarSemRepetir(ViewModel.FecharArquivoCommand);
+                break;
+            default:
+                AtalhoGlobalAcionado?.Invoke(this, atalho);
+                break;
+        }
+    }
+
+    private static void ExecutarSemRepetir(CommunityToolkit.Mvvm.Input.IAsyncRelayCommand comando)
+    {
+        if (!comando.IsRunning)
+        {
+            comando.Execute(null);
         }
     }
 
@@ -55,33 +260,6 @@ public partial class PainelDeCodigo : UserControl
                 FocarNo(alvo);
             }
         });
-    }
-
-    private CodigoViewModel ViewModel => (CodigoViewModel)DataContext;
-
-    public void FocarEditor() => Dispatcher.BeginInvoke(DispatcherPriority.Input, () => Editor.Focus());
-
-    public async Task FocarArvoreAsync()
-    {
-        pedidoDaArvore?.Encerrar();
-        pedidoDaArvore = null;
-        if (!ArvoreDeArquivos.IsKeyboardFocusWithin)
-        {
-            var pedido = new PedidoDeFoco();
-            pedidoDaArvore = pedido;
-            var carregada = await ViewModel.CarregarArvoreAsync(() => !ArvoreDeArquivos.IsKeyboardFocusWithin);
-            var vigente = pedido.Vigente;
-            pedido.Encerrar();
-            if (!carregada || !vigente || !IsVisible)
-            {
-                return;
-            }
-        }
-
-        if (ViewModel.RevelarNaArvore() is { } alvo)
-        {
-            FocarNo(alvo);
-        }
     }
 
     private void FocarNo(NoDaArvoreViewModel alvo)
@@ -115,15 +293,17 @@ public partial class PainelDeCodigo : UserControl
 
     private void AoPressionarTeclaNoPainel(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.F4 && Keyboard.Modifiers == ModifierKeys.Control)
+        if (Keyboard.Modifiers != ModifierKeys.Control || e.Key is not (Key.F4 or Key.S))
         {
-            if (!e.IsRepeat)
-            {
-                ViewModel.FecharArquivo();
-            }
-
-            e.Handled = true;
+            return;
         }
+
+        if (!e.IsRepeat)
+        {
+            ExecutarSemRepetir(e.Key == Key.F4 ? ViewModel.FecharArquivoCommand : ViewModel.SalvarCommand);
+        }
+
+        e.Handled = true;
     }
 
     private void AoPressionarTeclaNaArvore(object sender, KeyEventArgs e)
@@ -169,70 +349,6 @@ public partial class PainelDeCodigo : UserControl
             return;
         }
 
-        _ = AbrirArquivoDaArvoreAsync(no);
-    }
-
-    private async Task AbrirArquivoDaArvoreAsync(NoDaArvoreViewModel no)
-    {
-        var pedido = new PedidoDeFoco();
-        try
-        {
-            await ViewModel.AbrirDaArvoreAsync(no, () => pedido.Vigente);
-        }
-        finally
-        {
-            _ = Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle, pedido.Encerrar);
-        }
-    }
-
-    public void Posicionar(PosicaoNoCodigo posicao)
-    {
-        if (!posicao.AindaValida())
-        {
-            return;
-        }
-
-        Editor.CaretIndex = Math.Clamp(posicao.Indice, 0, Editor.Text.Length);
-        Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
-        {
-            if (posicao.DeveMoverFoco())
-            {
-                Editor.Focus();
-            }
-        });
-        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
-        {
-            var linha = Editor.GetLineIndexFromCharacterIndex(Editor.CaretIndex);
-            if (linha >= 0)
-            {
-                Editor.ScrollToLine(linha);
-            }
-        });
-    }
-
-    public void IrParaLinha()
-    {
-        if (!ViewModel.IrParaLinha(Editor.CaretIndex))
-        {
-            FocarEditor();
-        }
-    }
-
-    private void AoPressionarTecla(object sender, KeyEventArgs e)
-    {
-        if (e.Key == Key.F9 && Keyboard.Modifiers == ModifierKeys.None)
-        {
-            _ = ViewModel.AlternarBreakpointAsync(Editor.CaretIndex);
-        }
-        else if (e.Key == Key.L && Keyboard.Modifiers == ModifierKeys.Control)
-        {
-            ViewModel.AnunciarLocalizacao(Editor.CaretIndex);
-        }
-        else
-        {
-            return;
-        }
-
-        e.Handled = true;
+        _ = ViewModel.AbrirDaArvoreAsync(no);
     }
 }

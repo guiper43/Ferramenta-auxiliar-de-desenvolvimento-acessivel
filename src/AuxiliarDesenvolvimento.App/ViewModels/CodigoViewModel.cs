@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using AuxiliarDesenvolvimento.Aplicacao;
 using AuxiliarDesenvolvimento.Aplicacao.Codigo;
 using AuxiliarDesenvolvimento.Aplicacao.Depuracao;
@@ -9,37 +10,44 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace AuxiliarDesenvolvimento.App.ViewModels;
 
-public sealed partial class CodigoViewModel(
-    ArquivosDeCodigo arquivos,
-    PontosDeParada pontosDeParada,
-    SessaoDeDepuracao sessao,
-    CadastroDeRepositorios cadastro,
-    IDialogos dialogos,
-    Notificador notificador,
-    IEditorEmJanela editorEmJanela) : ObservableObject
+public sealed partial class CodigoViewModel : ObservableObject
 {
-    private const string MensagemSemArquivo = "Nenhum arquivo aberto. Use Alt+1 para ir à árvore de arquivos ou Ctrl+P para buscar um arquivo do repositório aberto.";
     private const string MensagemCarregandoArvore = "Carregando os arquivos do repositório.";
+    private readonly ArquivosDeCodigo arquivos;
+    private readonly PontosDeParada pontosDeParada;
+    private readonly SessaoDeDepuracao sessao;
+    private readonly CadastroDeRepositorios cadastro;
+    private readonly IDialogos dialogos;
+    private readonly Notificador notificador;
+    private readonly EditorDeArquivoViewModel editor;
     private AmbienteDoRepositorio? ambiente;
     private PontoDeParada? pausa;
     private bool alternandoBreakpoint;
     private CancellationTokenSource? listagemDaArvore;
     private IReadOnlyList<string> arquivosDaArvore = [];
-    private int ultimoPedidoDeAbertura;
-    private int pedidoExibido;
     private string situacaoDaArvore = MensagemCarregandoArvore;
+
+    public CodigoViewModel(
+        ArquivosDeCodigo arquivos,
+        PontosDeParada pontosDeParada,
+        SessaoDeDepuracao sessao,
+        CadastroDeRepositorios cadastro,
+        IDialogos dialogos,
+        Notificador notificador,
+        EditorDeArquivoViewModel editor)
+    {
+        this.arquivos = arquivos;
+        this.pontosDeParada = pontosDeParada;
+        this.sessao = sessao;
+        this.cadastro = cadastro;
+        this.dialogos = dialogos;
+        this.notificador = notificador;
+        this.editor = editor;
+        editor.PropertyChanged += AoAlterarEditor;
+    }
 
     [ObservableProperty]
     private IReadOnlyList<NoDaArvoreViewModel> arvore = [];
-
-    [ObservableProperty]
-    private ArquivoDeCodigo? arquivoAberto;
-
-    [ObservableProperty]
-    private string conteudo = MensagemSemArquivo;
-
-    [ObservableProperty]
-    private string nomeAcessivel = "Código, nenhum arquivo aberto";
 
     [ObservableProperty]
     private IReadOnlySet<int> linhasComBreakpoint = new HashSet<int>();
@@ -51,20 +59,28 @@ public sealed partial class CodigoViewModel(
 
     public event EventHandler? ArvoreCarregadaSemItens;
 
+    public EditorDeArquivoViewModel Editor => editor;
+
     public void Exibir(AmbienteDoRepositorio? aberto)
     {
         ambiente = aberto;
         pausa = null;
-        MostrarSemArquivo();
         listagemDaArvore?.Cancel();
         listagemDaArvore = null;
         arquivosDaArvore = [];
         Arvore = [];
         situacaoDaArvore = MensagemCarregandoArvore;
-        if (aberto is not null)
+        if (aberto is not null && cadastro.Buscar(aberto.IdDoRepositorio) is { } repositorio)
         {
+            editor.Conectar(repositorio, aberto);
             _ = CarregarArvoreAsync(() => true);
         }
+        else
+        {
+            editor.Desconectar();
+        }
+
+        AtualizarMarcas();
     }
 
     public async Task<bool> CarregarArvoreAsync(Func<bool> podeSubstituir)
@@ -168,7 +184,7 @@ public sealed partial class CodigoViewModel(
     public NoDaArvoreViewModel? RevelarNaArvore()
     {
         var nos = Arvore.SelectMany(no => no.ComDescendentes()).ToList();
-        var alvo = (ArquivoAberto is { } arquivo ? NoDoArquivo(nos, arquivo.CaminhoRelativo) : null)
+        var alvo = (editor.Documento is { } documento ? NoDoArquivo(nos, documento.CaminhoRelativo) : null)
             ?? nos.FirstOrDefault(no => no.EstaSelecionado)
             ?? nos.FirstOrDefault();
         if (alvo is null)
@@ -202,89 +218,25 @@ public sealed partial class CodigoViewModel(
         return semDistinguirCaixa.Count == 1 ? semDistinguirCaixa[0] : null;
     }
 
-    public async Task AbrirDaArvoreAsync(NoDaArvoreViewModel no, Func<bool> podeMoverFoco)
+    public async Task AbrirDaArvoreAsync(NoDaArvoreViewModel no)
     {
-        if (ambiente is not { } ambienteDaAbertura || cadastro.Buscar(ambienteDaAbertura.IdDoRepositorio) is not { } repositorio)
+        if (ambiente is null)
         {
             notificador.Informar("Abra um repositório antes de abrir um arquivo.");
             return;
         }
 
-        await AbrirEscolhidoAsync(ambienteDaAbertura, repositorio, no.CaminhoRelativo, "Abertura do arquivo", podeMoverFoco);
+        await editor.AbrirAsync(no.CaminhoRelativo);
     }
 
     [RelayCommand]
-    private async Task EditarEmJanelaSeparadaAsync()
-    {
-        if (ambiente is not { Fechando: false } ambienteDaEdicao || cadastro.Buscar(ambienteDaEdicao.IdDoRepositorio) is not { } repositorio)
-        {
-            notificador.Informar("Abra um repositório antes de editar um arquivo.");
-            return;
-        }
-
-        await editorEmJanela.AbrirAsync(repositorio, ambienteDaEdicao, ArquivoAberto?.CaminhoRelativo);
-    }
+    private async Task BuscarArquivoAsync() => await editor.BuscarArquivoAsync();
 
     [RelayCommand]
-    private async Task BuscarArquivoAsync()
-    {
-        if (ambiente is not { } ambienteDaBusca || cadastro.Buscar(ambienteDaBusca.IdDoRepositorio) is not { } repositorio)
-        {
-            notificador.Informar("Abra um repositório antes de buscar um arquivo.");
-            return;
-        }
+    private async Task SalvarAsync() => await editor.SalvarAsync();
 
-        try
-        {
-            var lista = await arquivos.ListarAsync(repositorio);
-            if (SelecaoMudou(ambienteDaBusca, repositorio, "Busca de arquivo"))
-            {
-                return;
-            }
-
-            if (lista.Count == 0)
-            {
-                notificador.Informar($"Nenhum arquivo encontrado em {repositorio.NomeOriginal}.");
-                return;
-            }
-
-            if (dialogos.EscolherArquivo(repositorio.NomeOriginal, lista) is not { } escolhido)
-            {
-                notificador.Informar("Busca de arquivo cancelada.");
-                return;
-            }
-
-            if (SelecaoMudou(ambienteDaBusca, repositorio, "Busca de arquivo"))
-            {
-                return;
-            }
-
-            await AbrirEscolhidoAsync(ambienteDaBusca, repositorio, escolhido, "Busca de arquivo", null);
-        }
-        catch (FalhaDeOperacaoException falha)
-        {
-            notificador.Informar(falha.Message);
-        }
-    }
-
-    private async Task AbrirEscolhidoAsync(AmbienteDoRepositorio ambienteDaAbertura, Repositorio repositorio, string caminhoRelativo, string acao, Func<bool>? podeMoverFoco)
-    {
-        var pedido = ++ultimoPedidoDeAbertura;
-        var aberto = await arquivos.AbrirAsync(repositorio, caminhoRelativo);
-        if (SelecaoMudou(ambienteDaAbertura, repositorio, acao) || pedido < pedidoExibido)
-        {
-            return;
-        }
-
-        if (aberto.Sucesso)
-        {
-            pedidoExibido = pedido;
-            Mostrar(aberto.Valor!);
-            PosicaoSolicitada?.Invoke(this, new PosicaoNoCodigo(0, () => pedidoExibido == pedido, podeMoverFoco));
-        }
-
-        notificador.Informar(aberto.Mensagem);
-    }
+    [RelayCommand]
+    private async Task FecharArquivoAsync() => await editor.FecharArquivoAsync();
 
     private bool AmbienteContinua(AmbienteDoRepositorio ambienteDaAcao, Repositorio repositorioDaAcao) =>
         ReferenceEquals(ambiente, ambienteDaAcao)
@@ -292,54 +244,41 @@ public sealed partial class CodigoViewModel(
             && cadastro.Buscar(repositorioDaAcao.Id) is { } atual
             && Caminhos.SaoIguais(atual.CaminhoLocal, repositorioDaAcao.CaminhoLocal);
 
-    private bool SelecaoMudou(AmbienteDoRepositorio ambienteDaAcao, Repositorio repositorioDaAcao, string acao)
+    public int? EscolherLinha(int totalDeLinhas, int linhaAtual)
     {
-        if (AmbienteContinua(ambienteDaAcao, repositorioDaAcao))
+        if (editor.Documento is not { } documento)
         {
-            return false;
+            notificador.Informar(EditorDeArquivoViewModel.SemArquivo);
+            return null;
         }
 
-        notificador.Informar(ambienteDaAcao.Fechando
-            ? $"{acao} descartada porque o repositório está sendo fechado."
-            : $"{acao} descartada porque o repositório aberto mudou.");
-        return true;
+        if (dialogos.EscolherLinha(totalDeLinhas, linhaAtual) is not { } linha)
+        {
+            return null;
+        }
+
+        if (!ReferenceEquals(editor.Documento, documento))
+        {
+            notificador.Informar($"Ir para linha descartado porque {editor.Documento?.Nome ?? "o arquivo"} mudou.");
+            return null;
+        }
+
+        return linha;
     }
 
-    public bool IrParaLinha(int indiceDoCursor)
+    public async Task AlternarBreakpointAsync(PosicaoNoAtalho? posicao)
     {
-        if (ArquivoAberto is not { } arquivo)
+        if (editor.Documento is not { } documento || ambiente is not { } ambienteDoArquivo)
         {
-            notificador.Informar(MensagemSemArquivo);
-            return false;
-        }
-
-        var atual = arquivo.Texto.Posicao(indiceDoCursor).Linha;
-        if (dialogos.EscolherLinha(arquivo.Texto.TotalDeLinhas, atual) is not { } linha)
-        {
-            return false;
-        }
-
-        if (!ReferenceEquals(ArquivoAberto, arquivo))
-        {
-            notificador.Informar($"Ir para linha descartado porque {ArquivoAberto?.Nome ?? "outro arquivo"} foi aberto.");
-            return false;
-        }
-
-        PosicaoSolicitada?.Invoke(this, PosicaoNoCodigo.Fixa(arquivo.Texto.InicioDaLinha(linha)));
-        return true;
-    }
-
-    public async Task AlternarBreakpointAsync(int indiceDoCursor)
-    {
-        if (ArquivoAberto is not { } arquivo)
-        {
-            notificador.Informar(MensagemSemArquivo);
+            notificador.Informar(EditorDeArquivoViewModel.SemArquivo);
             return;
         }
 
-        if (cadastro.Buscar(arquivo.Repositorio) is not { } repositorio)
+        if (posicao is null || !editor.TextoSalvoNaVersao(posicao.IdDocumento, posicao.Versao))
         {
-            notificador.Informar("O repositório deste arquivo não está mais cadastrado.");
+            notificador.Informar(posicao is null
+                ? $"Não foi possível conferir a linha atual de {documento.Nome}. Nenhum breakpoint foi alterado."
+                : $"{documento.Nome} tem alterações não salvas. Salve antes de marcar ou remover breakpoints, para que a linha corresponda ao arquivo em disco.");
             return;
         }
 
@@ -349,11 +288,16 @@ public sealed partial class CodigoViewModel(
             return;
         }
 
+        if (cadastro.Buscar(ambienteDoArquivo.IdDoRepositorio) is not { } repositorio)
+        {
+            notificador.Informar("O repositório deste arquivo não está mais cadastrado.");
+            return;
+        }
+
         alternandoBreakpoint = true;
         try
         {
-            var linha = arquivo.Texto.Posicao(indiceDoCursor).Linha;
-            var resultado = await sessao.AlternarBreakpointAsync(repositorio, arquivo.CaminhoRelativo, linha, arquivo.Texto.TextoDaLinha(linha));
+            var resultado = await sessao.AlternarBreakpointAsync(repositorio, documento.CaminhoRelativo, posicao.Linha, posicao.TextoDaLinha);
             AtualizarBreakpoints();
             notificador.Informar(resultado.Mensagem);
         }
@@ -363,18 +307,29 @@ public sealed partial class CodigoViewModel(
         }
     }
 
-    public void AnunciarLocalizacao(int indiceDoCursor)
+    public void AnunciarLocalizacao(PosicaoNoAtalho? posicao, int caracteresSelecionados, bool tabMoveFoco)
     {
-        if (ArquivoAberto is not { } arquivo)
+        if (editor.Documento is not { } documento || ambiente is not { } ambienteDoArquivo)
         {
-            notificador.Informar(MensagemSemArquivo);
+            notificador.Informar(EditorDeArquivoViewModel.SemArquivo);
             return;
         }
 
-        var posicao = arquivo.Texto.Posicao(indiceDoCursor);
-        var breakpoint = sessao.DescreverBreakpoint(arquivo.Repositorio, arquivo.CaminhoRelativo, posicao.Linha);
-        var pausada = LinhaPausada == posicao.Linha ? ", execução pausada nesta linha" : string.Empty;
-        notificador.Informar($"Linha {posicao.Linha}, coluna {posicao.Coluna}, {breakpoint}{pausada}. {arquivo.CaminhoRelativo}.");
+        if (posicao is null)
+        {
+            notificador.Informar($"Não foi possível conferir a posição em {documento.Nome}.");
+            return;
+        }
+
+        var conferida = editor.TextoSalvoNaVersao(posicao.IdDocumento, posicao.Versao);
+        var breakpoint = conferida
+            ? sessao.DescreverBreakpoint(ambienteDoArquivo.IdDoRepositorio, documento.CaminhoRelativo, posicao.Linha)
+            : "breakpoints não conferidos enquanto houver alterações não salvas";
+        var pausada = conferida && LinhaPausada == posicao.Linha ? ", execução pausada nesta linha" : string.Empty;
+        var selecao = caracteresSelecionados > 0 ? $" {caracteresSelecionados} caracteres selecionados." : string.Empty;
+        var modo = tabMoveFoco ? "Tab move o foco" : "Tab insere indentação";
+        var estado = conferida || documento.Modificado ? documento.DescricaoDoEstado : "Modificado, não salvo";
+        notificador.Informar($"Linha {posicao.Linha} de {posicao.TotalDeLinhas}, coluna {posicao.Coluna}, {breakpoint}{pausada}.{selecao} {documento.CaminhoRelativo}: {estado}. {modo}.");
     }
 
     public async Task<Resultado> AbrirNaLinhaAsync(Repositorio repositorio, string caminhoRelativo, int linha, Func<bool> continuaValido)
@@ -385,105 +340,86 @@ public sealed partial class CodigoViewModel(
         }
 
         var ambienteDaAbertura = ambiente;
-        var pedido = ++ultimoPedidoDeAbertura;
-        var aberto = await arquivos.AbrirAsync(repositorio, caminhoRelativo);
-        if (!ReferenceEquals(ambiente, ambienteDaAbertura))
+        if (editor.Documento is not { Modificado: true } aberto || !MesmoArquivo(aberto.CaminhoRelativo, caminhoRelativo))
         {
-            return Resultado.Falha($"{repositorio.NomeOriginal} foi fechado antes de o código ser aberto.");
+            var abertura = await editor.AbrirParaDepuracaoAsync(caminhoRelativo, continuaValido);
+            if (!ReferenceEquals(ambiente, ambienteDaAbertura))
+            {
+                return Resultado.Falha($"{repositorio.NomeOriginal} foi fechado antes de o código ser aberto.");
+            }
+
+            if (!continuaValido())
+            {
+                return Resultado.Falha("A pausa mudou antes de o código ser aberto.");
+            }
+
+            if (!abertura.Sucesso)
+            {
+                return abertura;
+            }
         }
 
-        if (!continuaValido())
+        if (editor.Documento is not { } documento)
         {
-            return Resultado.Falha("A pausa mudou antes de o código ser aberto.");
+            return Resultado.Falha("O código da pausa foi fechado antes de ser exibido. Use Ir ao ponto de parada para voltar a ele.");
         }
 
-        if (pedido < pedidoExibido)
+        bool PosicaoValida() => continuaValido() && ReferenceEquals(editor.Documento, documento);
+        var totalDeLinhas = await editor.TotalDeLinhasAsync();
+        if (!PosicaoValida())
         {
-            return Resultado.Falha(ArquivoAberto is null
-                ? "A abertura do código da pausa foi descartada com Ctrl+F4. Use Ir ao ponto de parada para voltar a ele."
-                : "O código da pausa não foi exibido porque outro arquivo foi aberto depois. Use Ir ao ponto de parada para voltar a ele.");
+            return Resultado.Falha("O código da pausa não foi exibido porque outro arquivo foi aberto depois. Use Ir ao ponto de parada para voltar a ele.");
         }
 
-        if (!aberto.Sucesso)
+        if (documento.Modificado)
         {
-            return Resultado.Falha(aberto.Mensagem);
+            return Resultado.Ok($"{documento.Nome} tem alterações não salvas, por isso o cursor não foi movido. A execução está na linha {linha} do código compilado, que pode não corresponder ao texto do editor.");
         }
 
-        pedidoExibido = pedido;
-        bool PosicaoValida() => continuaValido() && pedidoExibido == pedido;
-        var arquivo = aberto.Valor!;
-        if (EstaAbertoComOMesmoConteudo(arquivo) is { } atual)
+        var versaoDoTexto = editor.VersaoSalvaAtual();
+        if (totalDeLinhas is { } total && (linha < 1 || linha > total))
         {
-            arquivo = atual;
-        }
-        else
-        {
-            Mostrar(arquivo);
+            PosicaoSolicitada?.Invoke(this, new PosicaoNoCodigo(1, PosicaoValida, VersaoDoTexto: versaoDoTexto));
+            return Resultado.Falha($"A linha {linha} não existe em {documento.Nome}, que tem {total} linhas. O código local pode estar diferente do que está em execução.");
         }
 
-        if (linha < 1 || linha > arquivo.Texto.TotalDeLinhas)
-        {
-            PosicaoSolicitada?.Invoke(this, new PosicaoNoCodigo(0, PosicaoValida));
-            return Resultado.Falha($"A linha {linha} não existe em {arquivo.Nome}, que tem {arquivo.Texto.TotalDeLinhas} linhas. O código local pode estar diferente do que está em execução.");
-        }
-
-        PosicaoSolicitada?.Invoke(this, new PosicaoNoCodigo(arquivo.Texto.InicioDaLinha(linha), PosicaoValida));
-        return Resultado.Ok($"{arquivo.Nome}, linha {linha}.");
+        PosicaoSolicitada?.Invoke(this, new PosicaoNoCodigo(linha, PosicaoValida, VersaoDoTexto: versaoDoTexto));
+        return Resultado.Ok(string.Empty);
     }
 
     public void IndicarPausa(PontoDeParada? local)
     {
         pausa = local;
-        AtualizarLinhaPausada();
+        AtualizarMarcas();
     }
 
-    public void AtualizarBreakpoints()
+    public void AtualizarBreakpoints() => AtualizarMarcas();
+
+    private void AoAlterarEditor(object? sender, PropertyChangedEventArgs e)
     {
-        if (ArquivoAberto is { } arquivo)
+        if (e.PropertyName == nameof(EditorDeArquivoViewModel.Documento))
         {
-            LinhasComBreakpoint = pontosDeParada.LinhasDe(arquivo.Repositorio, arquivo.CaminhoRelativo);
+            AtualizarMarcas();
         }
     }
 
-    private ArquivoDeCodigo? EstaAbertoComOMesmoConteudo(ArquivoDeCodigo lido) =>
-        ArquivoAberto is { } atual
-            && atual.Repositorio == lido.Repositorio
-            && atual.CaminhoRelativo.Equals(lido.CaminhoRelativo, StringComparison.OrdinalIgnoreCase)
-            && atual.Texto.Conteudo == lido.Texto.Conteudo
-            ? atual
-            : null;
-
-    private void Mostrar(ArquivoDeCodigo arquivo)
+    private void AtualizarMarcas()
     {
-        ArquivoAberto = arquivo;
-        Conteudo = arquivo.Texto.Conteudo;
-        NomeAcessivel = $"Código: {arquivo.Nome}";
-        LinhasComBreakpoint = pontosDeParada.LinhasDe(arquivo.Repositorio, arquivo.CaminhoRelativo);
-        AtualizarLinhaPausada();
-    }
+        if (editor.Documento is not { } documento || ambiente is null)
+        {
+            LinhasComBreakpoint = new HashSet<int>();
+            LinhaPausada = null;
+            return;
+        }
 
-    public void FecharArquivo()
-    {
-        var fechado = ArquivoAberto;
-        MostrarSemArquivo();
-        notificador.Informar(fechado is null ? MensagemSemArquivo : $"{fechado.Nome} fechado. {MensagemSemArquivo}");
-    }
-
-    private void MostrarSemArquivo()
-    {
-        ArquivoAberto = null;
-        Conteudo = MensagemSemArquivo;
-        NomeAcessivel = "Código, nenhum arquivo aberto";
-        LinhasComBreakpoint = new HashSet<int>();
-        LinhaPausada = null;
-        pedidoExibido = ++ultimoPedidoDeAbertura;
-    }
-
-    private void AtualizarLinhaPausada() =>
+        LinhasComBreakpoint = pontosDeParada.LinhasDe(ambiente.IdDoRepositorio, documento.CaminhoRelativo);
         LinhaPausada = pausa is { } local
-            && ArquivoAberto is { } arquivo
-            && local.Repositorio == arquivo.Repositorio
-            && local.Arquivo.Equals(arquivo.CaminhoRelativo, StringComparison.OrdinalIgnoreCase)
+            && local.Repositorio == ambiente.IdDoRepositorio
+            && MesmoArquivo(local.Arquivo, documento.CaminhoRelativo)
                 ? local.Linha
                 : null;
+    }
+
+    private static bool MesmoArquivo(string caminho, string outro) =>
+        caminho.Replace('\\', '/').Equals(outro.Replace('\\', '/'), StringComparison.OrdinalIgnoreCase);
 }

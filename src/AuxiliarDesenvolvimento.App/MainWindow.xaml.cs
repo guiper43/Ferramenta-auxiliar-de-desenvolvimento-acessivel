@@ -20,6 +20,9 @@ public partial class MainWindow : Window
         viewModel.FocoNaListaSolicitado += (_, item) => FocarNaLista(item);
         viewModel.AmbienteAberto += (_, _) => FocarNaAbaBuild();
         viewModel.Codigo.PosicaoSolicitada += (_, posicao) => PosicionarNoCodigo(posicao);
+        PainelDeCodigo.Conectar(viewModel.Codigo);
+        PainelDeCodigo.AtalhoGlobalAcionado += (_, atalho) => TratarAtalhoDoEditor(atalho);
+        PainelDeCodigo.FocoNoEditorSolicitado += (_, _) => ExibirCodigo(PainelDeCodigo.FocarEditor);
         ListaDaPilha.GotKeyboardFocus += (_, e) => FocarItemDaPilha(e);
         ArvoreDeVariaveis.GotKeyboardFocus += (_, e) => FocarPrimeiraVariavel(e);
         BotaoCancelarBuild.IsVisibleChanged += (_, _) => DevolverFocoAoOcultar(BotaoCancelarBuild, CampoSituacaoDoBuild);
@@ -126,72 +129,111 @@ public partial class MainWindow : Window
 
     private void AoPressionarTecla(object sender, KeyEventArgs e)
     {
+        PainelDeCodigo.CancelarFocoAposAbertura();
+        var tecla = e.Key == Key.System ? e.SystemKey : e.Key;
+        if (TratarAtalho(Keyboard.Modifiers, tecla, e.IsRepeat))
+        {
+            e.Handled = true;
+        }
+    }
+
+    private void TratarAtalhoDoEditor(string atalho)
+    {
+        if (atalho is "Ctrl+Tab" or "Ctrl+Shift+Tab")
+        {
+            TrocarDeAba(atalho == "Ctrl+Tab" ? 1 : -1);
+            return;
+        }
+
+        (ModifierKeys Modificadores, Key Tecla)? combinacao = atalho switch
+        {
+            "Ctrl+P" => (ModifierKeys.Control, Key.P),
+            "Ctrl+J" => (ModifierKeys.Control, Key.J),
+            "Ctrl+Shift+W" => (ModifierKeys.Control | ModifierKeys.Shift, Key.W),
+            "Ctrl+Shift+E" => (ModifierKeys.Control | ModifierKeys.Shift, Key.E),
+            "Alt+1" => (ModifierKeys.Alt, Key.D1),
+            "F5" => (ModifierKeys.None, Key.F5),
+            "Shift+F5" => (ModifierKeys.Shift, Key.F5),
+            "F6" => (ModifierKeys.None, Key.F6),
+            "F10" => (ModifierKeys.None, Key.F10),
+            "F11" => (ModifierKeys.None, Key.F11),
+            "Shift+F11" => (ModifierKeys.Shift, Key.F11),
+            _ => null,
+        };
+
+        if (combinacao is { } valor)
+        {
+            TratarAtalho(valor.Modificadores, valor.Tecla, repeticao: false);
+        }
+    }
+
+    private void TrocarDeAba(int direcao)
+    {
+        var total = Abas.Items.Count;
+        Abas.SelectedIndex = (Abas.SelectedIndex + direcao + total) % total;
+        if (Abas.SelectedItem is TabItem aba)
+        {
+            Dispatcher.BeginInvoke(DispatcherPriority.Input, () => aba.Focus());
+        }
+    }
+
+    private bool TratarAtalho(ModifierKeys modificadores, Key tecla, bool repeticao)
+    {
         if (!ViewModel.TemRepositorioAberto)
         {
-            return;
+            return false;
         }
 
-        if (Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && e.Key == Key.W)
+        if (modificadores == (ModifierKeys.Control | ModifierKeys.Shift) && tecla == Key.W)
         {
             _ = FecharRepositorioAsync();
-            e.Handled = true;
-            return;
+            return true;
         }
 
-        if (Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && e.Key == Key.E)
+        if (modificadores == (ModifierKeys.Control | ModifierKeys.Shift) && tecla == Key.E)
         {
-            if (!e.IsRepeat && !ViewModel.Codigo.EditarEmJanelaSeparadaCommand.IsRunning)
-            {
-                ViewModel.Codigo.EditarEmJanelaSeparadaCommand.Execute(null);
-            }
-
-            e.Handled = true;
-            return;
+            ExibirCodigo(PainelDeCodigo.FocarEditor);
+            return true;
         }
 
-        if (Keyboard.Modifiers == ModifierKeys.Alt && e.Key == Key.System && e.SystemKey == Key.D1)
+        if (modificadores == ModifierKeys.Alt && tecla == Key.D1)
         {
-            if (!e.IsRepeat)
+            if (!repeticao)
             {
                 ExibirCodigo(() => _ = PainelDeCodigo.FocarArvoreAsync());
             }
 
-            e.Handled = true;
-            return;
+            return true;
         }
 
-        if (AtalhoDeDepuracao(e) is { } comando)
+        if (AtalhoDeDepuracao(modificadores, tecla) is { } comando)
         {
             _ = ViewModel.Depuracao.ExecutarAtalhoAsync(comando);
-            e.Handled = true;
-            return;
+            return true;
         }
 
-        if (Keyboard.Modifiers != ModifierKeys.Control)
+        if (modificadores != ModifierKeys.Control)
         {
-            return;
+            return false;
         }
 
-        switch (e.Key)
+        switch (tecla)
         {
             case Key.P:
                 BuscarArquivo();
-                break;
+                return true;
             case Key.G:
                 ExibirCodigo(PainelDeCodigo.IrParaLinha);
-                break;
+                return true;
             default:
-                return;
+                return false;
         }
-
-        e.Handled = true;
     }
 
-    private Func<DepuracaoViewModel, IAsyncRelayCommand>? AtalhoDeDepuracao(KeyEventArgs e)
+    private Func<DepuracaoViewModel, IAsyncRelayCommand>? AtalhoDeDepuracao(ModifierKeys modificadores, Key tecla)
     {
-        var tecla = e.Key == Key.System ? e.SystemKey : e.Key;
         var desconectada = ViewModel.Depuracao.ConectarCommand.CanExecute(null);
-        return (Keyboard.Modifiers, tecla) switch
+        return (modificadores, tecla) switch
         {
             (ModifierKeys.None, Key.F5) => depuracao => desconectada ? depuracao.ConectarCommand : depuracao.ContinuarCommand,
             (ModifierKeys.Shift, Key.F5) => depuracao => depuracao.DesconectarCommand,

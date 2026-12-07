@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 using System.Windows;
 using AuxiliarDesenvolvimento.Aplicacao;
 using AuxiliarDesenvolvimento.Aplicacao.Codigo;
@@ -64,15 +64,13 @@ public partial class App : Application
         colecao.AddSingleton<ExecucoesViewModel>();
         colecao.AddSingleton<IArquivoDeTexto, ArquivoDeTextoNoDisco>();
         colecao.AddSingleton<EdicaoDeArquivos>();
-        colecao.AddTransient(provedor => new EditorDeArquivoViewModel(
+        colecao.AddSingleton(provedor => new EditorDeArquivoViewModel(
             provedor.GetRequiredService<EdicaoDeArquivos>(),
             provedor.GetRequiredService<ArquivosDeCodigo>(),
             provedor.GetRequiredService<PontosDeParada>(),
             idDoRepositorio => provedor.GetRequiredService<SessaoDeDepuracao>() is { Estado: not EstadoDaSessao.Desconectada } sessao && sessao.Repositorio?.Id == idDoRepositorio,
             provedor.GetRequiredService<IDialogos>(),
-            provedor.GetRequiredService<IAnunciador>()));
-        colecao.AddSingleton<Func<EditorDeArquivoViewModel>>(provedor => provedor.GetRequiredService<EditorDeArquivoViewModel>);
-        colecao.AddSingleton<IEditorEmJanela, EditorEmJanela>();
+            provedor.GetRequiredService<Notificador>()));
         colecao.AddSingleton<CodigoViewModel>();
         colecao.AddSingleton<DepuracaoViewModel>();
         colecao.AddSingleton<MainWindowViewModel>();

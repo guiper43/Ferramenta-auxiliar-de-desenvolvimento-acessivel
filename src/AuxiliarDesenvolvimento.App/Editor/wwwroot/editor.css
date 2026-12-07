@@ -7,3 +7,25 @@ html, body, #container {
   background-color: #ffffff;
   color: #111111;
 }
+
+.marca-breakpoint {
+  background-color: #c50f1f;
+  border-radius: 50%;
+  margin-left: 4px;
+  width: 12px !important;
+  height: 12px !important;
+  margin-top: 4px;
+}
+
+.marca-pausa {
+  background-color: #8a5a00;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+  margin-left: 4px;
+  width: 12px !important;
+  height: 12px !important;
+  margin-top: 4px;
+}
+
+.linha-pausada {
+  background-color: #fff4ce;
+}

@@ -160,15 +160,16 @@ public sealed partial class DepuracaoViewModel : ObservableObject
         }
 
         var geracao = geracaoDaPausa;
-        var falha = await AbrirLocalAsync(parada.Local, parada.Evento.Local.Linha, geracao);
+        var observacao = await AbrirLocalAsync(parada.Local, parada.Evento.Local.Linha, geracao);
         if (geracao != geracaoDaPausa)
         {
             return;
         }
 
-        notificador.Informar(falha is not null && parada.Local.Situacao == SituacaoDoLocal.Encontrado
-            ? falha
-            : SessaoDeDepuracao.DescreverParada(parada));
+        var descricao = SessaoDeDepuracao.DescreverParada(parada);
+        notificador.Informar(observacao is null || parada.Local.Situacao != SituacaoDoLocal.Encontrado
+            ? descricao
+            : $"{descricao} {observacao}");
     }
 
     [RelayCommand]
@@ -181,13 +182,13 @@ public sealed partial class DepuracaoViewModel : ObservableObject
 
         var geracao = geracaoDaPausa;
         var local = sessao.Resolver(quadro.Quadro.Local);
-        var falha = await AbrirLocalAsync(local, quadro.Quadro.Local.Linha, geracao);
+        var observacao = await AbrirLocalAsync(local, quadro.Quadro.Local.Linha, geracao);
         if (geracao != geracaoDaPausa)
         {
             return;
         }
 
-        notificador.Informar(falha ?? $"{quadro.Descricao}.");
+        notificador.Informar(observacao is null ? $"{quadro.Descricao}." : $"{quadro.Descricao}. {observacao}");
     }
 
     public Task EncerrarAsync() => sessao.EncerrarAsync();
@@ -385,7 +386,7 @@ public sealed partial class DepuracaoViewModel : ObservableObject
         }
 
         var aberto = await codigo.AbrirNaLinhaAsync(repositorio, local.Arquivo!, linha, () => geracao == geracaoDaPausa);
-        return aberto.Sucesso ? null : aberto.Mensagem;
+        return string.IsNullOrEmpty(aberto.Mensagem) ? null : aberto.Mensagem;
     }
 
     private void AoReceberAviso(string aviso)

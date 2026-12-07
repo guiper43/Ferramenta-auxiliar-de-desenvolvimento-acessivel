@@ -18,6 +18,8 @@
   let instrucaoDeSugestaoPendente = true;
   let ultimaSugestaoAnunciada = '';
   let temporizadorDeSugestao = null;
+  let marcasDoHost = { linhas: [], linhaPausada: null };
+  let decoracoesDasMarcas = null;
 
   function enviarParaHost(payload) {
     if (window.chrome && window.chrome.webview) {
@@ -245,6 +247,8 @@
       if (modeloAnterior) {
         modeloAnterior.dispose();
       }
+      decoracoesDasMarcas = null;
+      aplicarMarcas();
       editor.setPosition({ lineNumber: 1, column: 1 });
       editor.revealLine(1);
     } finally {
@@ -321,19 +325,75 @@
     }
   }
 
-  function marcarSalvo(mensagem) {
-    if (mensagem.idDocumento === idDocumentoAtual && typeof mensagem.versao === 'number') {
-      versaoInicialId = mensagem.versao;
+  function aplicarMarcas() {
+    const model = editor ? editor.getModel() : null;
+    if (!model) {
+      return;
+    }
+    const total = model.getLineCount();
+    const decoracoes = [];
+    const textoSalvo = model.getAlternativeVersionId() === versaoInicialId;
+    const linhasVisiveis = textoSalvo ? marcasDoHost.linhas : [];
+    linhasVisiveis.forEach(function (linha) {
+      if (linha >= 1 && linha <= total) {
+        decoracoes.push({
+          range: new monaco.Range(linha, 1, linha, 1),
+          options: { isWholeLine: true, glyphMarginClassName: 'marca-breakpoint' }
+        });
+      }
+    });
+    const pausada = marcasDoHost.linhaPausada;
+    if (textoSalvo && typeof pausada === 'number' && pausada >= 1 && pausada <= total) {
+      decoracoes.push({
+        range: new monaco.Range(pausada, 1, pausada, 1),
+        options: { isWholeLine: true, className: 'linha-pausada', glyphMarginClassName: 'marca-pausa' }
+      });
+    }
+    if (decoracoesDasMarcas) {
+      decoracoesDasMarcas.set(decoracoes);
+    } else {
+      decoracoesDasMarcas = editor.createDecorationsCollection(decoracoes);
     }
   }
 
-  const atalhosDeDepuracao = [
-    { tecla: 'F5', shift: false, nome: 'F5' },
-    { tecla: 'F5', shift: true, nome: 'Shift+F5' },
-    { tecla: 'F6', shift: false, nome: 'F6' },
-    { tecla: 'F10', shift: false, nome: 'F10' },
-    { tecla: 'F11', shift: false, nome: 'F11' },
-    { tecla: 'F11', shift: true, nome: 'Shift+F11' }
+  function definirMarcas(mensagem) {
+    marcasDoHost = {
+      linhas: Array.isArray(mensagem.linhas) ? mensagem.linhas.filter(function (linha) { return typeof linha === 'number'; }) : [],
+      linhaPausada: typeof mensagem.linha === 'number' ? mensagem.linha : null
+    };
+    aplicarMarcas();
+  }
+
+  function marcarSalvo(mensagem) {
+    if (mensagem.idDocumento === idDocumentoAtual && typeof mensagem.versao === 'number') {
+      versaoInicialId = mensagem.versao;
+      aplicarMarcas();
+    }
+  }
+
+  function atalho(nome, tecla, ctrl, shift, alt) {
+    return { nome: nome, tecla: tecla, ctrl: ctrl, shift: shift, alt: alt };
+  }
+
+  const atalhosReservados = [
+    atalho('Ctrl+S', 'KeyS', true, false, false),
+    atalho('Ctrl+P', 'KeyP', true, false, false),
+    atalho('Ctrl+G', 'KeyG', true, false, false),
+    atalho('Ctrl+L', 'KeyL', true, false, false),
+    atalho('Ctrl+J', 'KeyJ', true, false, false),
+    atalho('Ctrl+F4', 'F4', true, false, false),
+    atalho('Ctrl+Shift+W', 'KeyW', true, true, false),
+    atalho('Ctrl+Shift+E', 'KeyE', true, true, false),
+    atalho('Alt+1', 'Digit1', false, false, true),
+    atalho('Ctrl+Tab', 'Tab', true, false, false),
+    atalho('Ctrl+Shift+Tab', 'Tab', true, true, false),
+    atalho('F5', 'F5', false, false, false),
+    atalho('Shift+F5', 'F5', false, true, false),
+    atalho('F6', 'F6', false, false, false),
+    atalho('F9', 'F9', false, false, false),
+    atalho('F10', 'F10', false, false, false),
+    atalho('F11', 'F11', false, false, false),
+    atalho('Shift+F11', 'F11', false, true, false)
   ];
 
   function executarAcao(acao) {
@@ -376,11 +436,19 @@
       case 'irParaLinha':
         if (editor && typeof mensagem.linha === 'number') {
           const model = editor.getModel();
+          if (typeof mensagem.idDocumento === 'string') {
+            const versaoEsperada = typeof mensagem.versao === 'number' ? mensagem.versao : versaoInicialId;
+            if (!model || mensagem.idDocumento !== idDocumentoAtual || model.getAlternativeVersionId() !== versaoEsperada) {
+              break;
+            }
+          }
           const maximo = model ? model.getLineCount() : 1;
           const alvo = Math.max(1, Math.min(mensagem.linha, maximo));
           editor.setPosition({ lineNumber: alvo, column: 1 });
           editor.revealLineInCenter(alvo);
-          editor.focus();
+          if (mensagem.focar !== false) {
+            editor.focus();
+          }
           notificarPosicao();
         }
         break;
@@ -407,6 +475,9 @@
       case 'marcarSalvo':
         marcarSalvo(mensagem);
         break;
+      case 'definirMarcas':
+        definirMarcas(mensagem);
+        break;
       case 'bloquearEdicao':
         aplicarBloqueio(mensagem.somenteLeitura === true);
         break;
@@ -431,6 +502,7 @@
       fontSize: 16,
       wordWrap: 'off',
       minimap: { enabled: false },
+      glyphMargin: true,
       tabFocusMode: true,
       renderWhitespace: 'selection',
       detectIndentation: false,
@@ -445,6 +517,7 @@
         return;
       }
       medirEdicaoAteOProximoQuadro();
+      aplicarMarcas();
       if (temporizadorAlteracao !== null) {
         clearTimeout(temporizadorAlteracao);
       }
@@ -481,67 +554,29 @@
         return;
       }
 
-      if (ctrl && !eventoTecla.shiftKey && eventoTecla.keyCode === monaco.KeyCode.KeyS) {
+      const reservado = atalhosReservados.find(function (atalho) {
+        return eventoTecla.keyCode === monaco.KeyCode[atalho.tecla]
+          && eventoTecla.ctrlKey === atalho.ctrl
+          && eventoTecla.shiftKey === atalho.shift
+          && eventoTecla.altKey === atalho.alt
+          && !eventoTecla.metaKey;
+      });
+      if (reservado) {
         eventoTecla.preventDefault();
         eventoTecla.stopPropagation();
-        enviarParaHost({ tipo: 'atalhoReservado', atalho: 'Ctrl+S' });
-        return;
-      }
-
-      if (ctrl && !eventoTecla.shiftKey && eventoTecla.keyCode === monaco.KeyCode.KeyP) {
-        eventoTecla.preventDefault();
-        eventoTecla.stopPropagation();
-        enviarParaHost({ tipo: 'atalhoReservado', atalho: 'Ctrl+P' });
-        return;
-      }
-
-      if (ctrl && !eventoTecla.shiftKey && eventoTecla.keyCode === monaco.KeyCode.KeyG) {
-        eventoTecla.preventDefault();
-        eventoTecla.stopPropagation();
-        enviarParaHost({ tipo: 'atalhoReservado', atalho: 'Ctrl+G' });
-        return;
-      }
-
-      if (ctrl && !eventoTecla.shiftKey && eventoTecla.keyCode === monaco.KeyCode.KeyL) {
-        eventoTecla.preventDefault();
-        eventoTecla.stopPropagation();
-        enviarParaHost({ tipo: 'atalhoReservado', atalho: 'Ctrl+L' });
-        return;
-      }
-
-      if (ctrl && !eventoTecla.shiftKey && eventoTecla.keyCode === monaco.KeyCode.KeyJ) {
-        eventoTecla.preventDefault();
-        eventoTecla.stopPropagation();
-        enviarParaHost({ tipo: 'atalhoReservado', atalho: 'Ctrl+J' });
-        return;
-      }
-
-      if (!eventoTecla.ctrlKey && !eventoTecla.altKey && !eventoTecla.metaKey) {
-        const reservado = atalhosDeDepuracao.find(function (atalho) {
-          return eventoTecla.keyCode === monaco.KeyCode[atalho.tecla] && eventoTecla.shiftKey === atalho.shift;
-        });
-        if (reservado) {
-          eventoTecla.preventDefault();
-          eventoTecla.stopPropagation();
-          enviarParaHost({ tipo: 'atalhoReservado', atalho: reservado.nome });
+        if (eventoTecla.browserEvent && eventoTecla.browserEvent.repeat) {
           return;
         }
-      }
-
-      if (ctrl && eventoTecla.keyCode === monaco.KeyCode.Tab) {
-        eventoTecla.preventDefault();
-        eventoTecla.stopPropagation();
-        enviarParaHost({
-          tipo: 'atalhoReservado',
-          atalho: eventoTecla.shiftKey ? 'Ctrl+Shift+Tab' : 'Ctrl+Tab'
-        });
-        return;
-      }
-
-      if (semModificadores && !eventoTecla.shiftKey && eventoTecla.keyCode === monaco.KeyCode.F9) {
-        eventoTecla.preventDefault();
-        eventoTecla.stopPropagation();
-        enviarParaHost({ tipo: 'atalhoReservado', atalho: 'F9' });
+        const mensagemDoAtalho = { tipo: 'atalhoReservado', atalho: reservado.nome };
+        if (reservado.nome === 'F9' || reservado.nome === 'Ctrl+L') {
+          const estado = obterEstadoPosicao();
+          const modelo = editor.getModel();
+          Object.assign(mensagemDoAtalho, estado, {
+            idDocumento: idDocumentoAtual,
+            versao: modelo ? modelo.getAlternativeVersionId() : null
+          });
+        }
+        enviarParaHost(mensagemDoAtalho);
       }
     });
 

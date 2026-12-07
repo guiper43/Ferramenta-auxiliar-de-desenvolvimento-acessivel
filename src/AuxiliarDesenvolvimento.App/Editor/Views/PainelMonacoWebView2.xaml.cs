@@ -19,6 +19,9 @@ public partial class PainelMonacoWebView2 : UserControl
     private bool tabMoveFoco = true;
     private string idDocumentoAtivo = string.Empty;
     private MensagemParaEditor? cargaPendente;
+    private (int Linha, Func<bool> Valida, Func<bool> Focar, (string IdDocumento, int? Versao)? VersaoDoTexto)? linhaPendente;
+    private bool edicaoBloqueada;
+    private MensagemParaEditor marcas = new("definirMarcas", Linhas: []);
     private int ultimoPedidoDeTexto;
     private readonly Dictionary<int, TaskCompletionSource<TextoDoEditor?>> pedidosDeTexto = [];
     private int ultimaLinha = 1;
@@ -63,6 +66,8 @@ public partial class PainelMonacoWebView2 : UserControl
     public int TotalDeLinhas => totalDeLinhas;
 
     public int TamanhoSelecao => tamanhoSelecao;
+
+    public PosicaoNoAtalho? PosicaoDoUltimoAtalho { get; private set; }
 
     public async Task InicializarAsync()
     {
@@ -163,8 +168,11 @@ public partial class PainelMonacoWebView2 : UserControl
         return resposta.Task;
     }
 
-    public void BloquearEdicao(bool bloqueada) =>
+    public void BloquearEdicao(bool bloqueada)
+    {
+        edicaoBloqueada = bloqueada;
         EnviarMensagem(new MensagemParaEditor("bloquearEdicao", SomenteLeitura: bloqueada));
+    }
 
     public void MarcarSalvo(string idDocumento, int versao) =>
         EnviarMensagem(new MensagemParaEditor("marcarSalvo", IdDocumento: idDocumento, Versao: versao));
@@ -184,6 +192,8 @@ public partial class PainelMonacoWebView2 : UserControl
         }
 
         cargaPendente = carga;
+        linhaPendente = null;
+        edicaoBloqueada = false;
         CancelarPedidosDeTexto();
         EnviarDocumentoAtual();
     }
@@ -243,16 +253,40 @@ public partial class PainelMonacoWebView2 : UserControl
         pedidoDeFoco++;
     }
 
-    public void IrParaLinha(int numeroLinha)
+    public void IrParaLinha(int numeroLinha, bool focar = true) =>
+        IrParaLinha(numeroLinha, () => true, () => focar);
+
+    public void IrParaLinha(int numeroLinha, Func<bool> valida, Func<bool> focar, (string IdDocumento, int? Versao)? versaoDoTexto = null)
     {
         if (!editorPronto)
         {
+            linhaPendente = (numeroLinha, valida, focar, versaoDoTexto);
             return;
         }
 
-        NavegadorEditor.Focus();
-        EnviarMensagem(new MensagemParaEditor("irParaLinha", Linha: numeroLinha));
+        EnviarLinha(numeroLinha, focar(), versaoDoTexto);
     }
+
+    private void EnviarLinha(int numeroLinha, bool focar, (string IdDocumento, int? Versao)? versaoDoTexto = null)
+    {
+        if (focar)
+        {
+            NavegadorEditor.Focus();
+        }
+
+        EnviarMensagem(new MensagemParaEditor("irParaLinha", IdDocumento: versaoDoTexto?.IdDocumento, Linha: numeroLinha, Focar: focar, Versao: versaoDoTexto?.Versao));
+    }
+
+    public void DefinirMarcas(IEnumerable<int> linhasComBreakpoint, int? linhaPausada)
+    {
+        marcas = new MensagemParaEditor("definirMarcas", Linhas: [.. linhasComBreakpoint.Order()], Linha: linhaPausada);
+        EnviarMensagem(marcas);
+    }
+
+    public bool MoverFocoParaFora(bool reverso) =>
+        NavegadorEditor.MoveFocus(new System.Windows.Input.TraversalRequest(reverso
+            ? System.Windows.Input.FocusNavigationDirection.Previous
+            : System.Windows.Input.FocusNavigationDirection.Next));
 
     public void AbrirBusca(bool comSubstituicao)
     {
@@ -387,7 +421,22 @@ public partial class PainelMonacoWebView2 : UserControl
                     EnviarMensagem(new MensagemParaEditor("definirModoTab", TabMoveFoco: tabMoveFoco));
                 }
 
+                EnviarMensagem(marcas);
                 EnviarDocumentoAtual();
+                if (edicaoBloqueada)
+                {
+                    EnviarMensagem(new MensagemParaEditor("bloquearEdicao", SomenteLeitura: true));
+                }
+
+                if (linhaPendente is { } pendente)
+                {
+                    linhaPendente = null;
+                    if (pendente.Valida())
+                    {
+                        EnviarLinha(pendente.Linha, pendente.Focar(), pendente.VersaoDoTexto);
+                    }
+                }
+
                 if (focoPendente)
                 {
                     FocarEditor();
@@ -438,6 +487,9 @@ public partial class PainelMonacoWebView2 : UserControl
             case "atalhoReservado":
                 if (!string.IsNullOrWhiteSpace(mensagem.Atalho))
                 {
+                    PosicaoDoUltimoAtalho = mensagem.Linha is { } linhaDoAtalho
+                        ? new PosicaoNoAtalho(mensagem.IdDocumento, mensagem.Versao, linhaDoAtalho, mensagem.Coluna ?? 1, mensagem.TotalLinhas ?? 1, mensagem.TextoLinha ?? string.Empty)
+                        : null;
                     AtalhoReservadoAcionado?.Invoke(this, mensagem.Atalho);
                 }
 

@@ -3,7 +3,6 @@ using System.Diagnostics;
 using AuxiliarDesenvolvimento.Aplicacao;
 using AuxiliarDesenvolvimento.Aplicacao.Execucoes;
 using AuxiliarDesenvolvimento.Aplicacao.Repositorios;
-using AuxiliarDesenvolvimento.App.Editor;
 using AuxiliarDesenvolvimento.App.Servicos;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -18,8 +17,7 @@ public sealed partial class MainWindowViewModel(
     Notificador notificador,
     ExecucoesViewModel execucoes,
     CodigoViewModel codigo,
-    DepuracaoViewModel depuracao,
-    IEditorEmJanela editorEmJanela) : ObservableObject
+    DepuracaoViewModel depuracao) : ObservableObject
 {
     private const string NomeDoAplicativo = "Ferramenta auxiliar de desenvolvimento acessível";
     private const string SiglaDoAplicativo = "FADDA";
@@ -131,7 +129,7 @@ public sealed partial class MainWindowViewModel(
                 Informar($"Fechando {item.Nome}.");
             }
 
-            if (!await editorEmJanela.FecharAsync())
+            if (!await codigo.Editor.FecharAsync())
             {
                 Informar($"Fechamento cancelado. {item.Nome} continua aberto.");
                 return false;
@@ -152,6 +150,7 @@ public sealed partial class MainWindowViewModel(
 
             if (!resultado.Sucesso)
             {
+                codigo.Editor.RetomarEdicao();
                 var depuracaoDesconectada = depuracaoAtiva && !depuracao.HaSessaoAtiva ? " A depuração não está mais ativa." : string.Empty;
                 Informar($"{item.Nome} continua aberto. {resultado.Mensagem}{depuracaoDesconectada} Tente fechar de novo.");
                 return false;

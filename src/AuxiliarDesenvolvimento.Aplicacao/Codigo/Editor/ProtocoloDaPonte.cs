@@ -16,7 +16,9 @@ public sealed record MensagemParaEditor(
     [property: JsonPropertyName("somenteLeitura")] bool? SomenteLeitura = null,
     [property: JsonPropertyName("rotulo")] string? Rotulo = null,
     [property: JsonPropertyName("pedido")] int? Pedido = null,
-    [property: JsonPropertyName("versao")] int? Versao = null);
+    [property: JsonPropertyName("versao")] int? Versao = null,
+    [property: JsonPropertyName("linhas")] IReadOnlyList<int>? Linhas = null,
+    [property: JsonPropertyName("focar")] bool? Focar = null);
 
 public sealed record MensagemDoEditor(
     [property: JsonPropertyName("tipo")] string Tipo,
@@ -75,6 +77,10 @@ public static class ProtocoloDaPonte
         "Ctrl+G",
         "Ctrl+L",
         "Ctrl+J",
+        "Ctrl+F4",
+        "Ctrl+Shift+W",
+        "Ctrl+Shift+E",
+        "Alt+1",
         "Ctrl+Tab",
         "Ctrl+Shift+Tab",
         "F5",

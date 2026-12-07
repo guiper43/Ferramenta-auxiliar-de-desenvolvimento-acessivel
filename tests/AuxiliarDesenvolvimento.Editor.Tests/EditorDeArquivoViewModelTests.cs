@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Text;
 using AuxiliarDesenvolvimento.Aplicacao;
 using AuxiliarDesenvolvimento.Aplicacao.Builds;
@@ -21,6 +21,7 @@ public sealed class EditorDeArquivoViewModelTests : IDisposable
     private readonly SuperficieSimulada superficie = new();
     private readonly DialogosSimulados dialogos = new();
     private readonly AnunciadorSimulado anunciador = new();
+    private readonly Notificador notificador;
     private readonly PontosDeParada pontosDeParada = new();
     private readonly AmbienteDoRepositorio ambiente;
     private readonly Repositorio repositorio;
@@ -33,14 +34,16 @@ public sealed class EditorDeArquivoViewModelTests : IDisposable
         File.WriteAllText(CaminhoNoDisco, "class App {}\r\n", new UTF8Encoding(false));
         repositorio = new Repositorio(Guid.NewGuid(), "servico", raiz, null, ConfiguracaoDeDebug.Padrao);
         ambiente = new AmbienteDoRepositorio(repositorio.Id);
+        notificador = new Notificador(anunciador);
         editor = new EditorDeArquivoViewModel(
             new EdicaoDeArquivos(new ArquivoDeTextoNoDisco(), new CaminhosFisicosDoWindows()),
             new ArquivosDeCodigo(new GitSimulado([Caminho]), new LeitorDeCodigoNoDisco()),
             pontosDeParada,
             _ => depuracaoAtiva,
             dialogos,
-            anunciador);
-        editor.Conectar(superficie, repositorio, ambiente);
+            notificador);
+        editor.DefinirSuperficie(superficie);
+        editor.Conectar(repositorio, ambiente);
         superficie.AoCarregar = id => editor.RegistrarCarga(id, 1);
     }
 
@@ -71,7 +74,7 @@ public sealed class EditorDeArquivoViewModelTests : IDisposable
         Assert.False(superficie.SomenteLeitura);
         Assert.Equal("Editor de código: App.java", superficie.Rotulo);
         Assert.False(editor.Documento!.Modificado);
-        Assert.Contains("App.java", editor.Titulo);
+        Assert.StartsWith("src/App.java.", editor.Estado);
     }
 
     [Fact]
@@ -85,7 +88,7 @@ public sealed class EditorDeArquivoViewModelTests : IDisposable
         Assert.Equal("class App { int x; }\r\n", File.ReadAllText(CaminhoNoDisco));
         Assert.Equal((superficie.IdCarregado, 2), superficie.UltimoSalvo);
         Assert.False(editor.Documento!.Modificado);
-        Assert.Contains("App.java", editor.UltimoStatus);
+        Assert.Contains("App.java", notificador.UltimoStatus);
     }
 
     [Fact]
@@ -111,7 +114,7 @@ public sealed class EditorDeArquivoViewModelTests : IDisposable
         await editor.SalvarAsync();
 
         Assert.Equal("class App {}\r\n", File.ReadAllText(CaminhoNoDisco));
-        Assert.Contains("Nada foi gravado", editor.UltimoStatus);
+        Assert.Contains("Nada foi gravado", notificador.UltimoStatus);
         Assert.True(editor.Documento!.Modificado);
     }
 
@@ -380,11 +383,11 @@ public sealed class EditorDeArquivoViewModelTests : IDisposable
         Digitar("class App { int a; }\r\n", 2);
 
         await editor.SalvarAsync();
-        Assert.Contains("breakpoints", editor.UltimoStatus);
+        Assert.Contains("breakpoints", notificador.UltimoStatus);
 
         Digitar("class App { int b; }\r\n", 3);
         await editor.SalvarAsync();
-        Assert.DoesNotContain("breakpoints", editor.UltimoStatus);
+        Assert.DoesNotContain("breakpoints", notificador.UltimoStatus);
     }
 
     [Fact]
@@ -396,7 +399,7 @@ public sealed class EditorDeArquivoViewModelTests : IDisposable
 
         await editor.SalvarAsync();
 
-        Assert.Contains("depuração", editor.UltimoStatus);
+        Assert.Contains("depuração", notificador.UltimoStatus);
     }
 
     [Fact]
@@ -408,7 +411,7 @@ public sealed class EditorDeArquivoViewModelTests : IDisposable
         Assert.True(superficie.SomenteLeitura);
         await editor.SalvarAsync();
 
-        Assert.Contains("somente para leitura", editor.UltimoStatus);
+        Assert.Contains("somente para leitura", notificador.UltimoStatus);
         Assert.Equal("a\r\nb\nc\r\n", File.ReadAllText(CaminhoNoDisco));
     }
 
@@ -477,21 +480,260 @@ public sealed class EditorDeArquivoViewModelTests : IDisposable
     }
 
     [Fact]
-    public void JanelaEDialogoDeEscolhaSaoCriadosComDescricoesAcessiveis()
+    public async Task FecharArquivoSemAlteracoesEsvaziaOEditor()
+    {
+        await AbrirAsync();
+
+        await editor.FecharArquivoAsync();
+
+        Assert.Null(editor.Documento);
+        Assert.Equal(EditorDeArquivoViewModel.SemArquivo, superficie.MensagemSemArquivo);
+        Assert.StartsWith("App.java fechado.", notificador.UltimoStatus);
+        Assert.Empty(dialogos.Perguntas);
+    }
+
+    [Fact]
+    public async Task FecharArquivoComAlteracoesCanceladoMantemOTexto()
+    {
+        await AbrirAsync();
+        Digitar("class App { int x; }\r\n", 2);
+        dialogos.Escolhas.Enqueue(2);
+
+        await editor.FecharArquivoAsync();
+
+        Assert.Equal("App.java", editor.Documento?.Nome);
+        Assert.False(superficie.EdicaoBloqueada);
+        Assert.Equal("class App {}\r\n", File.ReadAllText(CaminhoNoDisco));
+    }
+
+    [Fact]
+    public async Task FecharArquivoComAlteracoesDescartadasEsvaziaSemGravar()
+    {
+        await AbrirAsync();
+        Digitar("class App { int x; }\r\n", 2);
+        dialogos.Escolhas.Enqueue(1);
+
+        await editor.FecharArquivoAsync();
+
+        Assert.Null(editor.Documento);
+        Assert.Equal("class App {}\r\n", File.ReadAllText(CaminhoNoDisco));
+    }
+
+    [Fact]
+    public async Task AberturaPelaDepuracaoNaoAnunciaNemPedeFoco()
+    {
+        var focos = 0;
+        editor.FocoNoEditorSolicitado += (_, _) => focos++;
+
+        var resultado = await editor.AbrirParaDepuracaoAsync(Caminho, () => true);
+
+        Assert.True(resultado.Sucesso);
+        Assert.Equal("App.java", editor.Documento?.Nome);
+        Assert.Empty(anunciador.Anuncios);
+        Assert.Equal(0, focos);
+    }
+
+    [Fact]
+    public async Task AberturaPelaDepuracaoDeArquivoInexistenteDevolveAFalha()
+    {
+        var resultado = await editor.AbrirParaDepuracaoAsync("src/Nao.java", () => true);
+
+        Assert.False(resultado.Sucesso);
+        Assert.Null(editor.Documento);
+        Assert.Empty(anunciador.Anuncios);
+    }
+
+    [Fact]
+    public async Task PausaVencidaNaoSubstituiODocumento()
+    {
+        File.WriteAllText(Path.Combine(raiz, "src", "Outro.java"), "class Outro {}\r\n");
+        await AbrirAsync();
+
+        var resultado = await editor.AbrirParaDepuracaoAsync("src/Outro.java", () => false);
+
+        Assert.False(resultado.Sucesso);
+        Assert.Equal("App.java", editor.Documento?.Nome);
+    }
+
+    [Fact]
+    public async Task PausaComDocumentoAlteradoNaoPerguntaNemSubstitui()
+    {
+        File.WriteAllText(Path.Combine(raiz, "src", "Outro.java"), "class Outro {}\r\n");
+        await AbrirAsync();
+        superficie.Texto = "alterado depois do teste inicial";
+        superficie.Versao = 5;
+
+        var resultado = await editor.AbrirParaDepuracaoAsync("src/Outro.java", () => true);
+
+        Assert.False(resultado.Sucesso);
+        Assert.Contains("alterações não salvas", resultado.Mensagem);
+        Assert.Equal("App.java", editor.Documento?.Nome);
+        Assert.Empty(dialogos.Perguntas);
+        Assert.False(superficie.EdicaoBloqueada);
+    }
+
+    [Fact]
+    public async Task PausaNoMesmoArquivoSemMudancaNaoRecarrega()
+    {
+        await AbrirAsync();
+        var idAnterior = superficie.IdCarregado;
+
+        var resultado = await editor.AbrirParaDepuracaoAsync(Caminho, () => true);
+
+        Assert.True(resultado.Sucesso);
+        Assert.Equal(idAnterior, superficie.IdCarregado);
+    }
+
+    [Fact]
+    public async Task PausaNoMesmoArquivoAlteradoForaRecarregaDoDisco()
+    {
+        await AbrirAsync();
+        var idAnterior = superficie.IdCarregado;
+        File.WriteAllText(CaminhoNoDisco, "class App { int externo; }\r\n");
+
+        var resultado = await editor.AbrirParaDepuracaoAsync(Caminho, () => true);
+
+        Assert.True(resultado.Sucesso);
+        Assert.NotEqual(idAnterior, superficie.IdCarregado);
+        Assert.Equal("class App { int externo; }\r\n", superficie.Texto);
+    }
+
+    [Fact]
+    public async Task BuscaDescartadaQuandoORepositorioMudaDuranteAEscolha()
+    {
+        dialogos.ArquivoEscolhido = Caminho;
+        dialogos.AoEscolherArquivo = () => editor.Conectar(repositorio, new AmbienteDoRepositorio(repositorio.Id));
+
+        await editor.BuscarArquivoAsync();
+
+        Assert.Null(editor.Documento);
+        Assert.Contains("descartada", notificador.UltimoStatus);
+    }
+
+    [Fact]
+    public async Task TextoSalvoSoNaVersaoSalvaDoDocumentoAtivo()
+    {
+        await AbrirAsync();
+        var id = superficie.IdCarregado;
+
+        Assert.True(editor.TextoSalvoNaVersao(id, 1));
+        Assert.False(editor.TextoSalvoNaVersao(id, 2));
+        Assert.False(editor.TextoSalvoNaVersao("outro", 1));
+        Assert.False(editor.TextoSalvoNaVersao(id, null));
+    }
+
+    [Fact]
+    public async Task TotalDeLinhasRegistraAVersaoRecebida()
+    {
+        await AbrirAsync();
+        superficie.Versao = 3;
+
+        await editor.TotalDeLinhasAsync();
+
+        Assert.True(editor.Documento!.Modificado);
+    }
+
+    [Fact]
+    public async Task FecharArquivoDuranteOFechamentoDoRepositorioNaoPerguntaNemLibera()
+    {
+        await AbrirAsync();
+        Digitar("alterado", 2);
+        superficie.BloquearEdicao(true);
+        ambiente.Fechando = true;
+
+        await editor.FecharArquivoAsync();
+
+        Assert.Empty(dialogos.Perguntas);
+        Assert.True(superficie.EdicaoBloqueada);
+        Assert.Equal("App.java", editor.Documento?.Nome);
+    }
+
+    [Fact]
+    public async Task CtrlF4DescartaAAberturaEmAndamento()
+    {
+        File.WriteAllText(Path.Combine(raiz, "src", "Outro.java"), "class Outro {}");
+        var abertura = editor.AbrirAsync("src/Outro.java");
+        await editor.FecharArquivoAsync();
+
+        Assert.False(await abertura);
+        Assert.Null(editor.Documento);
+        Assert.Contains("descartada", string.Join(" ", anunciador.Anuncios));
+    }
+
+    [Fact]
+    public async Task VersaoSalvaAtualSemAlteracoesTemVersaoSoComCargaConfirmada()
+    {
+        superficie.AoCarregar = null;
+        Assert.True(await editor.AbrirAsync(Caminho));
+        Assert.Equal((superficie.IdCarregado!, (int?)null), editor.VersaoSalvaAtual());
+        editor.RegistrarCarga(superficie.IdCarregado!, 1);
+        Assert.Equal((superficie.IdCarregado!, (int?)1), editor.VersaoSalvaAtual());
+
+        Digitar("alterado", 2);
+
+        Assert.Null(editor.VersaoSalvaAtual());
+    }
+
+    [Fact]
+    public async Task CtrlF4DuranteAConferenciaDoArquivoAtualDescartaAAbertura()
+    {
+        File.WriteAllText(Path.Combine(raiz, "src", "Outro.java"), "class Outro {}");
+        await AbrirAsync();
+        var conferencia = new TaskCompletionSource<TextoDoEditor?>();
+        superficie.RespostaPendente = conferencia;
+
+        var abertura = editor.AbrirAsync("src/Outro.java");
+        for (var tentativa = 0; tentativa < 500 && !superficie.EdicaoBloqueada; tentativa++)
+        {
+            await Task.Delay(10);
+        }
+
+        Assert.True(superficie.EdicaoBloqueada);
+        await editor.FecharArquivoAsync();
+        conferencia.SetResult(new TextoDoEditor(superficie.IdCarregado!, "alterado", 2));
+
+        Assert.False(await abertura);
+        Assert.Equal("App.java", editor.Documento?.Nome);
+        Assert.Empty(dialogos.Perguntas);
+        Assert.False(superficie.EdicaoBloqueada);
+    }
+
+    [Fact]
+    public async Task TotalDeLinhasVemDoTextoAtualDoEditor()
+    {
+        await AbrirAsync();
+        Digitar("a\r\nb\r\nc", 2);
+
+        Assert.Equal(3, await editor.TotalDeLinhasAsync());
+    }
+
+    [Fact]
+    public async Task ReconectarDepoisDeDesconectarPermiteAbrirDeNovo()
+    {
+        await AbrirAsync();
+        editor.Desconectar();
+        Assert.Null(editor.Documento);
+
+        editor.Conectar(repositorio, ambiente);
+
+        Assert.True(await editor.AbrirAsync(Caminho));
+    }
+
+    [Fact]
+    public void PainelDeCodigoEDialogoDeEscolhaSaoCriadosComDescricoesAcessiveis()
     {
         Exception? falha = null;
         var thread = new Thread(() =>
         {
             try
             {
-                var janela = new JanelaDoEditorDeArquivos(editor, dialogos);
-                var quadro = new System.Windows.Threading.DispatcherFrame();
-                System.Windows.Threading.Dispatcher.CurrentDispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, () => quadro.Continue = false);
-                System.Windows.Threading.Dispatcher.PushFrame(quadro);
-                Assert.Equal("Editor do FADDA: servico", janela.Title);
-                Assert.Null(janela.ObterTextoAsync().Result);
-                janela.Carregar("arquivo-1", "x", "java", somenteLeitura: false, "Editor de código: App.java");
-                Assert.Equal("Editor de código: App.java", System.Windows.Automation.AutomationProperties.GetName((System.Windows.DependencyObject)((System.Windows.FrameworkElement)janela.FindName("Painel")).FindName("NavegadorEditor")));
+                var painel = new AuxiliarDesenvolvimento.App.Views.PainelDeCodigo();
+                var navegador = (System.Windows.DependencyObject)((System.Windows.FrameworkElement)painel.FindName("Painel")).FindName("NavegadorEditor");
+                Assert.Equal("Código, nenhum arquivo aberto", System.Windows.Automation.AutomationProperties.GetName(navegador));
+                Assert.Null(painel.ObterTextoAsync().Result);
+                painel.Carregar("arquivo-1", "x", "java", somenteLeitura: false, "Editor de código: App.java");
+                Assert.Equal("Editor de código: App.java", System.Windows.Automation.AutomationProperties.GetName(navegador));
+                Assert.Contains("F9", System.Windows.Automation.AutomationProperties.GetHelpText(navegador));
 
                 var escolha = new DialogoDeEscolha("Alterações não salvas", "App.java tem alterações.", ["_Salvar", "_Descartar alterações", "_Cancelar"]);
                 var botoes = ((System.Windows.Controls.Panel)escolha.FindName("Opcoes")).Children.OfType<System.Windows.Controls.Button>().ToList();
@@ -539,6 +781,10 @@ public sealed class EditorDeArquivoViewModelTests : IDisposable
 
         public Action<string>? AoCarregar { get; set; }
 
+        public string? MensagemSemArquivo { get; private set; }
+
+        public void Esvaziar(string mensagem) => MensagemSemArquivo = mensagem;
+
         public void Carregar(string idDocumento, string texto, string linguagem, bool somenteLeitura, string rotulo)
         {
             IdCarregado = idDocumento;
@@ -552,7 +798,9 @@ public sealed class EditorDeArquivoViewModelTests : IDisposable
             AoCarregar?.Invoke(idDocumento);
         }
 
-        public Task<TextoDoEditor?> ObterTextoAsync() =>
+        public TaskCompletionSource<TextoDoEditor?>? RespostaPendente { get; set; }
+
+        public Task<TextoDoEditor?> ObterTextoAsync() => RespostaPendente?.Task ??
             Task.FromResult(Responde && IdCarregado is { } id ? new TextoDoEditor(id, Texto, Versao) : null);
 
         public Action? AoMarcarSalvo { get; set; }
@@ -603,7 +851,13 @@ public sealed class EditorDeArquivoViewModelTests : IDisposable
             return Confirmacoes.Dequeue();
         }
 
-        public string? EscolherArquivo(string nomeDoRepositorio, IReadOnlyList<string> arquivos) => ArquivoEscolhido;
+        public Action? AoEscolherArquivo { get; set; }
+
+        public string? EscolherArquivo(string nomeDoRepositorio, IReadOnlyList<string> arquivos)
+        {
+            AoEscolherArquivo?.Invoke();
+            return ArquivoEscolhido;
+        }
 
         public string? EscolherPasta(string titulo) => throw new NotSupportedException();
 
