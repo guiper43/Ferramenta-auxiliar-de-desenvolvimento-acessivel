@@ -42,6 +42,8 @@ public partial class PainelMonacoWebView2 : UserControl
 
     public event EventHandler<string>? AtalhoReservadoAcionado;
 
+    public event EventHandler<string>? SugestaoAnunciada;
+
     public event EventHandler<bool>? SaidaDeFocoSolicitada;
 
     public event EventHandler<string>? MensagemDeStatus;
@@ -437,6 +439,22 @@ public partial class PainelMonacoWebView2 : UserControl
                 if (!string.IsNullOrWhiteSpace(mensagem.Atalho))
                 {
                     AtalhoReservadoAcionado?.Invoke(this, mensagem.Atalho);
+                }
+
+                break;
+
+            case "sugestaoFocada":
+                if (mensagem.Texto is { } textoFocado && mensagem.Posicao is { } posicao && mensagem.Total is { } total)
+                {
+                    SugestaoAnunciada?.Invoke(this, AnuncioDeSugestao.DescreverFocada(textoFocado, mensagem.Detalhe, posicao, total, mensagem.ComInstrucao == true));
+                }
+
+                break;
+
+            case "sugestaoAceita":
+                if (mensagem.Texto is { } textoAceito)
+                {
+                    SugestaoAnunciada?.Invoke(this, AnuncioDeSugestao.DescreverAceita(textoAceito));
                 }
 
                 break;

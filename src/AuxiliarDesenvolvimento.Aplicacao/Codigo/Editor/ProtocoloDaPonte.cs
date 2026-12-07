@@ -36,7 +36,11 @@ public sealed record MensagemDoEditor(
     [property: JsonPropertyName("duracaoMs")] double? DuracaoMs = null,
     [property: JsonPropertyName("versaoMonaco")] string? VersaoMonaco = null,
     [property: JsonPropertyName("pedido")] int? Pedido = null,
-    [property: JsonPropertyName("versao")] int? Versao = null);
+    [property: JsonPropertyName("versao")] int? Versao = null,
+    [property: JsonPropertyName("detalhe")] string? Detalhe = null,
+    [property: JsonPropertyName("posicao")] int? Posicao = null,
+    [property: JsonPropertyName("total")] int? Total = null,
+    [property: JsonPropertyName("comInstrucao")] bool? ComInstrucao = null);
 
 public sealed record ResultadoValidacaoMensagem(
     bool Valida,
@@ -60,6 +64,8 @@ public static class ProtocoloDaPonte
         "saidaDeFocoSolicitada",
         "documentoCarregado",
         "textoAtual",
+        "sugestaoFocada",
+        "sugestaoAceita",
     };
 
     private static readonly HashSet<string> AtalhosPermitidos = new(StringComparer.Ordinal)
@@ -145,6 +151,17 @@ public static class ProtocoloDaPonte
             return new ResultadoValidacaoMensagem(false, null, "Resposta de texto sem pedido ou sem texto.");
         }
 
+        if (mensagem.Tipo is "sugestaoFocada" or "sugestaoAceita" && string.IsNullOrWhiteSpace(mensagem.Texto))
+        {
+            return new ResultadoValidacaoMensagem(false, null, "Sugestão sem texto.");
+        }
+
+        if (string.Equals(mensagem.Tipo, "sugestaoFocada", StringComparison.Ordinal)
+            && (mensagem.Posicao is not { } posicao || mensagem.Total is not { } total || posicao < 1 || total < posicao))
+        {
+            return new ResultadoValidacaoMensagem(false, null, "Sugestão com posição inválida.");
+        }
+
         if (string.Equals(mensagem.Tipo, "atalhoReservado", StringComparison.Ordinal)
             && (string.IsNullOrWhiteSpace(mensagem.Atalho) || !AtalhosPermitidos.Contains(mensagem.Atalho)))
         {
@@ -167,7 +184,7 @@ public static class ProtocoloDaPonte
     }
 
     private static bool ExigeDocumentoAtivo(string tipo) =>
-        tipo is "conteudoAlterado" or "posicaoAlterada" or "documentoCarregado" or "textoAtual";
+        tipo is "conteudoAlterado" or "posicaoAlterada" or "documentoCarregado" or "textoAtual" or "sugestaoFocada" or "sugestaoAceita";
 
     private static bool ExigeVersao(string tipo) =>
         tipo is "conteudoAlterado" or "documentoCarregado" or "textoAtual";

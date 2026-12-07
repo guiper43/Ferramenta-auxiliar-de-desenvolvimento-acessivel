@@ -14,6 +14,10 @@
   let edicaoBloqueada = false;
   let substituicaoAntesDoBloqueio = false;
   let focoAntesDoBloqueio = null;
+  let janelaDeSugestoes = null;
+  let instrucaoDeSugestaoPendente = true;
+  let ultimaSugestaoAnunciada = '';
+  let temporizadorDeSugestao = null;
 
   function enviarParaHost(payload) {
     if (window.chrome && window.chrome.webview) {
@@ -110,6 +114,89 @@
         duracaoMs: performance.now() - inicio,
         comprimentoEmCaracteres: comprimentoDoModelo()
       });
+    });
+  }
+
+  function rotuloDaSugestao(item) {
+    const rotulo = item && item.completion ? item.completion.label : '';
+    if (typeof rotulo === 'string') {
+      return rotulo;
+    }
+    return rotulo && typeof rotulo.label === 'string' ? rotulo.label : '';
+  }
+
+  function detalheDaSugestao(item) {
+    const detalhe = item && item.completion ? item.completion.detail : '';
+    return typeof detalhe === 'string' ? detalhe : '';
+  }
+
+  function cancelarAnuncioDeSugestao() {
+    if (temporizadorDeSugestao !== null) {
+      clearTimeout(temporizadorDeSugestao);
+      temporizadorDeSugestao = null;
+    }
+  }
+
+  function sugestaoFocadaAtual() {
+    return janelaDeSugestoes ? janelaDeSugestoes.getFocusedItem() : undefined;
+  }
+
+  function anunciarSugestaoFocada(evento) {
+    cancelarAnuncioDeSugestao();
+    const rotulo = rotuloDaSugestao(evento.item);
+    const total = evento.model && evento.model.items ? evento.model.items.length : 0;
+    const posicao = evento.index + 1;
+    const chave = JSON.stringify([rotulo, detalheDaSugestao(evento.item), posicao, total]);
+    if (!rotulo || total < 1 || chave === ultimaSugestaoAnunciada || edicaoBloqueada) {
+      return;
+    }
+    const detalhe = detalheDaSugestao(evento.item);
+    const idDocumentoDaSugestao = idDocumentoAtual;
+    temporizadorDeSugestao = setTimeout(function () {
+      temporizadorDeSugestao = null;
+      const atual = sugestaoFocadaAtual();
+      if (!atual || atual.item !== evento.item || edicaoBloqueada || idDocumentoDaSugestao !== idDocumentoAtual) {
+        return;
+      }
+      ultimaSugestaoAnunciada = chave;
+      enviarParaHost({
+        tipo: 'sugestaoFocada',
+        idDocumento: idDocumentoAtual,
+        texto: rotulo,
+        detalhe: detalhe,
+        posicao: posicao,
+        total: total,
+        comInstrucao: instrucaoDeSugestaoPendente
+      });
+      instrucaoDeSugestaoPendente = false;
+    }, 150);
+  }
+
+  function fecharSugestoes() {
+    cancelarAnuncioDeSugestao();
+    if (editor) {
+      editor.trigger('host', 'hideSuggestWidget', null);
+    }
+  }
+
+  function acompanharSugestoes() {
+    const controlador = editor.getContribution('editor.contrib.suggestController');
+    if (!controlador || !controlador.widget) {
+      return;
+    }
+    janelaDeSugestoes = controlador.widget.value;
+    janelaDeSugestoes.onDidHide(function () {
+      instrucaoDeSugestaoPendente = true;
+      ultimaSugestaoAnunciada = '';
+      cancelarAnuncioDeSugestao();
+    });
+    janelaDeSugestoes.onDidFocus(anunciarSugestaoFocada);
+    controlador.onWillInsertSuggestItem(function (evento) {
+      cancelarAnuncioDeSugestao();
+      const rotulo = rotuloDaSugestao(evento.item);
+      if (rotulo) {
+        enviarParaHost({ tipo: 'sugestaoAceita', idDocumento: idDocumentoAtual, texto: rotulo });
+      }
     });
   }
 
@@ -213,6 +300,9 @@
       focoAntesDoBloqueio = substituicaoAntesDoBloqueio ? document.activeElement : null;
     }
     edicaoBloqueada = bloquear;
+    if (bloquear) {
+      fecharSugestoes();
+    }
     editor.updateOptions({ readOnly: documentoSomenteLeitura || edicaoBloqueada });
     if (!bloquear && substituicaoAntesDoBloqueio && busca && !documentoSomenteLeitura) {
       busca.change({ isReplaceRevealed: true }, false);
@@ -348,6 +438,8 @@
       tabSize: 4
     });
 
+    acompanharSugestoes();
+
     editor.onDidChangeModelContent(function () {
       if (ignorarEventoAlteracao) {
         return;
@@ -379,7 +471,7 @@
         return;
       }
 
-      if (semModificadores && tabMoveFoco && eventoTecla.keyCode === monaco.KeyCode.Tab) {
+      if (semModificadores && tabMoveFoco && !(!eventoTecla.shiftKey && sugestaoFocadaAtual()) && eventoTecla.keyCode === monaco.KeyCode.Tab) {
         eventoTecla.preventDefault();
         eventoTecla.stopPropagation();
         enviarParaHost({

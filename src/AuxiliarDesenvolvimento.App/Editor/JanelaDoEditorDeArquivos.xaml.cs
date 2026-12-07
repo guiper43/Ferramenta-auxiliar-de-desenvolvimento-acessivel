@@ -8,7 +8,7 @@ namespace AuxiliarDesenvolvimento.App.Editor;
 
 public partial class JanelaDoEditorDeArquivos : Window, ISuperficieDoEditor
 {
-    private const string AjudaDoEditor = "Ctrl+S salva. Ctrl+P abre outro arquivo. Ctrl+M alterna Tab entre mover o foco e indentar. Ctrl+F busca. Ctrl+H substitui. Ctrl+G vai para linha. Ctrl+L informa posição e estado. Alt+S volta para a barra de botões.";
+    private const string AjudaDoEditor = "Ctrl+S salva. Ctrl+P abre outro arquivo. Ctrl+Espaço mostra sugestões; Tab aceita a sugestão. Ctrl+M alterna Tab entre mover o foco e indentar. Ctrl+F busca. Ctrl+H substitui. Ctrl+G vai para linha. Ctrl+L informa posição e estado. Alt+S volta para a barra de botões.";
     private const string SomenteNaJanelaPrincipal = "Breakpoints e depuração funcionam na janela principal do FADDA. Use Alt+Tab para voltar a ela.";
     private static readonly TimeSpan PrazoDoTexto = TimeSpan.FromSeconds(10);
     private readonly EditorDeArquivoViewModel editor;
@@ -57,6 +57,7 @@ public partial class JanelaDoEditorDeArquivos : Window, ISuperficieDoEditor
         Painel.DocumentoCarregado += (_, dados) => editor.RegistrarCarga(dados.IdDocumento, dados.Versao);
         Painel.ConteudoAlterado += (_, dados) => editor.RegistrarAlteracao(dados.IdDocumento, dados.Versao);
         Painel.ModoTabAlterado += (_, _) => AnunciarModoTab();
+        Painel.SugestaoAnunciada += (_, anuncio) => editor.Informar(anuncio);
         Painel.AtalhoReservadoAcionado += (_, atalho) => Dispatcher.BeginInvoke(() => TratarAtalho(atalho));
         Painel.SaidaDeFocoSolicitada += (_, reverso) =>
         {

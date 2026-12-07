@@ -227,4 +227,28 @@ public sealed class ProtocoloDaPonteTests
 
         Assert.False(resultado.Valida);
     }
+
+    [Theory]
+    [InlineData("{\"tipo\":\"sugestaoFocada\",\"idDocumento\":\"arquivo-1\",\"texto\":\"println\",\"posicao\":1,\"total\":3}")]
+    [InlineData("{\"tipo\":\"sugestaoAceita\",\"idDocumento\":\"arquivo-1\",\"texto\":\"println\"}")]
+    public void AceitaSugestoesDoDocumentoAtivo(string payload)
+    {
+        var resultado = ProtocoloDaPonte.ValidarRecebida("https://editor.prototipo.local/index.html", payload, "arquivo-1");
+
+        Assert.True(resultado.Valida);
+    }
+
+    [Theory]
+    [InlineData("{\"tipo\":\"sugestaoFocada\",\"idDocumento\":\"arquivo-2\",\"texto\":\"println\",\"posicao\":1,\"total\":3}")]
+    [InlineData("{\"tipo\":\"sugestaoFocada\",\"idDocumento\":\"arquivo-1\",\"texto\":\"\",\"posicao\":1,\"total\":3}")]
+    [InlineData("{\"tipo\":\"sugestaoFocada\",\"idDocumento\":\"arquivo-1\",\"texto\":\"println\",\"posicao\":0,\"total\":3}")]
+    [InlineData("{\"tipo\":\"sugestaoFocada\",\"idDocumento\":\"arquivo-1\",\"texto\":\"println\",\"posicao\":4,\"total\":3}")]
+    [InlineData("{\"tipo\":\"sugestaoFocada\",\"idDocumento\":\"arquivo-1\",\"texto\":\"println\"}")]
+    [InlineData("{\"tipo\":\"sugestaoAceita\",\"idDocumento\":\"arquivo-1\"}")]
+    public void RejeitaSugestoesIncompletasOuDeOutroDocumento(string payload)
+    {
+        var resultado = ProtocoloDaPonte.ValidarRecebida("https://editor.prototipo.local/index.html", payload, "arquivo-1");
+
+        Assert.False(resultado.Valida);
+    }
 }
