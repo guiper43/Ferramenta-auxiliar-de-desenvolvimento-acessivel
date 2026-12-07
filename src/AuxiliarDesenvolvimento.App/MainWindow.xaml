@@ -117,7 +117,7 @@
             <TextBlock Grid.Row="0" Grid.Column="0" Text="{Binding RepositorioAberto.Nome}" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" />
             <Button x:Name="BotaoFecharRepositorio" Grid.Row="0" Grid.Column="1" Content="Fechar repositório" Click="AoClicarEmFecharRepositorio" Style="{StaticResource BotaoDeAcao}" Margin="12,0,0,0" AutomationProperties.HelpText="Ctrl+Shift+W. Volta à lista de repositórios." />
 
-            <TabControl x:Name="Abas" Grid.Row="1" Grid.ColumnSpan="2" Margin="0,12,0,0" AutomationProperties.Name="Funções do repositório">
+            <views:AbasDoRepositorio x:Name="Abas" Grid.Row="1" Grid.ColumnSpan="2" Margin="0,12,0,0" AutomationProperties.Name="Funções do repositório">
                 <TabItem x:Name="AbaBuild" Header="Build">
                     <Grid Style="{StaticResource ConteudoDaAba}">
                         <Grid.RowDefinitions>
@@ -270,7 +270,7 @@
                 <TabItem x:Name="AbaCodigo" Header="Código" AutomationProperties.HelpText="Alt+1 vai à árvore de arquivos. Ctrl+P busca um arquivo do repositório. Ctrl+Shift+E vai ao editor.">
                     <views:PainelDeCodigo x:Name="PainelDeCodigo" DataContext="{Binding Codigo}" Margin="12" />
                 </TabItem>
-            </TabControl>
+            </views:AbasDoRepositorio>
         </Grid>
 
         <Label Grid.Row="1" Grid.Column="0" Content="Último _status:" Target="{Binding ElementName=CampoUltimoStatus}" VerticalAlignment="Center" Margin="0,8,0,0" />
