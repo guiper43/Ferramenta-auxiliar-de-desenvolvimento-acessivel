@@ -4,6 +4,7 @@
 
 ## Integração com o Claude Code
 
+- Ao publicar uma versão para teste ou uso, aplicar a regra [Substituição de versões locais](AGENTS.md#substituição-de-versões-locais): a versão nova validada substitui a anterior, preservando os dados do usuário e evitando acúmulo de publicações. A política completa permanece em `AGENTS.md`, importado acima.
 - Use as entradas em `.claude/skills` para descobrir as skills. Cada entrada indica onde ler as instruções canônicas antes de executar a tarefa.
 - Quando uma revisão independente for delegada, forneça ao agente `.claude/agents/code-reviewer.md` o diff, a branch base e os resultados de validação disponíveis.
 

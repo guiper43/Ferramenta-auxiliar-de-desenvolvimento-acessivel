@@ -26,6 +26,13 @@
 - Se houver impedimento técnico, informe o usuário e registre a revisão como pendente no plano. Outro modelo não elimina essa pendência. Nenhum parecer substitui o aceite do usuário com NVDA.
 - Use `code-reviewer` para os critérios técnicos e a skill de coordenação para chamadas, independência, correções e escalonamento. Preserve o trabalho em andamento e identifique os pareceres.
 
+## Substituição de versões locais
+
+- Manter uma única publicação atual do FADDA para uso e testes, em destino de nome fixo. Depois que a nova versão passar pelas validações pertinentes e pelo aceite do usuário com NVDA quando houver mudança de interface, ela substitui a anterior. Não acumular pastas, executáveis ou arquivos compactados de publicações antigas por fase ou incremento.
+- Durante a validação da candidata, conservar a última versão aprovada para recuperação. Após a aprovação e a substituição bem-sucedida, remover as publicações locais anteriores que foram substituídas, incluindo cópias e pacotes temporários gerados para essa entrega. Não considerar apenas build ou testes automatizados como aceite de NVDA.
+- Antes de substituir ou remover uma publicação, identificar e preservar dados, configurações, logs e evidências de teste do usuário; conferir os caminhos absolutos e limitar a limpeza às publicações geradas do FADDA. Não apagar repositórios, worktrees, código-fonte ou arquivos externos como parte dessa regra. Se houver aplicativo em execução ou falha na atualização, preservar a versão funcional e informar o impedimento.
+- Registrar a versão atual e os resultados das validações nos documentos existentes, mantendo o histórico em Git e na documentação, sem depender de pastas antigas de executáveis. Não manter backups permanentes de publicações substituídas, salvo solicitação explícita do usuário.
+
 ## Skills compartilhadas
 
 - As skills canônicas ficam em `.agents/skills`: `code-reviewer`, `desktop-accessible-ui`, `sdd`, `novidades` e `revisao-multi-ia`. Leia a skill correspondente quando a tarefa se enquadrar na descrição.
