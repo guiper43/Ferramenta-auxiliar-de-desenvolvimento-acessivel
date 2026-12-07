@@ -15,6 +15,7 @@ import com.sun.jdi.event.EventSet;
 import com.sun.jdi.event.StepEvent;
 import com.sun.jdi.event.VMDeathEvent;
 import com.sun.jdi.event.VMDisconnectEvent;
+import com.sun.jdi.event.VMStartEvent;
 import com.sun.jdi.request.BreakpointRequest;
 import com.sun.jdi.request.EventRequest;
 import com.sun.jdi.request.EventRequestManager;
@@ -47,6 +48,8 @@ final class Sessao {
     private VirtualMachine maquina;
     private Pausa pausa;
     private StepRequest passoAtivo;
+    private EventSet inicioRetido;
+    private boolean inicioLiberado;
     private boolean encerrada;
 
     Sessao(Canal canal) {
@@ -96,6 +99,7 @@ final class Sessao {
             case "conectar" -> conectar(comando);
             case "definirBreakpoint" -> pontosDeParada.definir(comando.texto("arquivo"), comando.inteiro("linha"), id);
             case "removerBreakpoint" -> pontosDeParada.remover(comando.texto("arquivo"), comando.inteiro("linha"), id);
+            case "liberarInicio" -> liberarInicio(id);
             case "continuar" -> retomar(exigirPausa(), "continuar", id);
             case "pausar" -> pausar(id);
             case "passarPor" -> passo(StepRequest.STEP_OVER, id);
@@ -182,7 +186,10 @@ final class Sessao {
     private synchronized void tratarEventos(EventSet eventos) {
         Pausa nova = null;
         for (Event evento : eventos) {
-            if (evento instanceof ClassPrepareEvent preparacao) {
+            if (evento instanceof VMStartEvent && !inicioLiberado) {
+                inicioRetido = eventos;
+                return;
+            } else if (evento instanceof ClassPrepareEvent preparacao) {
                 pontosDeParada.classePreparada(preparacao.referenceType());
             } else if (evento instanceof BreakpointEvent parada && !foiRemovido((BreakpointRequest) parada.request())) {
                 nova = new Pausa(parada.thread(), eventos, "breakpoint", (BreakpointRequest) parada.request());
@@ -207,6 +214,19 @@ final class Sessao {
         } else {
             pausasEmEspera.add(nova);
         }
+    }
+
+    private void liberarInicio(String id) {
+        if (maquina == null) {
+            throw new ComandoInvalidoException("A sessão não está conectada.");
+        }
+        inicioLiberado = true;
+        if (inicioRetido != null) {
+            EventSet retido = inicioRetido;
+            inicioRetido = null;
+            retido.resume();
+        }
+        canal.enviar(new Mensagem("inicioLiberado").com("id", id));
     }
 
     private Pausa exigirPausa() {
@@ -356,6 +376,7 @@ final class Sessao {
 
     private void descartarMaquina() {
         pausa = null;
+        inicioRetido = null;
         passoAtivo = null;
         pausasEmEspera.clear();
         try {
@@ -375,6 +396,7 @@ final class Sessao {
         }
         encerrada = true;
         pausa = null;
+        inicioRetido = null;
         passoAtivo = null;
         pausasEmEspera.clear();
         canal.enviar(new Mensagem("desconectado").com("motivo", motivo));

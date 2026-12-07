@@ -20,6 +20,9 @@ public sealed partial class DepuracaoViewModel : ObservableObject
     private readonly Notificador notificador;
     private AmbienteDoRepositorio? ambiente;
     private bool fechando;
+    private Task? conexaoAutomatica;
+    private TaskCompletionSource fimDoFechamento = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private (Guid Repositorio, int Porta)? sessaoConectada;
     private int geracaoDaPausa;
 
     [ObservableProperty]
@@ -57,9 +60,76 @@ public sealed partial class DepuracaoViewModel : ObservableObject
         }
     }
 
-    public void IniciarFechamento() => fechando = true;
+    public async Task<Resultado> ConectarParaExecucaoAsync(Guid idDoRepositorio, int porta, Func<bool> execucaoAtiva)
+    {
+        while (true)
+        {
+            if (!execucaoAtiva())
+            {
+                return Resultado.Falha("A aplicação foi parada antes de o depurador conectar.");
+            }
 
-    public void ConcluirFechamento() => fechando = false;
+            if (fechando)
+            {
+                await fimDoFechamento.Task;
+            }
+            else if (ConectarCommand.ExecutionTask is { IsCompleted: false } manual)
+            {
+                await manual.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            }
+            else if (conexaoAutomatica is { } outra)
+            {
+                await outra.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            }
+            else
+            {
+                break;
+            }
+        }
+
+        if (HaSessaoAtiva)
+        {
+            return sessaoConectada == (idDoRepositorio, porta)
+                ? Resultado.Ok("O depurador já está conectado à aplicação.")
+                : Resultado.Falha($"Já existe outra sessão de depuração conectada{(sessaoConectada is { } outra ? $" na porta {outra.Porta}" : string.Empty)}.");
+        }
+
+        if (ambiente is not { } aberto || aberto.IdDoRepositorio != idDoRepositorio || cadastro.Buscar(idDoRepositorio) is not { } repositorio)
+        {
+            return Resultado.Falha("O repositório da aplicação não está mais aberto no FADDA.");
+        }
+
+        Porta = porta.ToString(CultureInfo.InvariantCulture);
+        conexaoAutomatica = ConectarNaPortaAsync(repositorio, porta);
+        ConectarCommand.NotifyCanExecuteChanged();
+        try
+        {
+            await conexaoAutomatica;
+        }
+        finally
+        {
+            conexaoAutomatica = null;
+            ConectarCommand.NotifyCanExecuteChanged();
+        }
+
+        return HaSessaoAtiva && sessaoConectada == (idDoRepositorio, porta)
+            ? Resultado.Ok("O depurador conectou à aplicação.")
+            : Resultado.Falha($"O depurador não conectou na porta {porta}.");
+    }
+
+    public void IniciarFechamento()
+    {
+        fechando = true;
+        fimDoFechamento = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        ConectarCommand.NotifyCanExecuteChanged();
+    }
+
+    public void ConcluirFechamento()
+    {
+        fechando = false;
+        fimDoFechamento.TrySetResult();
+        ConectarCommand.NotifyCanExecuteChanged();
+    }
 
     public async Task FecharRepositorioAsync()
     {
@@ -67,6 +137,11 @@ public sealed partial class DepuracaoViewModel : ObservableObject
         if (ConectarCommand.ExecutionTask is { } conexao)
         {
             await conexao.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        }
+
+        if (conexaoAutomatica is { } automatica)
+        {
+            await automatica.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         }
     }
 
@@ -116,9 +191,15 @@ public sealed partial class DepuracaoViewModel : ObservableObject
             return;
         }
 
+        await ConectarNaPortaAsync(repositorio, numero);
+    }
+
+    private async Task ConectarNaPortaAsync(Repositorio repositorio, int numero)
+    {
         Situacao = $"Conectando a {repositorio.NomeOriginal} na porta {numero}.";
         notificador.Informar(Situacao);
         var conectado = await sessao.ConectarAsync(repositorio, numero);
+        sessaoConectada = conectado.Sucesso ? (repositorio.Id, numero) : null;
         codigo.AtualizarBreakpoints();
         if (conectado.Sucesso && sessao.Estado == EstadoDaSessao.EmExecucao)
         {
@@ -225,7 +306,7 @@ public sealed partial class DepuracaoViewModel : ObservableObject
         }
     }
 
-    private bool PodeConectar() => sessao.Estado == EstadoDaSessao.Desconectada;
+    private bool PodeConectar() => sessao.Estado == EstadoDaSessao.Desconectada && conexaoAutomatica is null && !fechando;
 
     private bool PodeDesconectar() => sessao.Estado is EstadoDaSessao.EmExecucao or EstadoDaSessao.Pausada;
 

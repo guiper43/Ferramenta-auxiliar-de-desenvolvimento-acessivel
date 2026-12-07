@@ -1,3 +1,4 @@
+using AuxiliarDesenvolvimento.Aplicacao.Aplicacoes;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using AuxiliarDesenvolvimento.Aplicacao;
@@ -99,7 +100,8 @@ public sealed class RepositorioStoreJson(string pastaDeDados, CaminhosPortateis 
             : null,
         new ConfiguracaoDeDebug(salvo.ConfiguracaoDeDebug?.Porta ?? ConfiguracaoDeDebug.Padrao.Porta),
         salvo.CaminhoDoContextPath,
-        salvo.PastaDeLogs);
+        salvo.PastaDeLogs,
+        salvo.PerfilDoSpring is { } perfil && DetectorDePerfis.NomeValido(perfil) ? perfil : null);
 
     private RepositorioNoArquivo ParaArquivo(Repositorio repositorio) => new(
         repositorio.Id,
@@ -108,7 +110,8 @@ public sealed class RepositorioStoreJson(string pastaDeDados, CaminhosPortateis 
         repositorio.FerramentaDeBuild?.ToString(),
         new ConfiguracaoDeDebugNoArquivo(repositorio.ConfiguracaoDeDebug.Porta),
         repositorio.CaminhoDoContextPath,
-        repositorio.PastaDeLogs);
+        repositorio.PastaDeLogs,
+        repositorio.PerfilDoSpring);
 
     public sealed record ArquivoDeRepositorios(
         [property: JsonRequired] int Versao,
@@ -121,7 +124,8 @@ public sealed class RepositorioStoreJson(string pastaDeDados, CaminhosPortateis 
         string? FerramentaDeBuild,
         ConfiguracaoDeDebugNoArquivo? ConfiguracaoDeDebug,
         string? CaminhoDoContextPath = null,
-        string? PastaDeLogs = null);
+        string? PastaDeLogs = null,
+        string? PerfilDoSpring = null);
 
     public sealed record ConfiguracaoDeDebugNoArquivo(int Porta);
 }

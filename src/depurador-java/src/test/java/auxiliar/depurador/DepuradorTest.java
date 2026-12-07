@@ -25,6 +25,7 @@ class DepuradorTest {
     private static final String TARDIA = "servico/src/main/java/br/exemplo/Tardia.java";
     private static final String UTIL_DO_OUTRO_PACOTE = "servico/src/main/java/br/exemplo/outro/Util.java";
     private static final String TRABALHADOR = "servico/src/main/java/br/exemplo/Trabalhador.java";
+    private static final int LINHA_DA_PRIMEIRA_INSTRUCAO = 9;
     private static final int LINHA_DA_CHAMADA_AO_CALCULO = 16;
     private static final int LINHA_DA_BASE = 30;
     private static final int LINHA_EM_BRANCO_NO_CALCULO = 31;
@@ -181,6 +182,22 @@ class DepuradorTest {
 
         cliente.enviar("definirBreakpoint", "id", "n4", "arquivo", "A.java", "linha", 3);
         assertEquals("n4", cliente.esperar("breakpointPendente").get("id").getAsString());
+    }
+
+    @Test
+    void seguraOInicioSuspensoAteOsBreakpointsSeremEnviados() throws Exception {
+        aplicacao = AplicacaoDeExemplo.iniciar(pasta, "-g", true);
+        cliente = new ClienteDeTeste();
+        cliente.conectar(aplicacao.porta());
+        Thread.sleep(INTERVALO_ENTRE_FRAGMENTOS_MS);
+
+        cliente.enviar("definirBreakpoint", "arquivo", APLICACAO, "linha", LINHA_DA_PRIMEIRA_INSTRUCAO);
+        cliente.enviar("liberarInicio", "id", "l1");
+
+        assertEquals("l1", cliente.esperar("inicioLiberado").get("id").getAsString());
+        JsonObject local = cliente.esperar("parado").getAsJsonObject("local");
+        assertEquals(LINHA_DA_PRIMEIRA_INSTRUCAO, local.get("linha").getAsInt());
+        assertEquals("main", local.get("metodo").getAsString());
     }
 
     @Test

@@ -29,6 +29,7 @@ public partial class MainWindow : Window
         ArvoreDeVariaveis.GotKeyboardFocus += (_, e) => FocarPrimeiraVariavel(e);
         BotaoCancelarBuild.IsVisibleChanged += (_, _) => DevolverFocoAoOcultar(BotaoCancelarBuild, CampoSituacaoDoBuild);
         BotaoCancelarSincronizacao.IsVisibleChanged += (_, _) => DevolverFocoAoOcultar(BotaoCancelarSincronizacao, CampoSituacaoDaSincronizacao);
+        BotaoPararAplicacao.IsVisibleChanged += (_, _) => DevolverFocoAoOcultar(BotaoPararAplicacao, CampoSituacaoDaAplicacao);
         Loaded += async (_, _) => await viewModel.CarregarCommand.ExecuteAsync(null);
         Closing += AoFechar;
     }
@@ -155,6 +156,9 @@ public partial class MainWindow : Window
             "Ctrl+Shift+E" => (ModifierKeys.Control | ModifierKeys.Shift, Key.E),
             "Alt+1" => (ModifierKeys.Alt, Key.D1),
             "F5" => (ModifierKeys.None, Key.F5),
+            "Shift+F9" => (ModifierKeys.Shift, Key.F9),
+            "Shift+F10" => (ModifierKeys.Shift, Key.F10),
+            "Ctrl+F2" => (ModifierKeys.Control, Key.F2),
             "Shift+F5" => (ModifierKeys.Shift, Key.F5),
             "F6" => (ModifierKeys.None, Key.F6),
             "F10" => (ModifierKeys.None, Key.F10),
@@ -208,6 +212,16 @@ public partial class MainWindow : Window
             return true;
         }
 
+        if (AtalhoDaAplicacao(modificadores, tecla) is { } acao)
+        {
+            if (!repeticao)
+            {
+                acao(ViewModel.Aplicacao);
+            }
+
+            return true;
+        }
+
         if (AtalhoDeDepuracao(modificadores, tecla) is { } comando)
         {
             _ = ViewModel.Depuracao.ExecutarAtalhoAsync(comando);
@@ -231,6 +245,14 @@ public partial class MainWindow : Window
                 return false;
         }
     }
+
+    private static Action<AplicacaoViewModel>? AtalhoDaAplicacao(ModifierKeys modificadores, Key tecla) => (modificadores, tecla) switch
+    {
+        (ModifierKeys.Shift, Key.F10) => aplicacao => aplicacao.ExecutarCommand.Execute(null),
+        (ModifierKeys.Shift, Key.F9) => aplicacao => aplicacao.DepurarCommand.Execute(null),
+        (ModifierKeys.Control, Key.F2) => aplicacao => aplicacao.PararCommand.Execute(null),
+        _ => null,
+    };
 
     private Func<DepuracaoViewModel, IAsyncRelayCommand>? AtalhoDeDepuracao(ModifierKeys modificadores, Key tecla)
     {

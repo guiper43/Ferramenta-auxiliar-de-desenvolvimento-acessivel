@@ -17,7 +17,8 @@ public sealed partial class MainWindowViewModel(
     Notificador notificador,
     ExecucoesViewModel execucoes,
     CodigoViewModel codigo,
-    DepuracaoViewModel depuracao) : ObservableObject
+    DepuracaoViewModel depuracao,
+    AplicacaoViewModel aplicacao) : ObservableObject
 {
     private const string NomeDoAplicativo = "Ferramenta auxiliar de desenvolvimento acessível";
     private const string SiglaDoAplicativo = "FADDA";
@@ -56,6 +57,8 @@ public sealed partial class MainWindowViewModel(
     public CodigoViewModel Codigo => codigo;
 
     public DepuracaoViewModel Depuracao => depuracao;
+
+    public AplicacaoViewModel Aplicacao => aplicacao;
 
     [RelayCommand]
     private async Task CarregarAsync()
@@ -117,9 +120,10 @@ public sealed partial class MainWindowViewModel(
         try
         {
             var depuracaoAtiva = depuracao.HaSessaoAtiva;
+            var aplicacaoDoFadda = central.Obter(aberto.IdDoRepositorio, TipoDeExecucao.Aplicacao)?.EmExecucao == true;
             if (operacoes.Count > 0 || depuracaoAtiva)
             {
-                if (!ConfirmarFechamento(item.Nome, operacoes, depuracaoAtiva))
+                if (!ConfirmarFechamento(item.Nome, operacoes, depuracaoAtiva, aplicacaoDoFadda))
                 {
                     var falhaPendente = execucoes.ConsumirFalhasDasGravacoes() is { } falha ? $" {falha}" : string.Empty;
                     Informar($"Fechamento cancelado. {item.Nome} continua aberto.{falhaPendente}");
@@ -136,7 +140,7 @@ public sealed partial class MainWindowViewModel(
             }
 
             var inicio = Stopwatch.StartNew();
-            var encerramentoDoRestante = Task.WhenAll(depuracao.FecharRepositorioAsync(), execucoes.GravacaoDaFerramenta, execucoes.GravacaoDaPastaDeLogs, execucoes.GravacaoDoContextPath);
+            var encerramentoDoRestante = Task.WhenAll(depuracao.FecharRepositorioAsync(), aplicacao.GravacaoDoPerfil, execucoes.GravacaoDaFerramenta, execucoes.GravacaoDaPastaDeLogs, execucoes.GravacaoDoContextPath);
             var resultado = await central.CancelarEAguardarAsync(aberto.IdDoRepositorio, Restante(PrazoDoFechamento - inicio.Elapsed));
             if (resultado.Sucesso)
             {
@@ -194,10 +198,14 @@ public sealed partial class MainWindowViewModel(
         }
     }
 
-    private bool ConfirmarFechamento(string nome, IReadOnlyList<string> operacoes, bool depuracaoAtiva)
+    private bool ConfirmarFechamento(string nome, IReadOnlyList<string> operacoes, bool depuracaoAtiva, bool aplicacaoDoFadda)
     {
         var emAndamento = operacoes.Count > 0 ? $" Serão cancelados: {string.Join(" e ", operacoes)}." : string.Empty;
-        var desconexao = depuracaoAtiva ? " A depuração será desconectada; a aplicação depurada continua em execução." : string.Empty;
+        var desconexao = !depuracaoAtiva
+            ? string.Empty
+            : aplicacaoDoFadda
+                ? " A depuração será desconectada e a aplicação iniciada pelo FADDA será parada."
+                : " A depuração será desconectada; a aplicação depurada continua em execução.";
         return dialogos.Confirmar("Fechar repositório", $"{nome} tem atividades em andamento.{emAndamento}{desconexao} Fechar o repositório mesmo assim?");
     }
 
@@ -206,6 +214,7 @@ public sealed partial class MainWindowViewModel(
         execucoes.Exibir(aberto);
         codigo.Exibir(aberto);
         depuracao.Exibir(aberto);
+        aplicacao.Exibir(aberto);
     }
 
     [RelayCommand]

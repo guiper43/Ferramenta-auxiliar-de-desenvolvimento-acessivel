@@ -1,3 +1,4 @@
+using AuxiliarDesenvolvimento.Aplicacao.Aplicacoes;
 using AuxiliarDesenvolvimento.Aplicacao.Builds;
 using AuxiliarDesenvolvimento.Aplicacao.Repositorios;
 
@@ -145,6 +146,54 @@ public sealed class CentralDeExecucoes(
         finally
         {
             Liberar(repositorio.Id, TipoDeExecucao.Build, operacao);
+        }
+    }
+
+    public async Task<Resultado<Execucao>> ExecutarAplicacaoAsync(Repositorio repositorio, FerramentaDeBuild ferramenta, ModoDeExecucao modo)
+    {
+        var porta = repositorio.ConfiguracaoDeDebug.Porta;
+        var montado = ComandosDaAplicacao.Montar(ferramenta, repositorio.PerfilDoSpring, modo, porta);
+        if (!montado.Sucesso)
+        {
+            return Resultado<Execucao>.Falha(montado.Mensagem);
+        }
+
+        var comando = montado.Valor!;
+        var descricao = $"{comando.Descricao} de {repositorio.NomeOriginal}";
+        if (Reservar(repositorio, TipoDeExecucao.Aplicacao, $"preparação da {descricao}") is not { } operacao)
+        {
+            return Resultado<Execucao>.Falha(Recusa(repositorio, TipoDeExecucao.Aplicacao));
+        }
+
+        try
+        {
+            if (await git.ObterAsync(repositorio.CaminhoLocal, operacao.Token) is not { } informacoes ||
+                !Caminhos.SaoIguais(informacoes.Raiz, repositorio.CaminhoLocal))
+            {
+                return Resultado<Execucao>.Falha(PastaNaoEncontrada(repositorio));
+            }
+
+            operacao.Token.ThrowIfCancellationRequested();
+            var execucao = Registrar(repositorio, TipoDeExecucao.Aplicacao, operacao, descricao, comando.Texto);
+            if (!File.Exists(Path.Combine(repositorio.CaminhoLocal, comando.Wrapper)))
+            {
+                var motivo = $"O {comando.Wrapper} não foi encontrado na raiz de {repositorio.NomeOriginal}. A execução da aplicação usa o Maven Wrapper.";
+                Concluir(execucao, new ResumoDaExecucao(SituacaoDaExecucao.FalhaAoIniciar, motivo));
+                return Resultado<Execucao>.Falha(motivo, execucao);
+            }
+
+            return await ExecutarEConcluirAsync(
+                execucao,
+                () => buildRunner.ExecutarAsync(repositorio.CaminhoLocal, comando, execucao, execucao.TokenDeCancelamento),
+                resultado => SaidaDaAplicacao.Interpretar(repositorio.NomeOriginal, comando.Descricao, resultado, execucao.Linhas, porta));
+        }
+        catch (OperationCanceledException) when (operacao.Token.IsCancellationRequested)
+        {
+            return Resultado<Execucao>.Falha($"A {descricao} foi cancelada antes de começar.");
+        }
+        finally
+        {
+            Liberar(repositorio.Id, TipoDeExecucao.Aplicacao, operacao);
         }
     }
 
@@ -345,9 +394,12 @@ public sealed class CentralDeExecucoes(
 
         if (operacao is null)
         {
-            return Resultado.Falha(tipo == TipoDeExecucao.Build
-                ? "Não há build em andamento para este repositório."
-                : "Não há sincronização em andamento para este repositório.");
+            return Resultado.Falha(tipo switch
+            {
+                TipoDeExecucao.Build => "Não há build em andamento para este repositório.",
+                TipoDeExecucao.Aplicacao => "A aplicação deste repositório não está em execução pelo FADDA.",
+                _ => "Não há sincronização em andamento para este repositório.",
+            });
         }
 
         operacao.Cancelar();
@@ -420,9 +472,12 @@ public sealed class CentralDeExecucoes(
             }
 
             var emAndamento = operacoes.GetValueOrDefault((repositorio.Id, tipo))?.Descricao;
-            return tipo == TipoDeExecucao.Build
-                ? $"Já existe um build de {repositorio.NomeOriginal} em andamento: {emAndamento}."
-                : $"A sincronização de {repositorio.NomeOriginal} já está em andamento.";
+            return tipo switch
+            {
+                TipoDeExecucao.Build => $"Já existe um build de {repositorio.NomeOriginal} em andamento: {emAndamento}.",
+                TipoDeExecucao.Aplicacao => $"A aplicação {repositorio.NomeOriginal} já está em execução: {emAndamento}. Use Ctrl+F2 para parar.",
+                _ => $"A sincronização de {repositorio.NomeOriginal} já está em andamento.",
+            };
         }
     }
 

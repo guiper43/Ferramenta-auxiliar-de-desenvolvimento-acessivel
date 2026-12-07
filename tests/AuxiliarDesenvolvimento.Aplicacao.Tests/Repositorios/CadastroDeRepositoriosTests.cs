@@ -87,6 +87,25 @@ public class CadastroDeRepositoriosTests
     }
 
     [Fact]
+    public async Task AlteraOPerfilDoSpringERecusaNomeInvalido()
+    {
+        var cadastro = await CriarAsync();
+        var repositorio = await CadastrarAsync(cadastro);
+
+        var alterado = await cadastro.AlterarPerfilDoSpringAsync(repositorio.Id, "local");
+        var recusado = await cadastro.AlterarPerfilDoSpringAsync(repositorio.Id, "a b");
+
+        Assert.Equal("seguros-auto-simulacao vai executar com o perfil local.", alterado.Mensagem);
+        Assert.False(recusado.Sucesso);
+        Assert.Equal("local", repositorioStore.Salvos.Single().PerfilDoSpring);
+
+        var padrao = await cadastro.AlterarPerfilDoSpringAsync(repositorio.Id, null);
+
+        Assert.Equal("seguros-auto-simulacao vai executar com o perfil padrão do projeto.", padrao.Mensagem);
+        Assert.Null(cadastro.Buscar(repositorio.Id)!.PerfilDoSpring);
+    }
+
+    [Fact]
     public async Task CalculaODestinoNoOneDriveDoUsuario()
     {
         var cadastro = await CriarAsync(@"C:\Users\ana\OneDrive");

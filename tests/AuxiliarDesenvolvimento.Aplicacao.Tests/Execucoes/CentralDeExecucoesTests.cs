@@ -1,3 +1,4 @@
+using AuxiliarDesenvolvimento.Aplicacao.Aplicacoes;
 using AuxiliarDesenvolvimento.Aplicacao.Builds;
 using AuxiliarDesenvolvimento.Aplicacao.Execucoes;
 using AuxiliarDesenvolvimento.Aplicacao.Repositorios;
@@ -38,6 +39,48 @@ public sealed class CentralDeExecucoesTests : IDisposable
 
     private Repositorio Repositorio(FerramentaDeBuild? ferramenta = null) =>
         new(Guid.NewGuid(), "servico", raiz, ferramenta, ConfiguracaoDeDebug.Padrao);
+
+    [Fact]
+    public async Task ExecutaAAplicacaoComOPerfilDoCadastroAtePararSemGravarLogDeBuild()
+    {
+        File.WriteAllText(Path.Combine(raiz, ComandosDeBuild.WrapperDoMaven), string.Empty);
+        var repositorio = Repositorio() with { PerfilDoSpring = "local" };
+        var tarefa = central.ExecutarAplicacaoAsync(repositorio, FerramentaDeBuild.Maven, ModoDeExecucao.Normal);
+        build.Escrever("Started ApiApplication in 3.1 seconds");
+
+        var recusada = await central.ExecutarAplicacaoAsync(repositorio, FerramentaDeBuild.Maven, ModoDeExecucao.Depuracao);
+        var emAndamento = central.EmAndamento(repositorio.Id);
+        var parada = central.Cancelar(repositorio.Id, TipoDeExecucao.Aplicacao);
+        var resultado = await tarefa;
+
+        Assert.Equal("mvnw.cmd spring-boot:run -Dspring-boot.run.profiles=local", build.UltimoComando!.Texto);
+        Assert.False(recusada.Sucesso);
+        Assert.Equal("A aplicação servico já está em execução: execução da aplicação de servico. Use Ctrl+F2 para parar.", recusada.Mensagem);
+        Assert.Equal(["execução da aplicação de servico"], emAndamento);
+        Assert.True(parada.Sucesso);
+        Assert.Equal("A aplicação servico foi parada.", resultado.Mensagem);
+        Assert.Equal(SituacaoDaExecucao.Cancelada, central.Obter(repositorio.Id, TipoDeExecucao.Aplicacao)!.Resumo.Situacao);
+        Assert.False(File.Exists(Path.Combine(raiz, LogDeBuild.UltimoNoRepositorio)));
+    }
+
+    [Fact]
+    public async Task AplicacaoSemWrapperDoMavenFalhaAoIniciar()
+    {
+        var resultado = await central.ExecutarAplicacaoAsync(Repositorio(), FerramentaDeBuild.Maven, ModoDeExecucao.Normal);
+
+        Assert.False(resultado.Sucesso);
+        Assert.Equal(0, build.Chamadas);
+        Assert.Contains("mvnw.cmd não foi encontrado", resultado.Mensagem);
+    }
+
+    [Fact]
+    public void PararSemAplicacaoEmExecucaoAvisa()
+    {
+        var parada = central.Cancelar(Guid.NewGuid(), TipoDeExecucao.Aplicacao);
+
+        Assert.False(parada.Sucesso);
+        Assert.Equal("A aplicação deste repositório não está em execução pelo FADDA.", parada.Mensagem);
+    }
 
     [Fact]
     public async Task MontaOComandoDaFerramentaInformada()

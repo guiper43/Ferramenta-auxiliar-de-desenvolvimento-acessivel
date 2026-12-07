@@ -87,6 +87,12 @@ public sealed class SessaoDeDepuracao(IFabricaDeDepurador fabrica, PontosDeParad
                 return Resultado.Falha(MotivoDaInterrupcao());
             }
 
+            await criado.LiberarInicioAsync();
+            if (geracaoDaConexao != geracao)
+            {
+                return Resultado.Falha(MotivoDaInterrupcao());
+            }
+
             if (!ReferenceEquals(depurador, criado))
             {
                 return Resultado.Falha("A aplicação encerrou a conexão de depuração logo após conectar.");

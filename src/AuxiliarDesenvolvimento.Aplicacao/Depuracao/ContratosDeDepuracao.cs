@@ -12,6 +12,8 @@ public interface IJavaDebugger : IAsyncDisposable
 
     Task RemoverBreakpointAsync(string arquivo, int linha, CancellationToken cancelamento = default);
 
+    Task LiberarInicioAsync(CancellationToken cancelamento = default);
+
     Task ContinuarAsync(CancellationToken cancelamento = default);
 
     Task PausarAsync(CancellationToken cancelamento = default);

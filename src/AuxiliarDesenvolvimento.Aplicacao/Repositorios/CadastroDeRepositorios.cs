@@ -1,3 +1,4 @@
+using AuxiliarDesenvolvimento.Aplicacao.Aplicacoes;
 using AuxiliarDesenvolvimento.Aplicacao.Builds;
 using AuxiliarDesenvolvimento.Aplicacao.Execucoes;
 
@@ -83,6 +84,30 @@ public sealed class CadastroDeRepositorios(
             var alterado = atual with { ConfiguracaoDeDebug = new ConfiguracaoDeDebug(porta) };
             await SalvarAsync([.. repositorios.Select(repositorio => repositorio.Id == id ? alterado : repositorio)], cancelamento);
             return Resultado.Ok($"{atual.NomeOriginal} vai usar a porta de debug {porta}.");
+        }, cancelamento);
+
+    public Task<Resultado> AlterarPerfilDoSpringAsync(Guid id, string? perfil, CancellationToken cancelamento = default) =>
+        ComAcessoExclusivoAsync(async () =>
+        {
+            if (perfil is not null && !DetectorDePerfis.NomeValido(perfil))
+            {
+                return Resultado.Falha($"O perfil {perfil} tem caracteres não aceitos.");
+            }
+
+            if (Buscar(id) is not { } atual)
+            {
+                return Resultado.Falha("O repositório não está mais cadastrado.");
+            }
+
+            var descricao = ComandosDaAplicacao.DescreverPerfil(perfil);
+            if (atual.PerfilDoSpring == perfil)
+            {
+                return Resultado.Ok($"{atual.NomeOriginal} já usa {descricao}.");
+            }
+
+            var alterado = atual with { PerfilDoSpring = perfil };
+            await SalvarAsync([.. repositorios.Select(repositorio => repositorio.Id == id ? alterado : repositorio)], cancelamento);
+            return Resultado.Ok($"{atual.NomeOriginal} vai executar com {descricao}.");
         }, cancelamento);
 
     public Task<bool> CarregarAsync(CancellationToken cancelamento = default) =>

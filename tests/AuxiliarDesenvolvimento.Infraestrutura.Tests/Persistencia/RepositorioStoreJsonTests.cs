@@ -23,7 +23,8 @@ public sealed class RepositorioStoreJsonTests : IDisposable
             "seguros-auto-simulacao",
             @"C:\repos\seguros-auto-simulacao",
             FerramentaDeBuild.Gradle,
-            new ConfiguracaoDeDebug(5006));
+            new ConfiguracaoDeDebug(5006),
+            PerfilDoSpring: "local");
 
         await CriarStore(aplicativo).SalvarAsync([repositorio]);
         var carregado = await CriarStore(aplicativo).CarregarAsync();

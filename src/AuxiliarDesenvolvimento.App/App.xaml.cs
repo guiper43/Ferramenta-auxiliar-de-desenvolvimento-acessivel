@@ -74,6 +74,7 @@ public partial class App : Application
             provedor.GetRequiredService<Notificador>()));
         colecao.AddSingleton<CodigoViewModel>();
         colecao.AddSingleton<DepuracaoViewModel>();
+        colecao.AddSingleton<AplicacaoViewModel>();
         colecao.AddSingleton<MainWindowViewModel>();
         colecao.AddSingleton<MainWindow>();
         return colecao;

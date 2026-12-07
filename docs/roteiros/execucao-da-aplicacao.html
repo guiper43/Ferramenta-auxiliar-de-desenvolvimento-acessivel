@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Teste da execução e depuração da aplicação</title>
+<style>
+body { font-family: Segoe UI, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+fieldset { margin: 1.5rem 0; padding: 1rem; }
+legend { font-weight: bold; }
+textarea { width: 100%; min-height: 4rem; }
+code { background: #eee; padding: 0 .2rem; }
+</style>
+</head>
+<body>
+<main>
+<h1>Teste da execução e depuração da aplicação</h1>
+<p>Versão de teste: pasta <code>artefatos\FADDA-execucao-aplicacao</code> do repositório. Feche o FADDA atual e abra o <code>FADDA.exe</code> dessa pasta. Ela traz uma cópia do seu cadastro de repositórios; o FADDA atual em <code>artefatos\FADDA</code> continua intacto até a aprovação. Para cada passo, marque o resultado e escreva o que o NVDA leu ou o que quer mudar. No fim, use Copiar resultado e cole no chat.</p>
+<p>O que mudou: a aba Build ganhou o seletor “Perfil do Spring” (Alt+S), os botões Executar aplicação (Alt+X), Depurar aplicação (Alt+D), Parar aplicação (Alt+R, visível só com a aplicação rodando), Ver saída da aplicação (Alt+V) e o campo de situação da aplicação. Os atalhos valem em qualquer aba, inclusive dentro do editor: Shift+F10 executa, Shift+F9 depura e Ctrl+F2 para. A aplicação roda pelo <code>mvnw.cmd spring-boot:run</code> do repositório. Use um repositório Maven com Spring Boot. Repositórios Gradle ainda recebem uma recusa explicada.</p>
+
+<form id="roteiro">
+<fieldset>
+<legend>Passo 1: Ver os perfis</legend>
+<p>Abra o repositório, vá à aba Build e pressione Alt+S. Esperado: a caixa lê “Padrão do projeto” (com o perfil ativo entre parênteses, se o application.properties ou .yml definir um) e os perfis encontrados em <code>src/main/resources</code>, como local, dev ou hml. Diga se faltou algum perfil que o projeto tem.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 2: Escolher o perfil</legend>
+<p>Escolha um perfil, feche e reabra o repositório (ou o FADDA). Esperado: o perfil escolhido continua selecionado e o campo de situação diz “Perfil escolhido: o perfil X”.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 3: Executar com Shift+F10</legend>
+<p>Pressione Shift+F10, de preferência com o foco no editor da aba Código. Esperado: “Iniciando a execução de nome com o perfil X”; quando o Spring informar, o perfil ativo (“Perfil ativo: X.”) e depois “Aplicação iniciada em N segundos, na porta 8080.” Confira que Shift+F10 não abriu o menu de contexto.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 4: Situação, saída e segundo Shift+F10</legend>
+<p>Com a aplicação rodando, vá à aba Build e leia o campo de situação: deve dizer “Em execução”, o perfil ativo, a porta HTTP e que Ctrl+F2 para. Pressione Alt+V para ver a saída do Maven e feche. Pressione Shift+F10 de novo: o FADDA deve avisar que a aplicação já está em execução.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 5: Parar com Ctrl+F2</legend>
+<p>Pressione Ctrl+F2 (também dentro do editor). Esperado: “Parando a aplicação nome” e depois “A aplicação nome foi parada.” Confira que a porta 8080 ficou livre, executando de novo com Shift+F10, que deve iniciar sem erro de porta em uso.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 6: Depurar com Shift+F9 e breakpoint no início</legend>
+<p>Marque com F9 um breakpoint numa linha executada na inicialização (por exemplo no main da classe da aplicação ou num construtor de serviço) e pressione Shift+F9. Esperado: “Iniciando a depuração ... O depurador conecta sozinho.”, depois a conexão do depurador e a parada no breakpoint, com o arquivo aberto na linha certa. Continue com F5. Este passo também repete o passo 9 do roteiro anterior, que falhou por falta da aplicação em modo debug.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 7: Depuração durante o uso</legend>
+<p>Com a aplicação em depuração, marque um breakpoint num controller ou serviço e faça uma requisição que passe por ele. Esperado: a pausa, F10, F11 e F5 como na depuração manual. Depois pressione Ctrl+F2: a aplicação para e a depuração é encerrada.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 8: Falha ao iniciar</legend>
+<p>Se puder, provoque uma falha: escolha um perfil sem a configuração necessária, ou execute com a porta 8080 ocupada por outra aplicação. Esperado: “A aplicação nome não iniciou:” seguido do motivo que o Spring escreveu, sem precisar abrir a saída. Diga se a mensagem ficou clara.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 9: Fechar com a aplicação rodando</legend>
+<p>Com a aplicação em execução, pressione Ctrl+Shift+W ou Alt+F4. Esperado: o diálogo de confirmação diz que a aplicação será parada. Cancelar mantém tudo; confirmar fecha e encerra a aplicação (a porta 8080 fica livre).</p>
+</fieldset>
+</form>
+<p><button type="button" id="copiar">Copiar resultado</button></p>
+<p id="situacao" role="status" aria-live="polite"></p>
+</main>
+
+<script>
+const formulario = document.getElementById('roteiro');
+formulario.querySelectorAll('fieldset').forEach((grupo, indice) => {
+  const numero = indice + 1;
+  const resultado = document.createElement('div');
+  resultado.setAttribute('role', 'radiogroup');
+  resultado.setAttribute('aria-label', `Resultado do passo ${numero}`);
+  ['Funcionou', 'Falhou', 'Não testado'].forEach((texto, posicao) => {
+    const rotulo = document.createElement('label');
+    const opcao = document.createElement('input');
+    opcao.type = 'radio';
+    opcao.name = `resultado${numero}`;
+    opcao.value = texto;
+    if (posicao === 2) opcao.checked = true;
+    rotulo.append(opcao, ` ${texto} `);
+    resultado.append(rotulo);
+  });
+  const rotuloDaObservacao = document.createElement('label');
+  rotuloDaObservacao.htmlFor = `observacao${numero}`;
+  rotuloDaObservacao.textContent = `Observação do passo ${numero}`;
+  const observacao = document.createElement('textarea');
+  observacao.id = `observacao${numero}`;
+  grupo.append(resultado, rotuloDaObservacao, observacao);
+});
+
+let copiando = false;
+
+async function copiarResultado() {
+  const linhas = ['Teste da execução e depuração da aplicação'];
+  formulario.querySelectorAll('fieldset').forEach((grupo, indice) => {
+    const numero = indice + 1;
+    const titulo = grupo.querySelector('legend').textContent;
+    const marcado = grupo.querySelector('input:checked').value;
+    const observacao = grupo.querySelector('textarea').value.trim();
+    linhas.push(`${titulo}: ${marcado}${observacao ? '. ' + observacao : ''}`);
+  });
+  const texto = linhas.join('\n');
+  const situacao = document.getElementById('situacao');
+  document.getElementById('resultado-para-copiar')?.remove();
+  try {
+    await navigator.clipboard.writeText(texto);
+    situacao.textContent = 'Resultado copiado. Cole no chat.';
+    return;
+  } catch {
+  }
+  const area = document.createElement('textarea');
+  area.id = 'resultado-para-copiar';
+  area.value = texto;
+  area.setAttribute('aria-label', 'Resultado para copiar');
+  document.getElementById('copiar').after(area);
+  area.focus();
+  area.select();
+  let copiado = false;
+  try {
+    copiado = document.execCommand('copy');
+  } catch {
+  }
+  if (copiado) {
+    area.remove();
+    document.getElementById('copiar').focus();
+    situacao.textContent = 'Resultado copiado. Cole no chat.';
+  } else {
+    situacao.textContent = 'Não foi possível copiar automaticamente. O resultado está selecionado no campo Resultado para copiar. Pressione Ctrl+C e cole no chat.';
+  }
+}
+
+document.getElementById('copiar').addEventListener('click', async () => {
+  if (copiando) return;
+  copiando = true;
+  try {
+    await copiarResultado();
+  } finally {
+    copiando = false;
+  }
+});
+</script>
+</body>
+</html>

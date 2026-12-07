@@ -4,6 +4,7 @@ public enum TipoDeExecucao
 {
     Build,
     Sincronizacao,
+    Aplicacao,
 }
 
 public enum SituacaoDaExecucao

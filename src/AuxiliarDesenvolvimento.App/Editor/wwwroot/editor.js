@@ -404,7 +404,10 @@
     atalho('F9', 'F9', false, false, false),
     atalho('F10', 'F10', false, false, false),
     atalho('F11', 'F11', false, false, false),
-    atalho('Shift+F11', 'F11', false, true, false)
+    atalho('Shift+F11', 'F11', false, true, false),
+    atalho('Shift+F9', 'F9', false, true, false),
+    atalho('Shift+F10', 'F10', false, true, false),
+    atalho('Ctrl+F2', 'F2', true, false, false)
   ];
 
   function executarAcao(acao) {

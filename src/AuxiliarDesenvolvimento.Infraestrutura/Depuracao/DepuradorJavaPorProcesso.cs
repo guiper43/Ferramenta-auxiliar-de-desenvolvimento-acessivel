@@ -77,6 +77,8 @@ public sealed class DepuradorJavaPorProcesso : IJavaDebugger
     public Task RemoverBreakpointAsync(string arquivo, int linha, CancellationToken cancelamento = default) =>
         EnviarAsync("removerBreakpoint", cancelamento, ("arquivo", arquivo), ("linha", linha));
 
+    public Task LiberarInicioAsync(CancellationToken cancelamento = default) => EnviarAsync("liberarInicio", cancelamento);
+
     public Task ContinuarAsync(CancellationToken cancelamento = default) => EnviarAsync("continuar", cancelamento);
 
     public Task PausarAsync(CancellationToken cancelamento = default) => EnviarAsync("pausar", cancelamento);

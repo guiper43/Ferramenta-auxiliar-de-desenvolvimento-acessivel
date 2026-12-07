@@ -31,11 +31,15 @@ final class AplicacaoDeExemplo implements AutoCloseable {
     }
 
     static AplicacaoDeExemplo iniciar(Path pasta, String opcaoDeDepuracao) throws IOException {
+        return iniciar(pasta, opcaoDeDepuracao, false);
+    }
+
+    static AplicacaoDeExemplo iniciar(Path pasta, String opcaoDeDepuracao, boolean suspensa) throws IOException {
         Path classes = compilar(pasta.resolve("classes"), opcaoDeDepuracao);
         Path gatilho = pasta.resolve("gatilho");
         String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
         Process processo = new ProcessBuilder(java,
-                "-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=127.0.0.1:0",
+                "-agentlib:jdwp=transport=dt_socket,server=y,suspend=" + (suspensa ? "y" : "n") + ",address=127.0.0.1:0",
                 "-cp", classes.toString(), "br.exemplo.Aplicacao", gatilho.toString())
                 .redirectErrorStream(true)
                 .start();

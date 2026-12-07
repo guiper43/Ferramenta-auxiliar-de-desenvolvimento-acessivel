@@ -131,7 +131,7 @@ public sealed class SessaoDeDepuracaoTests : IDisposable
         Assert.Contains("será enviado à aplicação ao conectar", marcado.Mensagem);
         Assert.True(conectado.Sucesso);
         Assert.Contains("1 breakpoint(s): 0 ativo(s), 1 pendente(s)", conectado.Mensagem);
-        Assert.Equal([$"definir {Servico}:8"], fabrica.Depurador.Comandos.Skip(1));
+        Assert.Equal([$"definir {Servico}:8", "liberarInicio"], fabrica.Depurador.Comandos.Skip(1));
         Assert.Equal(5005, fabrica.Depurador.Porta);
         Assert.Equal(EstadoDaSessao.EmExecucao, sessao.Estado);
         Assert.Empty(avisos);
@@ -148,7 +148,7 @@ public sealed class SessaoDeDepuracaoTests : IDisposable
 
         Assert.Equal("Breakpoint marcado na linha 8, ativo no método executar.", marcado.Mensagem);
         Assert.Equal("Breakpoint removido da linha 8.", removido.Mensagem);
-        Assert.Equal([$"definir {Servico}:8", $"remover {Servico}:8"], fabrica.Depurador.Comandos.Skip(1));
+        Assert.Equal(["liberarInicio", $"definir {Servico}:8", $"remover {Servico}:8"], fabrica.Depurador.Comandos.Skip(1));
         Assert.Equal("sem breakpoint", sessao.DescreverBreakpoint(repositorio.Id, Servico, 8));
         Assert.Empty(avisos);
     }
@@ -511,6 +511,12 @@ public sealed class SessaoDeDepuracaoTests : IDisposable
         public Task RemoverBreakpointAsync(string arquivo, int linha, CancellationToken cancelamento = default)
         {
             Comandos.Add($"remover {arquivo}:{linha}");
+            return Task.CompletedTask;
+        }
+
+        public Task LiberarInicioAsync(CancellationToken cancelamento = default)
+        {
+            Comandos.Add("liberarInicio");
             return Task.CompletedTask;
         }
 
