@@ -42,7 +42,8 @@ public sealed record MensagemDoEditor(
     [property: JsonPropertyName("detalhe")] string? Detalhe = null,
     [property: JsonPropertyName("posicao")] int? Posicao = null,
     [property: JsonPropertyName("total")] int? Total = null,
-    [property: JsonPropertyName("comInstrucao")] bool? ComInstrucao = null);
+    [property: JsonPropertyName("comInstrucao")] bool? ComInstrucao = null,
+    [property: JsonPropertyName("focado")] bool? Focado = null);
 
 public sealed record ResultadoValidacaoMensagem(
     bool Valida,
@@ -68,6 +69,7 @@ public static class ProtocoloDaPonte
         "textoAtual",
         "sugestaoFocada",
         "sugestaoAceita",
+        "focoAlterado",
     };
 
     private static readonly HashSet<string> AtalhosPermitidos = new(StringComparer.Ordinal)
@@ -166,6 +168,11 @@ public static class ProtocoloDaPonte
             && (mensagem.Posicao is not { } posicao || mensagem.Total is not { } total || posicao < 1 || total < posicao))
         {
             return new ResultadoValidacaoMensagem(false, null, "Sugestão com posição inválida.");
+        }
+
+        if (string.Equals(mensagem.Tipo, "focoAlterado", StringComparison.Ordinal) && mensagem.Focado is null)
+        {
+            return new ResultadoValidacaoMensagem(false, null, "Mudança de foco sem estado.");
         }
 
         if (string.Equals(mensagem.Tipo, "atalhoReservado", StringComparison.Ordinal)

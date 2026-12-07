@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
+using AuxiliarDesenvolvimento.App.Servicos;
 using AuxiliarDesenvolvimento.App.ViewModels;
 using CommunityToolkit.Mvvm.Input;
 
@@ -13,9 +14,10 @@ public partial class MainWindow : Window
     private bool fechandoJanela;
     private bool podeFechar;
 
-    public MainWindow(MainWindowViewModel viewModel)
+    public MainWindow(MainWindowViewModel viewModel, AnunciadorUia anunciador)
     {
         InitializeComponent();
+        anunciador.DefinirDestinoComFoco(PainelDeCodigo);
         DataContext = viewModel;
         viewModel.FocoNaListaSolicitado += (_, item) => FocarNaLista(item);
         viewModel.AmbienteAberto += (_, _) => FocarNaAbaBuild();

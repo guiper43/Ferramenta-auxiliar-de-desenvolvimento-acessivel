@@ -21,6 +21,17 @@
   let marcasDoHost = { linhas: [], linhaPausada: null };
   let decoracoesDasMarcas = null;
 
+  let anuncioAlternado = false;
+
+  function anunciar(texto) {
+    const regiao = document.getElementById('anuncios');
+    if (!regiao || typeof texto !== 'string' || !texto) {
+      return;
+    }
+    anuncioAlternado = !anuncioAlternado;
+    regiao.textContent = anuncioAlternado ? texto : texto + '\u00a0';
+  }
+
   function enviarParaHost(payload) {
     if (window.chrome && window.chrome.webview) {
       window.chrome.webview.postMessage(payload);
@@ -481,6 +492,9 @@
       case 'bloquearEdicao':
         aplicarBloqueio(mensagem.somenteLeitura === true);
         break;
+      case 'anunciar':
+        anunciar(mensagem.texto);
+        break;
       default:
         break;
     }
@@ -525,6 +539,14 @@
         temporizadorAlteracao = null;
         notificarConteudo();
       }, 60);
+    });
+
+    editor.onDidFocusEditorWidget(function () {
+      enviarParaHost({ tipo: 'focoAlterado', focado: true });
+    });
+
+    editor.onDidBlurEditorWidget(function () {
+      enviarParaHost({ tipo: 'focoAlterado', focado: false });
     });
 
     editor.onDidChangeCursorSelection(function () {

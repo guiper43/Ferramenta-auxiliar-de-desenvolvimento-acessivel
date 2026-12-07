@@ -11,6 +11,7 @@ public partial class PainelMonacoWebView2 : UserControl
 {
     private bool inicializacaoIniciada;
     private bool editorPronto;
+    private bool editorComFoco;
     private bool encerrado;
     private bool focoPendente;
     private int pedidoDeFoco;
@@ -33,6 +34,15 @@ public partial class PainelMonacoWebView2 : UserControl
     {
         InitializeComponent();
         CampoDiagnostico.Text = "Aguardando inicialização do ambiente Monaco + WebView2...";
+        NavegadorEditor.LostKeyboardFocus += AoPerderFocoDoTeclado;
+    }
+
+    private void AoPerderFocoDoTeclado(object sender, System.Windows.Input.KeyboardFocusChangedEventArgs e)
+    {
+        if (e.NewFocus is DependencyObject novoFoco && !NavegadorEditor.IsAncestorOf(novoFoco) && !ReferenceEquals(novoFoco, NavegadorEditor))
+        {
+            editorComFoco = false;
+        }
     }
 
     public event EventHandler<(string IdDocumento, bool Modificado, int ComprimentoEmCaracteres, int Versao)>? ConteudoAlterado;
@@ -348,6 +358,17 @@ public partial class PainelMonacoWebView2 : UserControl
         EnviarMensagem(cargaPendente with { TabMoveFoco = tabMoveFoco });
     }
 
+    public bool TentarAnunciar(string mensagem)
+    {
+        if (!editorPronto || !editorComFoco || NavegadorEditor.CoreWebView2 is null || Window.GetWindow(this) is not { IsActive: true })
+        {
+            return false;
+        }
+
+        EnviarMensagem(new MensagemParaEditor("anunciar", Texto: mensagem));
+        return true;
+    }
+
     private void EnviarMensagem(MensagemParaEditor mensagem)
     {
         if (!editorPronto || NavegadorEditor.CoreWebView2 is null)
@@ -509,6 +530,10 @@ public partial class PainelMonacoWebView2 : UserControl
                     SugestaoAnunciada?.Invoke(this, AnuncioDeSugestao.DescreverAceita(textoAceito));
                 }
 
+                break;
+
+            case "focoAlterado":
+                editorComFoco = mensagem.Focado == true;
                 break;
 
             case "saidaDeFocoSolicitada":

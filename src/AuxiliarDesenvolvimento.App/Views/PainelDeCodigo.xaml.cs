@@ -5,11 +5,12 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Threading;
 using AuxiliarDesenvolvimento.App.Editor;
+using AuxiliarDesenvolvimento.App.Servicos;
 using AuxiliarDesenvolvimento.App.ViewModels;
 
 namespace AuxiliarDesenvolvimento.App.Views;
 
-public partial class PainelDeCodigo : UserControl, ISuperficieDoEditor
+public partial class PainelDeCodigo : UserControl, ISuperficieDoEditor, IDestinoDeAnuncio
 {
     private const string AjudaDoEditor = "Alt+1 vai à árvore de arquivos. Ctrl+P busca arquivo. Ctrl+S salva. Ctrl+F4 fecha o arquivo. Ctrl+Espaço mostra sugestões; Tab aceita a sugestão. Ctrl+M alterna Tab entre mover o foco e indentar. Ctrl+F busca. Ctrl+H substitui. Ctrl+G vai para linha. Ctrl+L informa linha, coluna, breakpoint e estado. F9 marca ou remove breakpoint. Ctrl+Shift+W fecha o repositório.";
     private const string NomeSemArquivo = "Código, nenhum arquivo aberto";
@@ -20,6 +21,7 @@ public partial class PainelDeCodigo : UserControl, ISuperficieDoEditor
     private bool focoAposAbertura;
     private bool focoDaPosicaoVigente;
     private bool escolhendoLinha;
+    private readonly HashSet<string> anunciosDeSugestaoPendentes = new(StringComparer.Ordinal);
 
     public PainelDeCodigo()
     {
@@ -66,6 +68,9 @@ public partial class PainelDeCodigo : UserControl, ISuperficieDoEditor
     public void BloquearEdicao(bool bloqueada) => Painel.BloquearEdicao(bloqueada);
 
     public void FocarEditor() => Painel.FocarEditor();
+
+    public bool TentarAnunciar(string mensagem) =>
+        !anunciosDeSugestaoPendentes.Remove(mensagem) && Painel.TentarAnunciar(mensagem);
 
     public void CancelarFocoAposAbertura()
     {
@@ -154,7 +159,11 @@ public partial class PainelDeCodigo : UserControl, ISuperficieDoEditor
         Painel.ModoTabAlterado += (_, tabMoveFoco) => ViewModel.Editor.Informar(tabMoveFoco
             ? "Tab agora move o foco entre os controles."
             : "Tab agora insere indentação no editor. Ctrl+M volta a mover o foco.");
-        Painel.SugestaoAnunciada += (_, anuncio) => ViewModel.Editor.Informar(anuncio);
+        Painel.SugestaoAnunciada += (_, anuncio) =>
+        {
+            anunciosDeSugestaoPendentes.Add(anuncio);
+            ViewModel.Editor.Informar(anuncio);
+        };
         Painel.AtalhoReservadoAcionado += (_, atalho) =>
         {
             var posicao = Painel.PosicaoDoUltimoAtalho;

@@ -255,4 +255,24 @@ public sealed class ProtocoloDaPonteTests
 
         Assert.False(resultado.Valida);
     }
+
+    [Theory]
+    [InlineData("{\"tipo\":\"focoAlterado\",\"focado\":true}", true, true)]
+    [InlineData("{\"tipo\":\"focoAlterado\",\"focado\":false}", true, false)]
+    [InlineData("{\"tipo\":\"focoAlterado\"}", false, null)]
+    public void ValidaMudancaDeFocoDoEditor(string payload, bool valida, bool? focado)
+    {
+        var resultado = ProtocoloDaPonte.ValidarRecebida("https://editor.prototipo.local/index.html", payload, null);
+
+        Assert.Equal(valida, resultado.Valida);
+        Assert.Equal(focado, resultado.Mensagem?.Focado);
+    }
+
+    [Fact]
+    public void SerializaAnuncioParaAPagina()
+    {
+        var json = ProtocoloDaPonte.SerializarParaEditor(new MensagemParaEditor("anunciar", Texto: "Linha 3 de 10"));
+
+        Assert.Equal("{\"tipo\":\"anunciar\",\"texto\":\"Linha 3 de 10\"}", json);
+    }
 }

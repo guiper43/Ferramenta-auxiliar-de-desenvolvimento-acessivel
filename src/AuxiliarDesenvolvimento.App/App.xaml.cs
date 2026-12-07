@@ -53,7 +53,8 @@ public partial class App : Application
         colecao.AddSingleton<IBuildRunner, BuildRunnerCmd>();
         colecao.AddSingleton<IContextPathSynchronizer, ContextPathSynchronizerPowerShell>();
         colecao.AddSingleton<CentralDeExecucoes>();
-        colecao.AddSingleton<IAnunciador, AnunciadorUia>();
+        colecao.AddSingleton<AnunciadorUia>();
+        colecao.AddSingleton<IAnunciador>(provedor => provedor.GetRequiredService<AnunciadorUia>());
         colecao.AddSingleton<Notificador>();
         colecao.AddSingleton<IDialogos, DialogosWpf>();
         colecao.AddSingleton<ILeitorDeCodigo, LeitorDeCodigoNoDisco>();
