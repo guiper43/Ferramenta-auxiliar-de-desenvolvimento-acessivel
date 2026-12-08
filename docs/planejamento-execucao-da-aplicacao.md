@@ -80,13 +80,13 @@ Previsto em “Fora deste incremento”. Em 8 de dezembro de 2026, Executar (Shi
 
 ## Incremento seguinte: variáveis de ambiente
 
-Pedido do usuário em 8 de dezembro de 2026: seguir para a próxima evolução da execução. Motivação real: o `governanca-cooperativa-api` lê `${CPF_HASH_PEPPER:}` no `application.yaml` e não sobe sem essa variável, o que fez o primeiro teste falhar. O usuário não escolheu onde guardar os valores; seguiu-se a recomendação, com a alternativa registrada no passo 7 de `docs/roteiros/variaveis-de-ambiente.html`.
+Pedido do usuário em 8 de dezembro de 2026: seguir para a próxima evolução da execução. Motivação real: o `governanca-cooperativa-api` lê `${CPF_HASH_PEPPER:}` no `application.yaml` e não sobe sem essa variável, o que fez o primeiro teste falhar. No início, o usuário não escolheu onde guardar os valores; seguiu-se a recomendação, com a alternativa registrada no passo 7 de `docs/roteiros/variaveis-de-ambiente.html`. Em 8 de dezembro de 2026, depois do commit, o usuário decidiu manter as variáveis no cadastro, cifradas, e não ler um arquivo `.env` do repositório.
 
 - **Cadastro.** Cada repositório guarda uma lista de variáveis (nome e valor). Nomes aceitam letras ASCII, dígitos e `_`, sem começar por dígito, e não se repetem, sem diferença entre maiúsculas e minúsculas, como no Windows. Valores não aceitam caractere nulo.
 - **Proteção.** No `repositorios.json`, o valor fica cifrado com a proteção de dados do Windows (DPAPI) do usuário atual. O nome fica legível. Um valor que não pode ser decifrado, como na pasta copiada para outro usuário ou computador, fica marcado como indisponível: a execução recusa com mensagem que pede para informá-lo de novo.
 - **Execução.** Shift+F10 e Shift+F9 passam as variáveis no ambiente do processo do wrapper, herdadas pela JVM da aplicação, no Maven e no Gradle. Os valores não entram na linha de comando, no texto do comando nem nos anúncios. O anúncio de início diz quantas variáveis foram aplicadas.
 - **Interface.** Na aba Build, o botão Variáv_eis de ambiente (Alt+E) abre um diálogo com a lista de variáveis do repositório, os campos Nome e Valor e os botões Adicionar ou atualizar, Remover, Salvar e Cancelar. Selecionar um item preenche os campos. O valor é exibido em texto comum, para que o NVDA o leia. Uma variável com valor indisponível só muda quando se digita um novo valor ou se usa Remover; Salvar sem mexer nela a preserva. O campo Situação, somente leitura, guarda a última mensagem, e os anúncios saem depois da troca de foco.
-- **Fora deste incremento.** Argumentos extras da aplicação, importação de arquivo `.env` e variáveis aplicadas ao build e aos testes.
+- **Fora deste incremento.** Argumentos extras da aplicação e variáveis aplicadas ao build e aos testes. A leitura de `.env` foi descartada por decisão do usuário: os valores ficam só no cadastro cifrado.
 
 ### Revisão e validação
 
