@@ -78,6 +78,25 @@ function processar(mensagem) {
         }
         break;
 
+      case 'estrutura':
+      case 'contexto':
+        try {
+          if (mensagem.sincronizacao) {
+            await analisador.sincronizar(mensagem.sincronizacao);
+          }
+          const vigente = analisador.idDocumento === mensagem.idDocumento
+            && analisador.geracao === mensagem.geracao && analisador.versao === mensagem.versao;
+          self.postMessage({
+            tipo: 'resultadoEstrutura', idConsulta: mensagem.idConsulta,
+            idDocumento: mensagem.idDocumento, geracao: mensagem.geracao, versao: mensagem.versao,
+            situacao: vigente ? 'pronta' : 'desatualizado',
+            ...(vigente ? analisador.consultarEstrutura(mensagem.filtro, mensagem.offsetOrigem) : {})
+          });
+        } catch {
+          self.postMessage({ tipo: 'resultadoEstrutura', idConsulta: mensagem.idConsulta, situacao: 'indisponivel' });
+        }
+        break;
+
       case 'simbolos':
         try {
           if (mensagem.sincronizacao) {

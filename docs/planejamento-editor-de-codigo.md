@@ -413,7 +413,59 @@ Estado de J1–J5: planejado; sem implementação ou validação de NVDA nesta a
 
 ### Ordem atual
 
-Concluir a integração do editor em andamento → ajustar abertura com Ctrl+O, árvore e botão Pesquisar arquivos → revisar e validar com NVDA → iniciar C0 do chat/Copilot conforme o plano de sessões.
+Atualização em 8 de dezembro de 2026: Ctrl+O, árvore/pesquisa e Alt+Up/Down foram integrados no commit `bbeb544`; o aceite no WebView2 real e com NVDA continua pendente. Para a frente da worktree alternativa, o próximo incremento escolhido é **J1 — Estrutura acessível do arquivo Java**, detalhado abaixo. Essa escolha não amplia automaticamente o escopo da outra frente conduzida pelo Claude nem torna J2–J5 pré-requisitos do chat.
+
+#### Próxima entrega da frente alternativa: J1 — Estrutura acessível
+
+Objetivo: encontrar diretamente uma classe, construtor ou método do arquivo aberto e consultar o contexto estrutural do cursor, aproveitando a análise que já sustenta Alt+Up/Down. Não adicionar outro parser, servidor Java, serviço de IA ou instalação global.
+
+Critérios de aceite:
+
+1. Oferecer comando visível **Estrutura do arquivo**, com Ctrl+F12 proposto como atalho. Conferir conflitos WPF/Monaco e teclado/NVDA antes de fechar o atalho; a ação visível permanece acessível por teclado.
+2. Abrir uma lista pesquisável de declarações do arquivo Java atual, com nome, tipo, linha e hierarquia de tipos aninhados. Distinguir métodos sobrecarregados pela assinatura; extrair os parâmetros da árvore existente, sem regex ou resolução semântica de tipos. Não anunciar assinatura como nome de tipo resolvido.
+3. Ao abrir, colocar foco na pesquisa e selecionar a declaração que contém o cursor quando disponível. Enter navega para o identificador escolhido e devolve o foco ao código; Escape fecha e restaura a posição e seleção originais, sem alterar conteúdo ou histórico de desfazer. Percorrer os resultados não move o cursor do editor.
+4. Complementar a consulta de posição existente (Ctrl+L) com a classe e o método/construtor que contêm o cursor. Preservar linha, coluna, estado e breakpoint já informados, em um único anúncio. Fora de método, informar somente o contexto reconhecido; em análise indisponível, manter a consulta de posição funcionando.
+5. Reutilizar worker, gramática e dados da revisão atual. Resultados e comandos devem conferir documento, geração e revisão; editar, trocar ou fechar o documento invalida resultados antigos. Não criar uma segunda indexação independente do mesmo buffer.
+6. Informar busca sem resultados, linguagem não suportada, análise em andamento e recuperação parcial. O limite atual do provider de símbolos não pode ocultar métodos silenciosamente: indicar truncamento e permitir pesquisa sobre o índice completo no worker, com apresentação limitada dos resultados.
+7. Validar classes aninhadas, sobrecargas, construtores, interfaces, records, erro sintático parcial, Unicode, arquivo grande e resposta tardia. Testar teclado e NVDA separadamente dos testes automatizados, inclusive retorno de foco e leitura dos itens.
+
+Preparação: partir de `bbeb544` ou sucessor integrado na principal. A worktree alternativa antiga ainda contém o trabalho anterior; não executar nela a próxima entrega sem reconciliar esse conteúdo com o commit integrado. Preservar alterações existentes e isolar a próxima feature. A homologação pendente de Ctrl+O/Alt+Up/Down deve ser concluída antes de declarar J1 aceito; a implementação de J1 pode avançar isoladamente.
+
+Fora desta entrega: seleção estrutural/recolhimento (J2), mudanças no debug (J3), chat (J4/C) e Ctrl+Alt+B com resolução semântica (J5). Estado de J1: implementado e revisado na worktree isolada; aceite de interface pendente.
+
+#### Execução de J1 na worktree alternativa
+
+Em 8 de dezembro de 2026, a implementação foi iniciada na branch `feature/estrutura-java-acessivel`, worktree `C:\Users\guilh\AppData\Local\Temp\fadda-worktrees\estrutura-java-acessivel`, baseada em `bbeb544`. As alterações em andamento na worktree principal foram preservadas. Não houve commit, integração nem publicação desta entrega.
+
+Implementação: comando visível Estrutura do arquivo e Ctrl+F12; diálogo WPF com pesquisa, assinaturas sintáticas e hierarquia; busca sobre o índice Java inteiro no worker com até 200 itens apresentados e seleção da declaração contendo o cursor; navegação confirmada sem editar o buffer; Ctrl+L com contexto estrutural opcional e consulta básica preservada. Documento, geração, revisão e pedido delimitam respostas assíncronas. Não adiciona parser, serviço Java, instalação global ou privilégio administrativo.
+
+A primeira validação passou em 192 testes do editor e 303 da aplicação (495 no total), com compilação dos projetos envolvidos. Os testes exercitam tipos aninhados, sobrecargas, construtores, interface, record, Unicode, erro parcial, pesquisa além do item 5000, respostas obsoletas, substituição/cancelamento de consultas e nome acessível de item WPF. `node --check` passou para o editor e worker; `git diff --check` não apontou erro. Isso não equivale a teste completo de UI Automation no WebView2 nem a escuta com NVDA.
+
+O checkout limpo expôs conversão automática de finais de linha dos arquivos distribuídos do Tree-sitter pelo Git. A regra `.gitattributes` preserva seus bytes; JavaScript e licenças foram conferidos byte a byte contra `HEAD` e pelos hashes oficiais registrados no manifesto. Não houve atualização de dependência nem edição do conteúdo distribuído.
+
+Revisões desta entrega:
+
+- **Codex, GPT 6.2 Sol, médio**, agente `revisao_estrutura_java`: iniciou a revisão somente leitura e atingiu o limite de uso antes do parecer final. A primeira tentativa ficou pendente, sem aprovação e sem consumo/custo disponibilizado. O mesmo agente retomou posteriormente a revisão, conforme as rodadas abaixo.
+- **Claude, `claude-opus-5-5`, médio**, sessão `c47c486f-152f-4644-8a20-6bfa2c3b3727`: revisão complementar somente leitura, com Read/Glob/Grep e sem execução, edição ou delegação. Apontou ajustes de Ctrl+L com foco na busca, fala transitória da pesquisa, Enter durante consulta, explicação do recorte de resultados, retorno de foco em falha, mensagem de nova tentativa, tamanho/comentários das assinaturas, ajuda e testes. Correções delimitadas executadas pelo Claude; build sem erros/avisos, 202 testes do editor e 303 da aplicação aprovados (505). Sessão de correção `08b911db-1f33-451c-9c4a-f3470ef27199`, mesmo modelo e esforço, custo de tabela reportado de US$ 2,4635908. A conferência posterior confirmou UTF-8 válido, integridade dos assets e diff sem erro. A sugestão de ignorar acentos não foi incorporada: J1 exige suporte a Unicode, não mudança da semântica de busca. O custo de tabela reportado pela ferramenta foi US$ 1,8014376, sem equivaler a uma cobrança confirmada da assinatura.
+
+O Sol médio conseguiu retomar e concluir a revisão após o bloqueio inicial. Apontou três achados reproduzidos: retorno de foco já agendado podia atingir outra carga/documento (P2); assinaturas anotadas extensas repetidas na hierarquia podiam exceder os 32 MiB da ponte, mesmo com 200 resultados (P2); corte UTF-16 do contexto podia separar um emoji e fazer o JSON de Ctrl+L ser rejeitado (P3). Correções executadas pelo Claude (`claude-opus-5-5`, médio, sessão `c12b0af8-4ca6-4d19-b70b-f5f5cf361a79`, custo de tabela reportado US$ 2,6660456): vínculo de carga até o Dispatcher, inicialização e mensagem JavaScript; representação limitada antes de atravessar a ponte, mantendo pesquisa completa; cortes seguros de pares UTF-16. Build com zero erros/avisos, 214 testes do editor e 303 da aplicação aprovados (517).
+
+O mesmo Sol confirmou corrigidos os três cenários. No reproducer Java de 199.409 bytes, mediu 59.946 bytes no JSON dos itens e confirmou busca por termo além do corte. Restou P3: abreviação só por prefixo ocultava o parâmetro final diferente de duas sobrecargas longas. O Claude ajustou a assinatura exibida para preservar início e fim, com teste de regressão das sobrecargas e dos dois pontos de corte Unicode. Os 214 testes do editor passaram novamente; a aplicação permaneceu em 303 aprovados, pois o ajuste final não alterou C#. A sessão de correção continuou a mesma; custo de tabela acumulado reportado de US$ 2,9603518 (inclui os US$ 2,6660456 anteriores, não somar novamente). A lista continua sendo uma representação abreviada: diferenças exclusivamente no trecho omitido exigem filtro específico ou consulta na linha do código. Não há resolução semântica nem promessa de exibir integralmente assinaturas arbitrariamente extensas.
+
+A conferência final do mesmo **GPT 6.2 Sol, médio**, confirmou as sobrecargas `String tipo`/`int tipo`, a busca por termos omitidos e 351 posições de caractere suplementar com abreviação válida em UTF-16 e até 200 unidades. O JSON dos 200 itens do reproducer ficou em 59.949 bytes após o corte central. Sem novos achados no ajuste; os achados procedentes desta rodada foram corrigidos e rechecados. Consumo/custo do subagente não disponibilizado.
+
+**Estado final da implementação:** J1 implementado e revisado, com build sem avisos/erros e 517 testes pertinentes aprovados (214 editor + 303 aplicação). Testes automatizados não substituem o aceite do usuário: WebView2 real, percurso por teclado e escuta com NVDA continuam pendentes, assim como medição de desempenho em hierarquias sintáticas extensas. A representação de assinaturas muito longas é abreviada; filtro completo e linha permanecem disponíveis. Sem commit, integração, push ou substituição de publicação. Conforme `AGENTS.md`, o commit da interface aguarda a escuta do usuário.
+
+Roteiro manual pendente:
+
+1. Em Java com métodos sobrecarregados e tipos aninhados, abrir Estrutura pelo botão e Ctrl+F12. Conferir foco inicial na pesquisa e nome/tipo/assinatura/linha/hierarquia dos itens com NVDA.
+2. Pesquisar por teclado, usar seta para baixo, Enter e Escape; conferir retorno ao editor, seleção preservada ao cancelar, identificador correto ao confirmar e ausência de edição/operação de desfazer.
+3. Digitar e pressionar Enter antes do resultado; conferir retorno acessível sem navegar para item antigo. Em arquivo grande, buscar declaração posterior ao item 5000 e conferir a explicação do recorte.
+4. Consultar Ctrl+L no corpo de método, fora dele, na busca interna do Monaco e sem análise Java disponível. Conferir anúncio único, preservando linha/coluna/breakpoint/estado e sem contexto obsoleto.
+5. Trocar/fechar documento ou repositório e invalidar consulta durante análise; não aceitar salto, fala ou foco de resultado antigo. Conferir sintaxe parcial, nenhum resultado e arquivo não Java.
+6. Repetir Ctrl+O e Alt+Up/Down no WebView2 real e concluir a homologação pendente da base antes do aceite de J1.
+
+**Migração para a worktree principal — 8 de dezembro de 2026.** A pedido do usuário, as mudanças de J1 foram trazidas para a branch `feature/ajustes-versao-inicial`, sobre `c013233` (suporte a Gradle e revisões de reserva). O código entrou por mesclagem de três vias sem conflito; o `MainWindow.xaml` reúne o texto de ajuda do Gradle e as mudanças de J1. A worktree antiga `feature/navegacao-codigo-java` não tinha nada além do já integrado em `bbeb544`. Na principal: build sem avisos, Aplicação 307/307, Editor 214/214 e Infraestrutura 153/153. Publicado em `artefatos\FADDA` como `c013233-estrutura-java`, com o roteiro `docs/roteiros/estrutura-java.html`. Escuta com NVDA pendente; sem commit.
 
 ### Complemento do mesmo incremento: navegação entre declarações
 

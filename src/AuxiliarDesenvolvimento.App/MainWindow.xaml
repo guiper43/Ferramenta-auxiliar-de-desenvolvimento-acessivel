@@ -294,7 +294,7 @@
                     </Grid>
                 </TabItem>
 
-                <TabItem x:Name="AbaCodigo" Header="Código" AutomationProperties.HelpText="Alt+1 vai à árvore de arquivos. Ctrl+O ou Pesquisar arquivos abre um arquivo do repositório. Alt+Seta para cima e Alt+Seta para baixo percorrem declarações Java no editor. Ctrl+Shift+E vai ao editor.">
+                <TabItem x:Name="AbaCodigo" Header="Código" AutomationProperties.HelpText="Alt+1 vai à árvore de arquivos. Ctrl+O ou Pesquisar arquivos abre um arquivo do repositório. Alt+Seta para cima e Alt+Seta para baixo percorrem declarações Java no editor. Ctrl+F12 abre a estrutura pesquisável do arquivo Java. Ctrl+L informa a posição e o contexto Java do cursor. Ctrl+Shift+E vai ao editor.">
                     <views:PainelDeCodigo x:Name="PainelDeCodigo" DataContext="{Binding Codigo}" Margin="12" />
                 </TabItem>
             </views:AbasDoRepositorio>

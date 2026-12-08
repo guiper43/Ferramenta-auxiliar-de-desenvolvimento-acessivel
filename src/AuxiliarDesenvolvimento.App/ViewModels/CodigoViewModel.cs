@@ -338,6 +338,11 @@ public sealed partial class CodigoViewModel : ObservableObject
             return;
         }
 
+        if (!editor.DocumentoAtual(posicao.IdDocumento))
+        {
+            return;
+        }
+
         var conferida = editor.TextoSalvoNaVersao(posicao.IdDocumento, posicao.Versao);
         var breakpoint = conferida
             ? sessao.DescreverBreakpoint(ambienteDoArquivo.IdDoRepositorio, documento.CaminhoRelativo, posicao.Linha)
@@ -346,7 +351,8 @@ public sealed partial class CodigoViewModel : ObservableObject
         var selecao = caracteresSelecionados > 0 ? $" {caracteresSelecionados} caracteres selecionados." : string.Empty;
         var modo = tabMoveFoco ? "Tab move o foco" : "Tab insere indentação";
         var estado = conferida || documento.Modificado ? documento.DescricaoDoEstado : "Modificado, não salvo";
-        notificador.Informar($"Linha {posicao.Linha} de {posicao.TotalDeLinhas}, coluna {posicao.Coluna}, {breakpoint}{pausada}.{selecao} {documento.CaminhoRelativo}: {estado}. {modo}.");
+        var contexto = string.IsNullOrWhiteSpace(posicao.Contexto) ? string.Empty : $" {posicao.Contexto}.";
+        notificador.Informar($"Linha {posicao.Linha} de {posicao.TotalDeLinhas}, coluna {posicao.Coluna}, {breakpoint}{pausada}.{selecao} {documento.CaminhoRelativo}: {estado}. {modo}.{contexto}");
     }
 
     public async Task<Resultado> AbrirNaLinhaAsync(Repositorio repositorio, string caminhoRelativo, int linha, Func<bool> continuaValido)

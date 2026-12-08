@@ -48,6 +48,23 @@
   let pedidoNavegacaoAtivo = null;
   let chaveUltimoAnuncioAnalise = '';
   const consultasSimbolosPendentes = new Map();
+  const consultasEstruturaPendentes = new Map();
+  let estruturaExibida = null;
+  let sequenciaLocalizacao = 0;
+  let cargaDoHost = null;
+  const limiteDoContexto = 1000;
+
+  function abreviarTexto(texto, limite) {
+    if (texto.length <= limite) {
+      return texto;
+    }
+    let corte = limite - 1;
+    const ultimo = texto.charCodeAt(corte - 1);
+    if (ultimo >= 0xd800 && ultimo <= 0xdbff) {
+      corte -= 1;
+    }
+    return texto.slice(0, corte) + '…';
+  }
 
   function anunciar(texto) {
     const regiao = document.getElementById('anuncios');
@@ -217,6 +234,9 @@
   }
 
   function encerrarConsultasSimbolosPendentes() {
+    consultasEstruturaPendentes.forEach(consulta => consulta.resolver(null));
+    consultasEstruturaPendentes.clear();
+    estruturaExibida = null;
     consultasSimbolosPendentes.forEach(function (consulta) {
       consulta.resolver([]);
     });
@@ -311,6 +331,19 @@
 
     if (dados.tipo === 'erroWorker') {
       invalidarIndiceJava();
+      return;
+    }
+
+    if (dados.tipo === 'resultadoEstrutura') {
+      const consulta = consultasEstruturaPendentes.get(dados.idConsulta);
+      if (!consulta) { return; }
+      const model = editor ? editor.getModel() : null;
+      const vigente = model && dados.idDocumento === idDocumentoAtual
+        && dados.geracao === geracaoDocumento && dados.versao === model.getVersionId();
+      if (dados.situacao === 'desatualizado' || dados.situacao === 'indisponivel') {
+        invalidarIndiceJava();
+      }
+      consulta.resolver(vigente && dados.situacao === 'pronta' ? dados : null);
       return;
     }
 
@@ -417,6 +450,9 @@
         && substituida.geracao === mensagem.geracao
         && substituida.versao === mensagem.versao) {
         mensagem.sincronizacao = substituida.sincronizacao;
+      }
+      if (substituida && consultasEstruturaPendentes.has(substituida.idConsulta)) {
+        consultasEstruturaPendentes.get(substituida.idConsulta).resolver(null);
       }
       if (substituida && substituida.acao === 'simbolos') {
         const consulta = consultasSimbolosPendentes.get(substituida.idConsulta);
@@ -821,6 +857,7 @@
     const inicio = performance.now();
     geracaoDocumento += 1;
     idDocumentoAtual = mensagem.idDocumento || '';
+    cargaDoHost = typeof mensagem.carga === 'number' ? mensagem.carga : null;
     const textoCarregado = typeof mensagem.texto === 'string' ? mensagem.texto : '';
     revisaoAtual = 1;
     const linguagem = mensagem.linguagem || 'plaintext';
@@ -980,6 +1017,82 @@
     }
   }
 
+  function consultarEstruturaJava(acao, filtro, prazo = prazoRespostaWorkerMs) {
+    const model = editor ? editor.getModel() : null;
+    if (!model || linguagemAtual !== 'java' || !garantirWorkerJava(true)) {
+      return Promise.resolve(null);
+    }
+    const idConsulta = ++sequenciaConsultaWorker;
+    return new Promise(resolve => {
+      const temporizador = setTimeout(() => concluir(null), prazo);
+      function concluir(resultado) {
+        clearTimeout(temporizador);
+        consultasEstruturaPendentes.delete(idConsulta);
+        resolve(resultado);
+      }
+      consultasEstruturaPendentes.set(idConsulta, { resolver: concluir });
+      enviarAoWorkerJava({ acao, idConsulta, idDocumento: idDocumentoAtual,
+        geracao: geracaoDocumento, versao: model.getVersionId(), filtro,
+        offsetOrigem: model.getOffsetAt(editor.getPosition()),
+        sincronizacao: consumirPacoteSincronizacao(model) });
+    });
+  }
+
+  async function enviarEstrutura(mensagem) {
+    if (mensagem.idDocumento !== idDocumentoAtual) { return; }
+    const geracao = geracaoDocumento;
+    const model = editor ? editor.getModel() : null;
+    const revisao = model ? model.getVersionId() : 1;
+    const versao = model ? model.getAlternativeVersionId() : 1;
+    const resultado = await consultarEstruturaJava('estrutura', mensagem.texto);
+    if (geracao !== geracaoDocumento || !model || model !== editor.getModel()) { return; }
+    const pronta = resultado && revisao === model.getVersionId();
+    estruturaExibida = pronta ? { ...resultado, pedido: mensagem.pedido } : null;
+    enviarParaHost({ tipo: 'estruturaJava', idDocumento: idDocumentoAtual,
+      pedido: mensagem.pedido, versao, revisao, geracao,
+      situacao: linguagemAtual !== 'java' ? 'linguagemNaoSuportada' : pronta ? 'pronta' : 'indisponivel',
+      itens: pronta ? resultado.itens : [], total: pronta ? resultado.total : 0,
+      idAtual: pronta ? resultado.idAtual : null, parcial: pronta && resultado.parcial });
+  }
+
+  function irParaDeclaracao(mensagem) {
+    const model = editor ? editor.getModel() : null;
+    if (!model || mensagem.idDocumento !== idDocumentoAtual) { return; }
+    const vigente = estruturaExibida && estruturaExibida.pedido === mensagem.consulta
+      && estruturaExibida.geracao === geracaoDocumento && estruturaExibida.versao === model.getVersionId();
+    const alvo = vigente ? estruturaExibida.itens.find(item => item.id === mensagem.idDeclaracao) : null;
+    if (alvo) {
+      const destino = { lineNumber: alvo.linha, column: alvo.coluna };
+      editor.setPosition(destino);
+      editor.revealPositionInCenterIfOutsideViewport(destino);
+    }
+    enviarParaHost({ tipo: 'navegacaoDeclaracao', idDocumento: idDocumentoAtual,
+      versao: model.getAlternativeVersionId(), revisao: model.getVersionId(),
+      pedido: mensagem.pedido, origemAtalho: false,
+      situacao: alvo ? 'encontrada' : 'indisponivel',
+      tipoDeclaracao: alvo?.tipo, nomeDeclaracao: alvo?.assinatura,
+      linha: alvo?.linha, coluna: alvo?.coluna });
+  }
+
+  async function informarLocalizacao(mensagem) {
+    const pedido = ++sequenciaLocalizacao;
+    const model = editor.getModel();
+    const geracao = geracaoDocumento;
+    const revisao = model.getVersionId();
+    const selecao = JSON.stringify(editor.getSelection());
+    const idDocumento = idDocumentoAtual;
+    const resultado = await consultarEstruturaJava('contexto', '', 1000);
+    if (pedido !== sequenciaLocalizacao || geracao !== geracaoDocumento || idDocumento !== idDocumentoAtual
+      || model !== editor.getModel() || !editor.hasWidgetFocus()) { return; }
+    const inalterada = revisao === model.getVersionId() && selecao === JSON.stringify(editor.getSelection());
+    if (!inalterada) {
+      Object.assign(mensagem, obterEstadoPosicao(), { versao: model.getAlternativeVersionId() });
+    }
+    mensagem.contexto = inalterada && resultado && typeof resultado.contexto === 'string'
+      ? abreviarTexto(resultado.contexto, limiteDoContexto) : null;
+    enviarParaHost(mensagem);
+  }
+
   function atalho(nome, tecla, codigoDom, ctrl, shift, alt) {
     return { nome: nome, tecla: tecla, codigoDom: codigoDom, ctrl: ctrl, shift: shift, alt: alt };
   }
@@ -988,6 +1101,7 @@
     atalho('Ctrl+S', 'KeyS', 'KeyS', true, false, false),
     atalho('Ctrl+O', 'KeyO', 'KeyO', true, false, false),
     atalho('Ctrl+G', 'KeyG', 'KeyG', true, false, false),
+    atalho('Ctrl+F12', 'F12', 'F12', true, false, false),
     atalho('Ctrl+L', 'KeyL', 'KeyL', true, false, false),
     atalho('Ctrl+J', 'KeyJ', 'KeyJ', true, false, false),
     atalho('Ctrl+F4', 'F4', 'F4', true, false, false),
@@ -1018,7 +1132,11 @@
         versao: modelo ? modelo.getAlternativeVersionId() : null
       });
     }
-    enviarParaHost(mensagemDoAtalho);
+    if (nomeAtalho === 'Ctrl+L' && editor && editor.getModel()) {
+      informarLocalizacao(mensagemDoAtalho);
+    } else {
+      enviarParaHost(mensagemDoAtalho);
+    }
   }
 
   function executarAcao(acao) {
@@ -1083,6 +1201,12 @@
           cancelarNavegacaoJava();
         }
         break;
+      case 'consultarEstruturaJava':
+        enviarEstrutura(mensagem);
+        break;
+      case 'irParaDeclaracao':
+        irParaDeclaracao(mensagem);
+        break;
       case 'navegarDeclaracao':
         if (typeof mensagem.idDocumento === 'string' && mensagem.idDocumento !== idDocumentoAtual) {
           break;
@@ -1095,6 +1219,10 @@
         );
         break;
       case 'focarEditor':
+        if (typeof mensagem.carga === 'number'
+          && (mensagem.carga !== cargaDoHost || mensagem.idDocumento !== idDocumentoAtual)) {
+          break;
+        }
         if (editor) {
           editor.focus();
         }

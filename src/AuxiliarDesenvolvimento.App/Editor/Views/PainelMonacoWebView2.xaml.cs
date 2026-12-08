@@ -14,7 +14,9 @@ public partial class PainelMonacoWebView2 : UserControl
     private bool editorComFoco;
     private bool encerrado;
     private bool focoPendente;
+    private VinculoDeCarga? vinculoDoFocoPendente;
     private int pedidoDeFoco;
+    private int cargaAtual;
     private bool indisponivel;
     private ulong? navegacaoDaPagina;
     private bool tabMoveFoco = true;
@@ -23,9 +25,11 @@ public partial class PainelMonacoWebView2 : UserControl
     private (int Linha, Func<bool> Valida, Func<bool> Focar, (string IdDocumento, int? Versao)? VersaoDoTexto)? linhaPendente;
     private bool edicaoBloqueada;
     private MensagemParaEditor marcas = new("definirMarcas", Linhas: []);
+    private int ultimoPedidoDeEstrutura;
+    private readonly Dictionary<int, TaskCompletionSource<MensagemDoEditor?>> pedidosDeEstrutura = [];
     private int ultimoPedidoDeTexto;
     private int ultimoPedidoDeNavegacao;
-    private (int Pedido, string IdDocumento, bool FocarAoEncontrar)? navegacaoComFocoPendente;
+    private (int Pedido, string IdDocumento, bool FocarAoEncontrar, VinculoDeCarga? RetornoDaEstrutura)? navegacaoComFocoPendente;
     private readonly Dictionary<int, TaskCompletionSource<TextoDoEditor?>> pedidosDeTexto = [];
     private int ultimaLinha = 1;
     private int ultimaColuna = 1;
@@ -84,6 +88,8 @@ public partial class PainelMonacoWebView2 : UserControl
     public int TamanhoSelecao => tamanhoSelecao;
 
     public PosicaoNoAtalho? PosicaoDoUltimoAtalho { get; private set; }
+
+    public VinculoDeCarga CargaVigente => new(idDocumentoAtivo, cargaAtual);
 
     public async Task InicializarAsync()
     {
@@ -202,8 +208,46 @@ public partial class PainelMonacoWebView2 : UserControl
         }
 
         var pedido = ++ultimoPedidoDeNavegacao;
-        navegacaoComFocoPendente = (pedido, idDocumentoAtivo, focar);
+        navegacaoComFocoPendente = (pedido, idDocumentoAtivo, focar, null);
         EnviarMensagem(new MensagemParaEditor("navegarDeclaracao", IdDocumento: idDocumentoAtivo, Direcao: direcao, Pedido: pedido, Focar: focar));
+    }
+
+    public async Task<MensagemDoEditor?> ConsultarEstruturaAsync(string filtro, CancellationToken cancelamento)
+    {
+        if (!editorPronto || encerrado || string.IsNullOrEmpty(idDocumentoAtivo))
+        {
+            return null;
+        }
+
+        var pedido = ++ultimoPedidoDeEstrutura;
+        var resposta = new TaskCompletionSource<MensagemDoEditor?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        pedidosDeEstrutura[pedido] = resposta;
+        try
+        {
+            EnviarMensagem(new MensagemParaEditor("consultarEstruturaJava", IdDocumento: idDocumentoAtivo, Texto: filtro, Pedido: pedido));
+            return await resposta.Task.WaitAsync(TimeSpan.FromSeconds(12), cancelamento);
+        }
+        catch (Exception ex) when (ex is TimeoutException or OperationCanceledException)
+        {
+            return null;
+        }
+        finally
+        {
+            pedidosDeEstrutura.Remove(pedido);
+        }
+    }
+
+    public void IrParaDeclaracao(MensagemDoEditor consulta, DeclaracaoJava alvo, VinculoDeCarga vinculo)
+    {
+        if (encerrado || vinculo != CargaVigente || consulta.IdDocumento != idDocumentoAtivo)
+        {
+            return;
+        }
+
+        var pedido = ++ultimoPedidoDeNavegacao;
+        navegacaoComFocoPendente = (pedido, idDocumentoAtivo, true, vinculo);
+        EnviarMensagem(new MensagemParaEditor("irParaDeclaracao", IdDocumento: idDocumentoAtivo,
+            Pedido: pedido, Consulta: consulta.Pedido, IdDeclaracao: alvo.Id));
     }
 
     public void DefinirDescricaoAcessivel(string nome, string ajuda)
@@ -220,7 +264,7 @@ public partial class PainelMonacoWebView2 : UserControl
             tabMoveFoco = modo;
         }
 
-        cargaPendente = carga;
+        cargaPendente = carga with { Carga = ++cargaAtual };
         linhaPendente = null;
         navegacaoComFocoPendente = null;
         edicaoBloqueada = false;
@@ -238,6 +282,11 @@ public partial class PainelMonacoWebView2 : UserControl
 
     private void CancelarPedidosDeTexto()
     {
+        foreach (var resposta in pedidosDeEstrutura.Values)
+        {
+            resposta.TrySetResult(null);
+        }
+        pedidosDeEstrutura.Clear();
         foreach (var pedido in pedidosDeTexto.Keys.ToList())
         {
             ConcluirPedido(pedido, null);
@@ -250,12 +299,21 @@ public partial class PainelMonacoWebView2 : UserControl
         EnviarMensagem(new MensagemParaEditor("definirModoTab", TabMoveFoco: modoTabMoveFoco));
     }
 
-    public void FocarEditor()
+    public void FocarEditor() => AgendarFoco(null);
+
+    public void FocarEditor(VinculoDeCarga vinculo) => AgendarFoco(vinculo);
+
+    private void AgendarFoco(VinculoDeCarga? vinculo)
     {
+        if (vinculo is { } exigido && exigido != CargaVigente)
+        {
+            return;
+        }
+
         var pedido = ++pedidoDeFoco;
         Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
         {
-            if (encerrado || pedido != pedidoDeFoco)
+            if (encerrado || pedido != pedidoDeFoco || (vinculo is { } esperado && esperado != CargaVigente))
             {
                 return;
             }
@@ -264,7 +322,7 @@ public partial class PainelMonacoWebView2 : UserControl
             {
                 focoPendente = false;
                 NavegadorEditor.Focus();
-                EnviarMensagem(new MensagemParaEditor("focarEditor"));
+                EnviarMensagem(new MensagemParaEditor("focarEditor", IdDocumento: vinculo?.IdDocumento, Carga: vinculo?.Carga));
             }
             else if (indisponivel)
             {
@@ -273,6 +331,7 @@ public partial class PainelMonacoWebView2 : UserControl
             else
             {
                 focoPendente = true;
+                vinculoDoFocoPendente = vinculo;
             }
         });
     }
@@ -365,7 +424,7 @@ public partial class PainelMonacoWebView2 : UserControl
         if (focoPendente)
         {
             focoPendente = false;
-            FocarEditor();
+            AgendarFoco(vinculoDoFocoPendente);
         }
 
         NavegadorEditor.Visibility = Visibility.Collapsed;
@@ -417,10 +476,15 @@ public partial class PainelMonacoWebView2 : UserControl
         if (string.Equals(situacaoNavegada, "encontrada", StringComparison.Ordinal))
         {
             AtualizarEstadoPosicao(mensagem);
-            if (veioDoHost && pendente is { FocarAoEncontrar: true })
+            if (veioDoHost && pendente is { FocarAoEncontrar: true } focoAoEncontrar)
             {
-                FocarEditor();
+                AgendarFoco(focoAoEncontrar.RetornoDaEstrutura);
             }
+        }
+        else if (veioDoHost && pendente is { RetornoDaEstrutura: { } retorno }
+            && !string.Equals(situacaoNavegada, "analisando", StringComparison.Ordinal))
+        {
+            FocarEditor(retorno);
         }
 
         if (veioDoHost && !string.Equals(situacaoNavegada, "analisando", StringComparison.Ordinal))
@@ -526,7 +590,7 @@ public partial class PainelMonacoWebView2 : UserControl
 
                 if (focoPendente)
                 {
-                    FocarEditor();
+                    AgendarFoco(vinculoDoFocoPendente);
                 }
 
                 MensagemDeStatus?.Invoke(this, $"Editor Monaco {mensagem.VersaoMonaco ?? "local"} pronto, sem acesso à rede.");
@@ -547,6 +611,13 @@ public partial class PainelMonacoWebView2 : UserControl
                     DocumentoCarregado?.Invoke(this, (mensagem.IdDocumento, versaoCarregada));
                 }
 
+                break;
+
+            case "estruturaJava":
+                if (mensagem.Pedido is { } pedidoEstrutura && pedidosDeEstrutura.TryGetValue(pedidoEstrutura, out var respostaEstrutura))
+                {
+                    respostaEstrutura.TrySetResult(mensagem);
+                }
                 break;
 
             case "textoAtual":
@@ -575,7 +646,7 @@ public partial class PainelMonacoWebView2 : UserControl
                 if (!string.IsNullOrWhiteSpace(mensagem.Atalho))
                 {
                     PosicaoDoUltimoAtalho = mensagem.Linha is { } linhaDoAtalho
-                        ? new PosicaoNoAtalho(mensagem.IdDocumento, mensagem.Versao, linhaDoAtalho, mensagem.Coluna ?? 1, mensagem.TotalLinhas ?? 1, mensagem.TextoLinha ?? string.Empty)
+                        ? new PosicaoNoAtalho(mensagem.IdDocumento, mensagem.Versao, linhaDoAtalho, mensagem.Coluna ?? 1, mensagem.TotalLinhas ?? 1, mensagem.TextoLinha ?? string.Empty, mensagem.Contexto)
                         : null;
                     AtalhoReservadoAcionado?.Invoke(this, mensagem.Atalho);
                 }

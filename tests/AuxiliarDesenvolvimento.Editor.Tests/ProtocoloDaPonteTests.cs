@@ -4,6 +4,101 @@ namespace AuxiliarDesenvolvimento.Editor.Tests;
 
 public sealed class ProtocoloDaPonteTests
 {
+    [Theory]
+    [InlineData(200, 1, "arquivo", "Método", true)]
+    [InlineData(201, 1, "arquivo", "Método", false)]
+    [InlineData(1, 0, "arquivo", "Método", false)]
+    [InlineData(1, 1, "antigo", "Método", false)]
+    [InlineData(1, 1, "arquivo", "desconhecido", false)]
+    public void ValidaEstruturaLimitadaComDocumentoEPosicao(int quantidade, int linha, string documento, string tipo, bool valida)
+    {
+        var json = System.Text.Json.JsonSerializer.Serialize(new
+        {
+            tipo = "estruturaJava", idDocumento = documento, versao = 1, revisao = 1, pedido = 1,
+            situacao = "pronta", total = quantidade,
+            itens = Enumerable.Range(1, quantidade).Select(id => new { id, assinatura = "executar()", tipo, caminho = "A", linha, coluna = 1 })
+        });
+        Assert.Equal(valida, ProtocoloDaPonte.ValidarRecebida(ProtocoloDaPonte.OrigemPermitida, json, "arquivo").Valida);
+    }
+
+    [Theory]
+    [InlineData("pronta", "1", true)]
+    [InlineData("indisponivel", "0", true)]
+    [InlineData("pronta", "null", false)]
+    [InlineData("desatualizado", "0", false)]
+    [InlineData("pronta", "0", false)]
+    public void RejeitaEstruturaSemTotalOuComSituacaoDesconhecida(string situacao, string total, bool valida)
+    {
+        var itens = situacao == "pronta" ? """[{"id":1,"assinatura":"A","tipo":"Classe","caminho":"","linha":1,"coluna":7}]""" : "[]";
+        var json = $$"""{"tipo":"estruturaJava","idDocumento":"arquivo","versao":1,"revisao":1,"pedido":1,"situacao":"{{situacao}}","total":{{total}},"itens":{{itens}}}""";
+
+        Assert.Equal(valida, ProtocoloDaPonte.ValidarRecebida(ProtocoloDaPonte.OrigemPermitida, json, "arquivo").Valida);
+    }
+
+    [Theory]
+    [InlineData(200, 200, true)]
+    [InlineData(201, 1, false)]
+    [InlineData(1, 201, false)]
+    public void RejeitaItemDeEstruturaComRepresentacaoAcimaDoLimite(int tamanhoAssinatura, int tamanhoCaminho, bool valida)
+    {
+        var json = System.Text.Json.JsonSerializer.Serialize(new
+        {
+            tipo = "estruturaJava", idDocumento = "arquivo", versao = 1, revisao = 1, pedido = 1, situacao = "pronta", total = 1,
+            itens = new[] { new { id = 1, assinatura = new string('a', tamanhoAssinatura), tipo = "Método", caminho = new string('c', tamanhoCaminho), linha = 1, coluna = 1 } }
+        });
+        Assert.Equal(valida, ProtocoloDaPonte.ValidarRecebida(ProtocoloDaPonte.OrigemPermitida, json, "arquivo").Valida);
+    }
+
+    [Theory]
+    [InlineData(198)]
+    [InlineData(199)]
+    public void DescricaoNaoCortaParSubstitutoNaFronteiraDoLimite(int inicioDoEmoji)
+    {
+        var assinatura = new string('a', inicioDoEmoji) + "😀" + new string('b', 50);
+        var descricao = new DeclaracaoJava(1, assinatura, "Método", assinatura, 1, 1).Descricao;
+
+        Assert.DoesNotContain(descricao, char.IsSurrogate);
+        Assert.Equal($"Método {new string('a', Math.Min(inicioDoEmoji, 199))}…, linha 1, em {new string('a', Math.Min(inicioDoEmoji, 199))}…", descricao);
+        var json = System.Text.Json.JsonSerializer.Serialize(new { tipo = "atalhoReservado", atalho = "Ctrl+L", contexto = descricao });
+        Assert.True(ProtocoloDaPonte.ValidarRecebida(ProtocoloDaPonte.OrigemPermitida, json, "arquivo").Valida);
+    }
+
+    [Fact]
+    public void ContextoComEmojiCompletoPassaENaFronteiraCortadaFicaRejeitado()
+    {
+        var completo = new string('a', 998) + "😀";
+        var valido = $$"""{"tipo":"atalhoReservado","atalho":"Ctrl+L","contexto":"{{completo}}"}""";
+        var isolado = $$"""{"tipo":"atalhoReservado","atalho":"Ctrl+L","contexto":"{{new string('a', 999)}}\ud83d"}""";
+
+        var aceita = ProtocoloDaPonte.ValidarRecebida(ProtocoloDaPonte.OrigemPermitida, valido, "arquivo");
+        Assert.True(aceita.Valida);
+        Assert.Equal(completo, aceita.Mensagem!.Contexto);
+        Assert.False(ProtocoloDaPonte.ValidarRecebida(ProtocoloDaPonte.OrigemPermitida, isolado, "arquivo").Valida);
+    }
+
+    [Fact]
+    public void CargaDoHostEhOpcionalNaMensagemParaOEditor()
+    {
+        Assert.DoesNotContain("carga", ProtocoloDaPonte.SerializarParaEditor(new MensagemParaEditor("focarEditor")), StringComparison.Ordinal);
+        Assert.Equal("""{"tipo":"focarEditor","idDocumento":"arquivo","carga":3}""",
+            ProtocoloDaPonte.SerializarParaEditor(new MensagemParaEditor("focarEditor", IdDocumento: "arquivo", Carga: 3)));
+    }
+
+    [Fact]
+    public void DescricaoDaDeclaracaoLimitaAssinaturaECaminhoSemAlterarOsDados()
+    {
+        var assinatura = "longo(" + string.Join(", ", Enumerable.Range(0, 40).Select(i => $"int parametro{i}")) + ")";
+        var caminho = string.Join(" > ", Enumerable.Range(0, 40).Select(i => $"Classe{i}"));
+        var declaracao = new DeclaracaoJava(1, assinatura, "Método", caminho, 3, 5);
+
+        var descricao = declaracao.Descricao;
+
+        Assert.Equal($"Método {assinatura[..199]}…, linha 3, em {caminho[..199]}…", descricao);
+        Assert.Equal(assinatura, declaracao.Assinatura);
+        Assert.Equal(caminho, declaracao.Caminho);
+        Assert.Equal("Classe A, linha 1", new DeclaracaoJava(2, "A", "Classe", "", 1, 7).Descricao);
+    }
+
     [Fact]
     public void AceitaNomeLongoDeDeclaracaoELimitaSomenteOAnuncio()
     {
@@ -162,6 +257,7 @@ public sealed class ProtocoloDaPonteTests
     [InlineData("Ctrl+S")]
     [InlineData("Ctrl+G")]
     [InlineData("Ctrl+L")]
+    [InlineData("Ctrl+F12")]
     [InlineData("Ctrl+Tab")]
     [InlineData("Ctrl+Shift+Tab")]
     [InlineData("F9")]

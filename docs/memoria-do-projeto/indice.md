@@ -5,13 +5,13 @@ Aprendizados reutilizáveis da Ferramenta Auxiliar de Desenvolvimento Acessível
 | Se a mudança envolver… | Consulte |
 |---|---|
 | WPF, teclado, foco, anúncios, NVDA, troca de painel ou diff | [Acessibilidade](acessibilidade.md) |
-| Revisão independente, correções após revisão, escolha de validações ou roteiros de UI Automation | [Revisão e validação](revisao-e-validacao.md) |
+| Revisão independente, correções após revisão, ponte JSON/Unicode, hashes de dependências ou roteiros de UI Automation | [Revisão e validação](revisao-e-validacao.md) |
 
 ## Consulta
 
 Para chat, contexto do editor e alternativas Microsoft 365, consulte o [estudo do Copilot SDK](../estudo-chat-copilot-sdk.md). Para implementar conversas persistentes, navegação entre sessões e reserva Microsoft 365, leia também o [planejamento detalhado](../planejamento-chat-e-sessoes-copilot.md). São pesquisa e planejamento; integração, licenças e escuta ainda não foram validadas.
 
-Para a evolução da aba Código, consulte o [estudo e planejamento do editor](../planejamento-editor-de-codigo.md). É uma proposta baseada em pesquisa e no código atual, ainda sem evidência de implementação ou escuta com NVDA.
+Para a evolução da aba Código, consulte o [estudo e planejamento do editor](../planejamento-editor-de-codigo.md). O documento reúne pesquisa, planejamento e registros de implementação. J1 está na worktree alternativa, com testes e revisão registrados; o aceite no WebView2 real e com NVDA permanece pendente.
 
 Antes da implementação e na primeira revisão, leia este índice e comece pelas entradas diretamente ligadas à mudança. Abra a fonte quando precisar recuperar o roteiro, conferir uma dúvida ou verificar a validade da evidência no código atual. A revisão usa os requisitos, o diff e as evidências. O parecer de quem implementou pode entrar depois da primeira análise.
 

@@ -65,6 +65,55 @@ function temAncestralComErro(no) {
   return false;
 }
 
+export const LIMITE_DO_TRECHO_EXIBIDO = 200;
+export const LIMITE_DO_CONTEXTO = 1000;
+
+export function abreviarTexto(texto, limite) {
+  if (texto.length <= limite) {
+    return texto;
+  }
+  let corte = limite - 1;
+  const ultimo = texto.charCodeAt(corte - 1);
+  if (ultimo >= 0xd800 && ultimo <= 0xdbff) {
+    corte -= 1;
+  }
+  return texto.slice(0, corte) + '…';
+}
+
+export function abreviarNoMeio(texto, limite) {
+  if (texto.length <= limite) {
+    return texto;
+  }
+  const disponivel = limite - 1;
+  let fimDoInicio = Math.ceil(disponivel / 2);
+  const ultimoDoInicio = texto.charCodeAt(fimDoInicio - 1);
+  if (ultimoDoInicio >= 0xd800 && ultimoDoInicio <= 0xdbff) {
+    fimDoInicio -= 1;
+  }
+  let inicioDoFim = texto.length - (disponivel - Math.ceil(disponivel / 2));
+  const primeiroDoFim = texto.charCodeAt(inicioDoFim);
+  if (primeiroDoFim >= 0xdc00 && primeiroDoFim <= 0xdfff) {
+    inicioDoFim += 1;
+  }
+  return texto.slice(0, fimDoInicio) + '…' + texto.slice(inicioDoFim);
+}
+
+function descreverParametros(no) {
+  const parametros = no.childForFieldName('parameters');
+  if (!parametros) {
+    return no.type === 'compact_constructor_declaration' ? ' (compacto)' : '';
+  }
+  const texto = parametros.text;
+  let semComentarios = '';
+  let inicio = 0;
+  for (const comentario of parametros.descendantsOfType(['line_comment', 'block_comment'])) {
+    semComentarios += texto.slice(inicio, comentario.startIndex - parametros.startIndex) + ' ';
+    inicio = comentario.endIndex - parametros.startIndex;
+  }
+  semComentarios += texto.slice(inicio);
+  return semComentarios.replace(/\s+/g, ' ').replace(/^\( /, '(').replace(/ \)$/, ')').replace(/ ,/g, ',');
+}
+
 function extrairDeclaracoes(arvore) {
   if (!arvore || !arvore.rootNode) {
     return { declaracoes: [], temErroSintatico: false };
@@ -113,6 +162,7 @@ function extrairDeclaracoes(arvore) {
       tipoNo: no.type,
       rotuloTipo: ROTULOS_POR_TIPO[no.type],
       nome: nome,
+      assinatura: nome + descreverParametros(no),
       inicioIndice: no.startIndex,
       fimIndice: no.endIndex,
       inicioLinha: no.startPosition.row + 1,
@@ -312,6 +362,40 @@ export class AnalisadorEstruturalJava {
       }
     }
     return { situacao: 'semAnterior', alvo: null };
+  }
+
+  consultarEstrutura(filtro, offsetCursor, limite = 200) {
+    const porId = new Map(this.declaracoes.map(item => [item.id, item]));
+    const contendo = this.declaracoes.filter(item => item.inicioIndice <= offsetCursor && offsetCursor < item.fimIndice);
+    const atual = contendo.length ? contendo[contendo.length - 1] : null;
+    const ancestrais = item => {
+      const lista = [];
+      let pai = porId.get(item.idPai);
+      while (pai) {
+        lista.unshift(pai);
+        pai = porId.get(pai.idPai);
+      }
+      return lista;
+    };
+    const exibir = texto => abreviarTexto(texto, LIMITE_DO_TRECHO_EXIBIDO);
+    const termo = String(filtro || '').trim().toLocaleLowerCase('pt-BR');
+    const encontrados = this.declaracoes.filter(item =>
+      !termo || (item.assinatura + ' ' + ancestrais(item).map(pai => pai.assinatura).join(' > '))
+        .toLocaleLowerCase('pt-BR').includes(termo));
+    const maximo = Math.max(1, Math.min(200, limite));
+    const indiceAtual = encontrados.findIndex(item => item.id === atual?.id);
+    const inicio = !termo && indiceAtual >= maximo ? Math.max(0, indiceAtual - Math.floor(maximo / 2)) : 0;
+    return {
+      itens: encontrados.slice(inicio, inicio + maximo).map(item => ({
+        id: item.id, nome: exibir(item.nome), assinatura: abreviarNoMeio(item.assinatura, LIMITE_DO_TRECHO_EXIBIDO),
+        tipo: item.rotuloTipo, caminho: exibir(ancestrais(item).map(pai => exibir(pai.assinatura)).join(' > ')),
+        linha: item.nomeInicioLinha, coluna: item.nomeInicioColuna
+      })),
+      total: encontrados.length,
+      idAtual: atual?.id || null,
+      contexto: abreviarTexto(contendo.map(item => item.rotuloTipo + ' ' + exibir(item.assinatura)).join(', '), LIMITE_DO_CONTEXTO),
+      parcial: this.temErroSintatico
+    };
   }
 
   obterSimbolos(limite = 5000) {

@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Teste da estrutura do arquivo Java</title>
+<style>
+body { font-family: Segoe UI, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+fieldset { margin: 1.5rem 0; padding: 1rem; }
+legend { font-weight: bold; }
+textarea { width: 100%; min-height: 4rem; }
+code { background: #eee; padding: 0 .2rem; }
+</style>
+</head>
+<body>
+<main>
+<h1>Teste da estrutura do arquivo Java</h1>
+<p>Versão de teste: a publicação atual em <code>artefatos\FADDA</code> do repositório, que foi substituída por esta versão mantendo a sua pasta <code>dados</code>. Feche o FADDA aberto e abra o <code>FADDA.exe</code> dessa pasta. Para cada passo, marque o resultado e escreva o que o NVDA leu ou o que quer mudar. No fim, use Copiar resultado e cole no chat.</p>
+<p>O que mudou: a aba Código ganhou o botão Estrutura do arquivo (Alt+E), também aberto com Ctrl+F12 dentro do editor. Ele abre uma lista pesquisável das classes, construtores e métodos do arquivo Java aberto, com tipo, assinatura, linha e hierarquia de tipos aninhados. Enter vai à declaração e devolve o foco ao código; Escape fecha sem mover o cursor. A consulta de posição (Ctrl+L) passa a dizer também a classe e o método ou construtor onde o cursor está. Use um arquivo Java com métodos sobrecarregados e classes aninhadas.</p>
+
+<form id="roteiro">
+<fieldset>
+<legend>Passo 1: Abrir a estrutura</legend>
+<p>Num arquivo Java com métodos sobrecarregados e tipos aninhados, abra a estrutura pelo botão Estrutura do arquivo e, depois, com Ctrl+F12 dentro do editor. Esperado: o foco cai na pesquisa, com a declaração que contém o cursor já selecionada. Ao percorrer a lista com as setas, o NVDA lê nome, tipo, assinatura, linha e a hierarquia de cada item. Diga se a ordem da leitura ou alguma informação atrapalha.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 2: Pesquisar, ir e cancelar</legend>
+<p>Digite parte do nome de um método, desça com a seta e pressione Enter. Esperado: o cursor vai ao identificador escolhido, o foco volta ao código e nada é editado (Ctrl+Z não desfaz nada novo). Abra de novo, percorra alguns itens e pressione Escape: o cursor e a seleção voltam ao ponto de antes, porque percorrer a lista não move o editor.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 3: Sobrecargas e assinaturas longas</legend>
+<p>Pesquise um método sobrecarregado. Esperado: os itens se distinguem pela assinatura (por exemplo <code>String tipo</code> e <code>int tipo</code>). Assinaturas muito longas aparecem abreviadas no meio, mantendo o início e o fim; pesquisar por um termo do trecho omitido ainda encontra o item.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 4: Enter antes do resultado e arquivo grande</legend>
+<p>Digite e pressione Enter logo em seguida, antes de a lista atualizar. Esperado: um retorno acessível, sem ir a um item antigo. Num arquivo grande, pesquise uma declaração que fica depois das primeiras 200 listadas: ela deve ser encontrada, e o diálogo explica quando a lista mostra só parte dos resultados.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 5: Contexto no Ctrl+L</legend>
+<p>Pressione Ctrl+L com o cursor no corpo de um método, depois fora de qualquer método, dentro da busca do Monaco (Ctrl+F) e num arquivo que não é Java. Esperado: um único anúncio, com linha, coluna, estado e breakpoint como antes e, quando houver, a classe e o método ou construtor. Fora de método, só o contexto reconhecido; sem análise Java, a consulta de posição continua funcionando.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 6: Troca de documento e casos de borda</legend>
+<p>Abra a estrutura e, com a análise em andamento, troque ou feche o arquivo ou o repositório. Esperado: nenhum salto, fala ou foco vindo do resultado antigo. Confira também um arquivo com erro de sintaxe (deve listar o que reconheceu e avisar a recuperação parcial), uma pesquisa sem resultados e um arquivo que não é Java (deve avisar que a linguagem não tem estrutura).</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 7: Repetir Ctrl+O e Alt+Up/Down</legend>
+<p>A estrutura reaproveita a análise de Alt+Up/Down, que ainda não foi homologada. Repita no editor real Ctrl+O para abrir um arquivo pela pesquisa e Alt+Seta para cima e Alt+Seta para baixo para ir à declaração anterior e à seguinte. O roteiro completo está em <code>docsoteirosbertura-pesquisa-e-declaracoes-java.html</code>. Os passos 10 a 12 de <code>docsoteiros\execucao-da-aplicacao.html</code> (botões de estado, causa da falha e Gradle) também continuam pendentes.</p>
+</fieldset>
+
+</form>
+<p><button type="button" id="copiar">Copiar resultado</button></p>
+<p id="situacao" role="status" aria-live="polite"></p>
+</main>
+
+<script>
+const formulario = document.getElementById('roteiro');
+formulario.querySelectorAll('fieldset').forEach((grupo, indice) => {
+  const numero = indice + 1;
+  const resultado = document.createElement('div');
+  resultado.setAttribute('role', 'radiogroup');
+  resultado.setAttribute('aria-label', `Resultado do passo ${numero}`);
+  ['Funcionou', 'Falhou', 'Não testado'].forEach((texto, posicao) => {
+    const rotulo = document.createElement('label');
+    const opcao = document.createElement('input');
+    opcao.type = 'radio';
+    opcao.name = `resultado${numero}`;
+    opcao.value = texto;
+    if (posicao === 2) opcao.checked = true;
+    rotulo.append(opcao, ` ${texto} `);
+    resultado.append(rotulo);
+  });
+  const rotuloDaObservacao = document.createElement('label');
+  rotuloDaObservacao.htmlFor = `observacao${numero}`;
+  rotuloDaObservacao.textContent = `Observação do passo ${numero}`;
+  const observacao = document.createElement('textarea');
+  observacao.id = `observacao${numero}`;
+  grupo.append(resultado, rotuloDaObservacao, observacao);
+});
+
+let copiando = false;
+
+async function copiarResultado() {
+  const linhas = ['Teste da estrutura do arquivo Java'];
+  formulario.querySelectorAll('fieldset').forEach((grupo, indice) => {
+    const numero = indice + 1;
+    const titulo = grupo.querySelector('legend').textContent;
+    const marcado = grupo.querySelector('input:checked').value;
+    const observacao = grupo.querySelector('textarea').value.trim();
+    linhas.push(`${titulo}: ${marcado}${observacao ? '. ' + observacao : ''}`);
+  });
+  const texto = linhas.join('\n');
+  const situacao = document.getElementById('situacao');
+  document.getElementById('resultado-para-copiar')?.remove();
+  try {
+    await navigator.clipboard.writeText(texto);
+    situacao.textContent = 'Resultado copiado. Cole no chat.';
+    return;
+  } catch {
+  }
+  const area = document.createElement('textarea');
+  area.id = 'resultado-para-copiar';
+  area.value = texto;
+  area.setAttribute('aria-label', 'Resultado para copiar');
+  document.getElementById('copiar').after(area);
+  area.focus();
+  area.select();
+  let copiado = false;
+  try {
+    copiado = document.execCommand('copy');
+  } catch {
+  }
+  if (copiado) {
+    area.remove();
+    document.getElementById('copiar').focus();
+    situacao.textContent = 'Resultado copiado. Cole no chat.';
+  } else {
+    situacao.textContent = 'Não foi possível copiar automaticamente. O resultado está selecionado no campo Resultado para copiar. Pressione Ctrl+C e cole no chat.';
+  }
+}
+
+document.getElementById('copiar').addEventListener('click', async () => {
+  if (copiando) return;
+  copiando = true;
+  try {
+    await copiarResultado();
+  } finally {
+    copiando = false;
+  }
+});
+</script>
+</body>
+</html>

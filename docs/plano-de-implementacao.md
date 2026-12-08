@@ -606,3 +606,18 @@ O escopo anterior ao Copilot inclui também navegação entre declarações com 
 Planejar J1 (lista de símbolos e anúncio do método atual), J2 (seleção estrutural e recolhimento), J3 (orientação contextual de breakpoints preservando JDI), J4 (contexto de método/classe integrado a C2 do chat) e J5 (navegação semântica, inicialmente Ctrl+Alt+B para ir às implementações). Escopo, dependências e aceite no [plano do editor](planejamento-editor-de-codigo.md#evoluções-java-após-a-navegação-estrutural).
 
 Tree-sitter é a base de estrutura local para J1–J4; Ctrl+Alt+B exige resolução semântica e homologação de servidor, com JDT LS como candidato. Essas evoluções não bloqueiam automaticamente o chat e não pertencem todas ao incremento imediato Ctrl+O/Alt+Up/Down. Manter distribuição por usuário e privilégios mínimos. Estado: planejado, sem implementação nesta atualização.
+
+### Próxima entrega da frente alternativa — 8 de dezembro de 2026
+
+Ctrl+O, pesquisa de arquivos e navegação Java Alt+Up/Down foram integrados na principal em `bbeb544`, com aceite manual ainda pendente. Próximo incremento escolhido: **J1 — Estrutura acessível do arquivo Java**, com lista pesquisável de declarações, salto direto e contexto de classe/método na consulta de posição. Reutilizar o worker existente, sem nova infraestrutura. [Escopo e critérios de aceite](planejamento-editor-de-codigo.md#próxima-entrega-da-frente-alternativa-j1--estrutura-acessível).
+
+A nova implementação deve partir do commit integrado, reconciliando primeiro a worktree antiga. J2–J5 continuam evoluções posteriores; a outra frente do Claude mantém seu escopo próprio. Nenhum código foi alterado ao registrar esta escolha.
+
+
+### J1 — Estrutura Java em worktree separada
+
+Implementado e revisado na branch `feature/estrutura-java-acessivel`, baseada em `bbeb544`, preservando a frente principal. Estrutura pesquisável (Ctrl+F12), assinaturas/hierarquia e contexto Java no Ctrl+L. O Claude corrigiu os achados da revisão complementar e do Sol; o mesmo Sol médio confirmou as correções e o ajuste final sem novos achados. Build sem avisos/erros; 214 testes do editor e 303 da aplicação aprovados (517). Registro das rodadas, limites e roteiro no [planejamento do editor](planejamento-editor-de-codigo.md#execução-de-j1-na-worktree-alternativa).
+
+A validação no WebView2 real e a escuta com NVDA continuam pendentes; assinaturas muito extensas são abreviadas e diferenças no trecho omitido exigem pesquisa específica ou leitura na linha. Sem commit, integração ou publicação de J1; o commit da interface aguarda a escuta do usuário conforme `AGENTS.md`.
+
+**Migração para a worktree principal — 8 de dezembro de 2026.** A pedido do usuário, as mudanças de J1 foram trazidas para a branch `feature/ajustes-versao-inicial`, sobre `c013233` (suporte a Gradle e revisões de reserva). O código entrou por mesclagem de três vias sem conflito; o `MainWindow.xaml` reúne o texto de ajuda do Gradle e as mudanças de J1. A worktree antiga `feature/navegacao-codigo-java` não tinha nada além do já integrado em `bbeb544`. Na principal: build sem avisos, Aplicação 307/307, Editor 214/214 e Infraestrutura 153/153. Publicado em `artefatos\FADDA` como `c013233-estrutura-java`, com o roteiro `docs/roteiros/estrutura-java.html`. Escuta com NVDA pendente; sem commit.

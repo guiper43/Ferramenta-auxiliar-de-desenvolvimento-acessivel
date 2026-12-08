@@ -24,6 +24,9 @@
         </WrapPanel>
 
         <WrapPanel Grid.Row="0" Grid.Column="1" Margin="0,0,0,8">
+            <Button Content="_Estrutura do arquivo" Padding="10,6" Margin="0,0,8,0"
+                    Click="AoClicarEmEstrutura" AutomationProperties.Name="Estrutura do arquivo"
+                    AutomationProperties.HelpText="Ctrl+F12. Pesquisa classes, construtores e métodos do arquivo Java atual." />
             <Button x:Name="BotaoDeclaracaoAnterior"
                     Content="Declaração _anterior"
                     Padding="10,6"

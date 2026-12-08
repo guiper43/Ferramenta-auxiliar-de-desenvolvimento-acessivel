@@ -12,7 +12,7 @@ namespace AuxiliarDesenvolvimento.App.Views;
 
 public partial class PainelDeCodigo : UserControl, ISuperficieDoEditor, IDestinoDeAnuncio
 {
-    private const string AjudaDoEditor = "Alt+1 vai à árvore de arquivos. Ctrl+O pesquisa e abre arquivo. Alt+Seta para cima vai à declaração anterior e Alt+Seta para baixo vai à próxima declaração em arquivos Java, incluindo classes, interfaces, enums, records, construtores e métodos. Ctrl+S salva. Ctrl+F4 fecha o arquivo. Ctrl+Espaço mostra sugestões; Tab aceita a sugestão. Ctrl+M alterna Tab entre mover o foco e indentar. Ctrl+F busca. Ctrl+H substitui. Ctrl+G vai para linha. Ctrl+L informa linha, coluna, breakpoint e estado. F9 marca ou remove breakpoint. Ctrl+Shift+W fecha o repositório.";
+    private const string AjudaDoEditor = "Alt+1 vai à árvore de arquivos. Ctrl+O pesquisa e abre arquivo. Alt+Seta para cima vai à declaração anterior e Alt+Seta para baixo vai à próxima declaração em arquivos Java, incluindo classes, interfaces, enums, records, construtores e métodos. Ctrl+F12 abre a estrutura pesquisável do arquivo Java. Ctrl+S salva. Ctrl+F4 fecha o arquivo. Ctrl+Espaço mostra sugestões; Tab aceita a sugestão. Ctrl+M alterna Tab entre mover o foco e indentar. Ctrl+F busca. Ctrl+H substitui. Ctrl+G vai para linha. Ctrl+L informa linha, coluna, breakpoint, estado e contexto Java. F9 marca ou remove breakpoint. Ctrl+Shift+W fecha o repositório.";
     private const string NomeSemArquivo = "Código, nenhum arquivo aberto";
     private static readonly TimeSpan PrazoDoTexto = TimeSpan.FromSeconds(10);
     private CodigoViewModel? viewModel;
@@ -20,6 +20,7 @@ public partial class PainelDeCodigo : UserControl, ISuperficieDoEditor, IDestino
     private bool editorJaPronto;
     private bool focoAposAbertura;
     private bool focoDaPosicaoVigente;
+    private DialogoDeEstruturaJava? dialogoEstrutura;
     private bool escolhendoLinha;
     private bool pesquisandoLocalmente;
     private readonly HashSet<string> anunciosDeSugestaoPendentes = new(StringComparer.Ordinal);
@@ -56,12 +57,14 @@ public partial class PainelDeCodigo : UserControl, ISuperficieDoEditor, IDestino
 
     public void Carregar(string idDocumento, string texto, string linguagem, bool somenteLeitura, string rotulo)
     {
+        dialogoEstrutura?.Close();
         Painel.DefinirDescricaoAcessivel(rotulo, AjudaDoEditor);
         Painel.CarregarArquivo(idDocumento, texto, linguagem, somenteLeitura, rotulo);
     }
 
     public void Esvaziar(string mensagem)
     {
+        dialogoEstrutura?.Close();
         Painel.DefinirDescricaoAcessivel(NomeSemArquivo, AjudaDoEditor);
         Painel.CarregarArquivo("sem-arquivo", mensagem, "plaintext", somenteLeitura: true, NomeSemArquivo);
     }
@@ -92,6 +95,45 @@ public partial class PainelDeCodigo : UserControl, ISuperficieDoEditor, IDestino
         if (posicao.AindaValida())
         {
             Painel.IrParaLinha(posicao.Linha, posicao.AindaValida, () => focoDaPosicaoVigente && posicao.DeveMoverFoco(), posicao.VersaoDoTexto);
+        }
+    }
+
+    public void AbrirEstrutura()
+    {
+        if (dialogoEstrutura is not null || viewModel is null)
+        {
+            return;
+        }
+        if (viewModel.Editor.Documento is not { } documento)
+        {
+            viewModel.Editor.Informar(EditorDeArquivoViewModel.SemArquivo);
+            return;
+        }
+
+        CancelarFocoAposAbertura();
+        var ambiente = viewModel.AmbienteAtual;
+        var vinculo = Painel.CargaVigente;
+        var dialogo = new DialogoDeEstruturaJava(Painel.ConsultarEstruturaAsync) { Owner = Window.GetWindow(this) };
+        dialogoEstrutura = dialogo;
+        try
+        {
+            var confirmou = dialogo.ShowDialog() == true;
+            if (!viewModel.AmbienteAtivo(ambiente) || !ReferenceEquals(documento, viewModel.Editor.Documento))
+            {
+                return;
+            }
+            if (confirmou && dialogo.Escolhida is { } alvo && dialogo.Resultado is { } resultado)
+            {
+                Painel.IrParaDeclaracao(resultado, alvo, vinculo);
+            }
+            else
+            {
+                Painel.FocarEditor(vinculo);
+            }
+        }
+        finally
+        {
+            dialogoEstrutura = null;
         }
     }
 
@@ -228,6 +270,9 @@ public partial class PainelDeCodigo : UserControl, ISuperficieDoEditor, IDestino
             case "Ctrl+S":
                 ExecutarSemRepetir(ViewModel.SalvarCommand);
                 break;
+            case "Ctrl+F12":
+                AbrirEstrutura();
+                break;
             case "Ctrl+G":
                 IrParaLinha();
                 break;
@@ -257,6 +302,8 @@ public partial class PainelDeCodigo : UserControl, ISuperficieDoEditor, IDestino
     private void AoClicarEmPesquisarArquivos(object sender, RoutedEventArgs e) => SolicitarPesquisaDeArquivo();
 
     private void AoClicarEmDeclaracaoAnterior(object sender, RoutedEventArgs e) => viewModel?.DeclaracaoAnteriorCommand.Execute(null);
+
+    private void AoClicarEmEstrutura(object sender, RoutedEventArgs e) => AbrirEstrutura();
 
     private void AoClicarEmProximaDeclaracao(object sender, RoutedEventArgs e) => viewModel?.ProximaDeclaracaoCommand.Execute(null);
 
@@ -363,14 +410,18 @@ public partial class PainelDeCodigo : UserControl, ISuperficieDoEditor, IDestino
 
     private void AoPressionarTeclaNoPainel(object sender, KeyEventArgs e)
     {
-        if (Keyboard.Modifiers != ModifierKeys.Control || e.Key is not (Key.F4 or Key.S or Key.O))
+        if (Keyboard.Modifiers != ModifierKeys.Control || e.Key is not (Key.F4 or Key.S or Key.O or Key.F12))
         {
             return;
         }
 
         if (!e.IsRepeat)
         {
-            if (e.Key == Key.O)
+            if (e.Key == Key.F12)
+            {
+                AbrirEstrutura();
+            }
+            else if (e.Key == Key.O)
             {
                 SolicitarPesquisaDeArquivo();
             }

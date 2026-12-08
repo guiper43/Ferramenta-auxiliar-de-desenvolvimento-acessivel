@@ -19,7 +19,10 @@ public sealed record MensagemParaEditor(
     [property: JsonPropertyName("versao")] int? Versao = null,
     [property: JsonPropertyName("linhas")] IReadOnlyList<int>? Linhas = null,
     [property: JsonPropertyName("focar")] bool? Focar = null,
-    [property: JsonPropertyName("direcao")] string? Direcao = null);
+    [property: JsonPropertyName("direcao")] string? Direcao = null,
+    [property: JsonPropertyName("consulta")] int? Consulta = null,
+    [property: JsonPropertyName("idDeclaracao")] int? IdDeclaracao = null,
+    [property: JsonPropertyName("carga")] int? Carga = null);
 
 public sealed record MensagemDoEditor(
     [property: JsonPropertyName("tipo")] string Tipo,
@@ -48,7 +51,11 @@ public sealed record MensagemDoEditor(
     [property: JsonPropertyName("situacao")] string? Situacao = null,
     [property: JsonPropertyName("tipoDeclaracao")] string? TipoDeclaracao = null,
     [property: JsonPropertyName("nomeDeclaracao")] string? NomeDeclaracao = null,
-    [property: JsonPropertyName("origemAtalho")] bool? OrigemAtalho = null);
+    [property: JsonPropertyName("origemAtalho")] bool? OrigemAtalho = null,
+    [property: JsonPropertyName("contexto")] string? Contexto = null,
+    [property: JsonPropertyName("itens")] IReadOnlyList<DeclaracaoJava>? Itens = null,
+    [property: JsonPropertyName("idAtual")] int? IdAtual = null,
+    [property: JsonPropertyName("parcial")] bool? Parcial = null);
 
 public sealed record ResultadoValidacaoMensagem(
     bool Valida,
@@ -76,6 +83,7 @@ public static class ProtocoloDaPonte
         "sugestaoAceita",
         "focoAlterado",
         "navegacaoDeclaracao",
+        "estruturaJava",
     };
 
     private static readonly HashSet<string> AtalhosPermitidos = new(StringComparer.Ordinal)
@@ -84,6 +92,7 @@ public static class ProtocoloDaPonte
         "Ctrl+S",
         "Ctrl+G",
         "Ctrl+L",
+        "Ctrl+F12",
         "Ctrl+J",
         "Ctrl+F4",
         "Ctrl+Shift+W",
@@ -219,6 +228,11 @@ public static class ProtocoloDaPonte
             return new ResultadoValidacaoMensagem(false, null, $"Atalho não permitido na ponte: '{mensagem.Atalho ?? "(nulo)"}'.");
         }
 
+        if (mensagem.Contexto?.Length > 1000 || (mensagem.Tipo == "estruturaJava" && !EstruturaValida(mensagem)))
+        {
+            return new ResultadoValidacaoMensagem(false, null, "Resposta de estrutura Java inválida.");
+        }
+
         return new ResultadoValidacaoMensagem(true, mensagem, null);
     }
 
@@ -255,9 +269,19 @@ public static class ProtocoloDaPonte
             && mensagem.Linha is >= 1;
     }
 
+    private static bool EstruturaValida(MensagemDoEditor mensagem) =>
+        mensagem.Pedido is >= 1 && mensagem.Revisao is >= 1 && mensagem.Versao is >= 1
+        && mensagem.Situacao is "pronta" or "indisponivel" or "linguagemNaoSuportada"
+        && mensagem.Itens is { Count: <= 200 } itens && mensagem.Total >= itens.Count
+        && itens.All(item => item is not null && item.Id > 0 && item.Linha > 0 && item.Coluna > 0
+            && !string.IsNullOrWhiteSpace(item.Assinatura) && item.Caminho is not null
+            && item.Assinatura.Length <= DeclaracaoJava.LimiteDoTrechoAnunciado
+            && item.Caminho.Length <= DeclaracaoJava.LimiteDoTrechoAnunciado
+            && TiposDeDeclaracaoPermitidos.Contains(item.Tipo));
+
     private static bool ExigeDocumentoAtivo(string tipo) =>
-        tipo is "conteudoAlterado" or "posicaoAlterada" or "documentoCarregado" or "textoAtual" or "sugestaoFocada" or "sugestaoAceita" or "navegacaoDeclaracao";
+        tipo is "conteudoAlterado" or "posicaoAlterada" or "documentoCarregado" or "textoAtual" or "sugestaoFocada" or "sugestaoAceita" or "navegacaoDeclaracao" or "estruturaJava";
 
     private static bool ExigeVersao(string tipo) =>
-        tipo is "conteudoAlterado" or "documentoCarregado" or "textoAtual" or "navegacaoDeclaracao";
+        tipo is "conteudoAlterado" or "documentoCarregado" or "textoAtual" or "navegacaoDeclaracao" or "estruturaJava";
 }

@@ -131,6 +131,8 @@ public sealed partial class EditorDeArquivoViewModel(
     public (string IdDocumento, int? Versao)? VersaoSalvaAtual() =>
         Documento is { Modificado: false } atual && idDocumento is { } id ? (id, cargaConfirmada ? atual.VersaoSalva : null) : null;
 
+    public bool DocumentoAtual(string? id) => id is not null && id == idDocumento && !encerrado;
+
     public bool TextoSalvoNaVersao(string? id, int? versao) =>
         Documento is { } atual && id is not null && id == idDocumento && versao == atual.VersaoSalva;
 

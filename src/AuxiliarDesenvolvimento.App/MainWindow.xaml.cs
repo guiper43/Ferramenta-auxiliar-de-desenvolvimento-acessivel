@@ -245,6 +245,12 @@ public partial class MainWindow : Window
                 }
 
                 return true;
+            case Key.F12:
+                if (!repeticao)
+                {
+                    ExibirCodigo(PainelDeCodigo.AbrirEstrutura);
+                }
+                return true;
             case Key.G:
                 if (!repeticao)
                 {
