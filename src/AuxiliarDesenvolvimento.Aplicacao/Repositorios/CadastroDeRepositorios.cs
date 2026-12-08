@@ -11,8 +11,7 @@ public sealed record PreparacaoDoContextPath(Repositorio Repositorio, int Tamanh
 public sealed class CadastroDeRepositorios(
     IRepositorioStore repositorioStore,
     IGitRepositoryInfo git,
-    PublicacaoDoContextPath publicacao,
-    ICaminhosFisicos caminhosFisicos)
+    PublicacaoDoContextPath publicacao)
 {
     private readonly SemaphoreSlim acesso = new(1, 1);
     private List<Repositorio> repositorios = [];
@@ -32,35 +31,6 @@ public sealed class CadastroDeRepositorios(
             var alterado = atual with { FerramentaDeBuild = ferramenta };
             await SalvarAsync([.. repositorios.Select(repositorio => repositorio.Id == id ? alterado : repositorio)], cancelamento);
             return Resultado.Ok($"{atual.NomeOriginal} vai usar {ferramenta}, com o {ComandosDeBuild.Wrapper(ferramenta)}.");
-        }, cancelamento);
-
-    public Task<Resultado> AlterarPastaDeLogsAsync(Guid id, string pasta, CancellationToken cancelamento = default) =>
-        ComAcessoExclusivoAsync(async () =>
-        {
-            if (Buscar(id) is not { } atual)
-            {
-                return Resultado.Falha("O repositório não está mais cadastrado.");
-            }
-
-            if (!Path.IsPathFullyQualified(pasta))
-            {
-                return Resultado.Falha("Escolha uma pasta de logs com o caminho completo.");
-            }
-
-            if (await Task.Run(() => LogDeBuild.RecusaDaPastaDeLogs(atual.CaminhoLocal, pasta, caminhosFisicos), cancelamento) is { } recusa)
-            {
-                return Resultado.Falha($"Escolha outra pasta de logs, fora de {atual.NomeOriginal}: {recusa} O último log já fica no repositório, em {LogDeBuild.UltimoNoRepositorio}.");
-            }
-
-            var outros = repositorios.Where(repositorio => repositorio.Id != id).ToList();
-            if (await Task.Run(() => outros.FirstOrDefault(outro => LogDeBuild.FicaDentroDoRepositorio(outro.CaminhoLocal, pasta, caminhosFisicos) == true), cancelamento) is { } dono)
-            {
-                return Resultado.Falha($"Escolha outra pasta de logs, fora de {dono.NomeOriginal}: os arquivos do histórico entrariam no Git e na sincronização desse repositório.");
-            }
-
-            var alterado = atual with { PastaDeLogs = Path.GetFullPath(pasta) };
-            await SalvarAsync([.. repositorios.Select(repositorio => repositorio.Id == id ? alterado : repositorio)], cancelamento);
-            return Resultado.Ok($"O histórico dos logs de build de {atual.NomeOriginal} vai ficar em {alterado.PastaDeLogs}.");
         }, cancelamento);
 
     public Task<Resultado> AlterarPortaDeDebugAsync(Guid id, int porta, CancellationToken cancelamento = default) =>

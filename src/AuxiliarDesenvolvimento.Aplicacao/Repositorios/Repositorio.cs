@@ -9,7 +9,6 @@ public sealed record Repositorio(
     FerramentaDeBuild? FerramentaDeBuild,
     ConfiguracaoDeDebug ConfiguracaoDeDebug,
     string? CaminhoDoContextPath = null,
-    string? PastaDeLogs = null,
     string? PerfilDoSpring = null);
 
 public sealed record ConfiguracaoDeDebug(int Porta)

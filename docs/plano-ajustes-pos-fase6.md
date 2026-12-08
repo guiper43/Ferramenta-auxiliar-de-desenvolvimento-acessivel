@@ -20,7 +20,7 @@ Cada item traz uma recomendação para o usuário confirmar ou trocar. Em 5 de d
 | D3 | Foco inicial da confirmação de saída e saída direta sem operações ativas | Incremento 2 | Foco em Cancelar; sem operações ativas, incluindo preparação e finalização, sair sem confirmar |
 | D4 | Debug ao sair: só desconectar ou também oferecer terminar a JVM | Incremento 2 | Só desconectar, informando que a aplicação continua em execução |
 | D5 | ContextPath existente: pasta indisponível, OneDrive no modo explícito, pastas com dono divergente ou sem registro | Incremento 3 | Ver seção ContextPath |
-| D6 | Padrão de nomes, conteúdo e local dos logs conforme os `.bat` do Sicredi | Incremento 5 | Último log em `copilot-build-evidence/latest-gradle-build.txt` dentro do repositório, que o script de sincronização indexa como evidência, e histórico com um arquivo por execução na pasta de logs escolhida, fora do repositório; ver seção Logs |
+| D6 | Padrão de nomes, conteúdo e local dos logs conforme os `.bat` do Sicredi | Incremento 5 | Último log em `copilot-build-evidence/latest-gradle-build.txt` dentro do repositório, que o script de sincronização indexa como evidência. Desde 7/12/2026 não há histórico nem pasta de logs a escolher; ver a revisão de D6 nos resultados do incremento 5 |
 | D7 | Caminho fixo da instalação de uso | Incremento 4 | `%LOCALAPPDATA%\Programs\AuxiliarDesenvolvimento`, fora de pastas sincronizadas pelo OneDrive; com D8, `%LOCALAPPDATA%\Programs\FADDA` |
 | D8 | Alcance da troca do nome para Ferramenta auxiliar de desenvolvimento acessível, sigla FADDA | Renomeação | Título da janela, LEIA-ME, mensagens do atualizador, `FADDA.exe`, pasta padrão `Programs\FADDA` e pacotes `FADDA-<versão>`; projetos, namespaces e pacote Java mantidos |
 | D9 | Navegação de arquivos em árvore | Incremento 6 | Árvore fixa à esquerda do código, como a janela Project do IntelliJ; ver seção Incremento 6 |
@@ -492,6 +492,14 @@ Pendente, conforme o roteiro `incremento5-logs.html`.
   - Rodada 28: caminho do último log acima de 259 caracteres, recusado na gravação em vez de bloquear a sincronização; também foi corrigida uma instabilidade antiga no teste do log adiado.
   - Rodada 29, thread `01a24a1f-18e1-7683-b3d2-8e64b70cb547`: sem achados.
 - Gemini Neon e Astra não foram acionados: os achados de cada rodada eram corrigíveis e foram confirmados na rodada seguinte.
+
+### Revisão de D6 em 7 de dezembro de 2026: só o log no repositório
+
+O usuário retirou a obrigatoriedade da pasta de logs: o log fica sempre no repositório original, no caminho que o script de sincronização já lê, e não há mais histórico fora dele.
+
+- Cada build continua substituindo `copilot-build-evidence/latest-gradle-build.txt`, com as mesmas verificações de junção, link, caminho físico e tamanho. O build não pede pasta e a situação do build informa onde fica o log.
+- Removidos o histórico (um arquivo por build), o botão Configurar pasta de logs (Alt+P), o pedido da pasta no primeiro build ou teste de classe, `CadastroDeRepositorios.AlterarPastaDeLogsAsync` e `Repositorio.PastaDeLogs`. Um `repositorios.json` antigo com `pastaDeLogs` continua sendo lido e a propriedade é descartada na próxima gravação.
+- Build sem avisos. Aplicação 303/303, Editor 147/147 e Infraestrutura 151/152 com a falha ambiental conhecida de `GitCliTests`, que passou ao repetir só essa classe. Codex (GPT-6.2-Sol, médio) sem regressão funcional; os dois achados baixos, de documentação e roteiro, foram corrigidos. UI Automation da versão publicada em `artefatos\FADDA`: sem o botão Configurar pasta de logs, situação do build com o caminho do log, e Executar test gravou o `latest-gradle-build.txt` sem pedir pasta. Escuta com NVDA pendente, pelo passo 11 do roteiro.
 
 ## Resultados do incremento 6
 

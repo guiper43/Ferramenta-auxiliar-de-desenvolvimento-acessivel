@@ -474,9 +474,92 @@ public sealed class EditorDeArquivoViewModelTests : IDisposable
     {
         dialogos.ArquivoEscolhido = Caminho;
 
-        await editor.BuscarArquivoAsync();
+        var abriu = await editor.BuscarArquivoAsync();
 
+        Assert.True(abriu);
         Assert.Equal("App.java", editor.Documento?.Nome);
+    }
+
+    [Fact]
+    public async Task BuscarArquivoCanceladoRetornaFalsoEMantemDocumentoAtual()
+    {
+        await AbrirAsync();
+        dialogos.ArquivoEscolhido = null;
+
+        var abriu = await editor.BuscarArquivoAsync();
+
+        Assert.False(abriu);
+        Assert.Equal("App.java", editor.Documento?.Nome);
+        Assert.Contains("cancelada", notificador.UltimoStatus);
+    }
+
+    [Fact]
+    public async Task NavegarDeclaracaoExigeArquivoJavaENaoMarcaComoModificado()
+    {
+        editor.NavegarDeclaracao("proxima", focar: true);
+        Assert.Equal(EditorDeArquivoViewModel.SemArquivo, notificador.UltimoStatus);
+        Assert.Empty(superficie.NavegacoesSolicitadas);
+
+        File.WriteAllText(Path.Combine(raiz, "src", "config.yml"), "server:\r\n  port: 8080\r\n");
+        var editorComYml = new EditorDeArquivoViewModel(
+            new EdicaoDeArquivos(new ArquivoDeTextoNoDisco(), new CaminhosFisicosDoWindows()),
+            new ArquivosDeCodigo(new GitSimulado([Caminho, "src/config.yml"]), new LeitorDeCodigoNoDisco()),
+            pontosDeParada,
+            _ => false,
+            dialogos,
+            notificador);
+        superficie.AoCarregar = id => editorComYml.RegistrarCarga(id, 1);
+        editorComYml.DefinirSuperficie(superficie);
+        editorComYml.Conectar(repositorio, ambiente);
+        Assert.True(await editorComYml.AbrirAsync("src/config.yml"));
+
+        editorComYml.NavegarDeclaracao("proxima", focar: true);
+        Assert.Contains("apenas para arquivos Java", notificador.UltimoStatus);
+        Assert.Empty(superficie.NavegacoesSolicitadas);
+
+        Assert.True(await editorComYml.AbrirAsync(Caminho));
+        var idJava = superficie.IdCarregado!;
+        editorComYml.NavegarDeclaracao("proxima", focar: true);
+        Assert.Equal([("proxima", true)], superficie.NavegacoesSolicitadas);
+
+        editorComYml.RegistrarNavegacaoDeDeclaracao(new ResultadoDeNavegacaoDeDeclaracao(
+            "documento-antigo",
+            1,
+            1,
+            1,
+            "encontrada",
+            "Método",
+            "obsoleto",
+            99));
+        Assert.DoesNotContain("obsoleto", notificador.UltimoStatus);
+
+        editorComYml.RegistrarNavegacaoDeDeclaracao(new ResultadoDeNavegacaoDeDeclaracao(
+            idJava,
+            1,
+            1,
+            2,
+            "encontrada",
+            "Método",
+            "calcularTotal",
+            48));
+        Assert.Equal("Método calcularTotal, linha 48.", notificador.UltimoStatus);
+        Assert.False(editorComYml.Documento!.Modificado);
+    }
+
+    [Fact]
+    public void RegistrarNavegacaoSemArquivoAbertoAnunciaSemArquivo()
+    {
+        editor.RegistrarNavegacaoDeDeclaracao(new ResultadoDeNavegacaoDeDeclaracao(
+            "sem-arquivo",
+            1,
+            1,
+            1,
+            "indisponivel",
+            null,
+            null,
+            null));
+
+        Assert.Equal(EditorDeArquivoViewModel.SemArquivo, notificador.UltimoStatus);
     }
 
     [Fact]
@@ -733,7 +816,24 @@ public sealed class EditorDeArquivoViewModelTests : IDisposable
                 Assert.Null(painel.ObterTextoAsync().Result);
                 painel.Carregar("arquivo-1", "x", "java", somenteLeitura: false, "Editor de código: App.java");
                 Assert.Equal("Editor de código: App.java", System.Windows.Automation.AutomationProperties.GetName(navegador));
-                Assert.Contains("F9", System.Windows.Automation.AutomationProperties.GetHelpText(navegador));
+                var ajuda = System.Windows.Automation.AutomationProperties.GetHelpText(navegador);
+                Assert.Contains("F9", ajuda);
+                Assert.Contains("Ctrl+O", ajuda);
+                Assert.Contains("Alt+Seta para cima", ajuda);
+                Assert.Contains("Alt+Seta para baixo", ajuda);
+                Assert.DoesNotContain("Ctrl+P", ajuda);
+
+                var botaoPesquisar = Assert.IsType<System.Windows.Controls.Button>(painel.FindName("BotaoPesquisarArquivos"));
+                Assert.Equal("Pesquisar arquivos", System.Windows.Automation.AutomationProperties.GetName(botaoPesquisar));
+                Assert.Contains("Ctrl+O", System.Windows.Automation.AutomationProperties.GetHelpText(botaoPesquisar));
+
+                var botaoAnterior = Assert.IsType<System.Windows.Controls.Button>(painel.FindName("BotaoDeclaracaoAnterior"));
+                Assert.Equal("Declaração anterior", System.Windows.Automation.AutomationProperties.GetName(botaoAnterior));
+                Assert.Contains("Alt+Seta para cima", System.Windows.Automation.AutomationProperties.GetHelpText(botaoAnterior));
+
+                var botaoProxima = Assert.IsType<System.Windows.Controls.Button>(painel.FindName("BotaoProximaDeclaracao"));
+                Assert.Equal("Próxima declaração", System.Windows.Automation.AutomationProperties.GetName(botaoProxima));
+                Assert.Contains("Alt+Seta para baixo", System.Windows.Automation.AutomationProperties.GetHelpText(botaoProxima));
 
                 var escolha = new DialogoDeEscolha("Alterações não salvas", "App.java tem alterações.", ["_Salvar", "_Descartar alterações", "_Cancelar"]);
                 var botoes = ((System.Windows.Controls.Panel)escolha.FindName("Opcoes")).Children.OfType<System.Windows.Controls.Button>().ToList();
@@ -779,6 +879,8 @@ public sealed class EditorDeArquivoViewModelTests : IDisposable
 
         public (string?, int)? UltimoSalvo { get; private set; }
 
+        public List<(string Direcao, bool Focar)> NavegacoesSolicitadas { get; } = [];
+
         public Action<string>? AoCarregar { get; set; }
 
         public string? MensagemSemArquivo { get; private set; }
@@ -816,6 +918,9 @@ public sealed class EditorDeArquivoViewModelTests : IDisposable
             UltimoSalvo = (idDocumento, versao);
             AoMarcarSalvo?.Invoke();
         }
+
+        public void NavegarDeclaracao(string direcao, bool focar) =>
+            NavegacoesSolicitadas.Add((direcao, focar));
     }
 
     private sealed class DialogosSimulados : IDialogos

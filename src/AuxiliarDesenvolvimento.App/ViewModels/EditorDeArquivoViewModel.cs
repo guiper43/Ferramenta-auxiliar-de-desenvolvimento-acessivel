@@ -17,7 +17,7 @@ public sealed partial class EditorDeArquivoViewModel(
     IDialogos dialogos,
     Notificador notificador) : ObservableObject
 {
-    public const string SemArquivo = "Nenhum arquivo aberto. Use Alt+1 para ir à árvore de arquivos ou Ctrl+P para buscar um arquivo do repositório aberto.";
+    public const string SemArquivo = "Nenhum arquivo aberto. Use Alt+1 para ir à árvore de arquivos, Ctrl+O ou Pesquisar arquivos para abrir um arquivo do repositório aberto.";
     private const string AvisoDeDepuracao = "A aplicação em depuração continua com a versão compilada anteriormente, e os breakpoints deste arquivo podem não corresponder às linhas novas.";
     private ISuperficieDoEditor? superficie;
     private Repositorio? repositorio;
@@ -25,6 +25,7 @@ public sealed partial class EditorDeArquivoViewModel(
     private string? idDocumento;
     private int sequenciaDeDocumentos;
     private bool operando;
+    private bool buscandoArquivo;
     private bool avisoDeDepuracaoDado;
     private bool cargaConfirmada;
     private bool encerrado = true;
@@ -196,11 +197,77 @@ public sealed partial class EditorDeArquivoViewModel(
         }
     }
 
-    public async Task BuscarArquivoAsync()
+    public async Task<bool> BuscarArquivoAsync()
     {
         if (repositorio is not { } repositorioDaBusca || !AmbienteContinua())
         {
             Informar("Abra um repositório antes de buscar um arquivo.");
+            return false;
+        }
+
+        if (operando || buscandoArquivo)
+        {
+            Informar("Aguarde a operação em andamento no editor.");
+            return false;
+        }
+
+        buscandoArquivo = true;
+        var ambienteDaBusca = ambiente;
+        try
+        {
+            IReadOnlyList<string> lista;
+            try
+            {
+                lista = await arquivos.ListarAsync(repositorioDaBusca);
+            }
+            catch (FalhaDeOperacaoException falha)
+            {
+                Informar(falha.Message);
+                return false;
+            }
+
+            if (!BuscaContinua(ambienteDaBusca))
+            {
+                return false;
+            }
+
+            if (lista.Count == 0)
+            {
+                Informar($"Nenhum arquivo encontrado em {repositorioDaBusca.NomeOriginal}.");
+                return false;
+            }
+
+            if (dialogos.EscolherArquivo(repositorioDaBusca.NomeOriginal, lista) is not { } escolhido)
+            {
+                Informar("Busca de arquivo cancelada.");
+                return false;
+            }
+
+            return BuscaContinua(ambienteDaBusca) && await AbrirAsync(escolhido);
+        }
+        finally
+        {
+            buscandoArquivo = false;
+        }
+    }
+
+    public void NavegarDeclaracao(string direcao, bool focar)
+    {
+        if (!AmbienteContinua())
+        {
+            Informar(ambiente is { Fechando: true } ? "Navegação indisponível porque o repositório está sendo fechado." : SemArquivo);
+            return;
+        }
+
+        if (Documento is not { } atual || idDocumento is null)
+        {
+            Informar(SemArquivo);
+            return;
+        }
+
+        if (!string.Equals(LinguagemDoEditor.DoArquivo(atual.CaminhoRelativo), "java", StringComparison.Ordinal))
+        {
+            Informar(AnuncioDeDeclaracao.Descrever("linguagemNaoSuportada"));
             return;
         }
 
@@ -210,39 +277,36 @@ public sealed partial class EditorDeArquivoViewModel(
             return;
         }
 
-        var ambienteDaBusca = ambiente;
-        IReadOnlyList<string> lista;
-        try
-        {
-            lista = await arquivos.ListarAsync(repositorioDaBusca);
-        }
-        catch (FalhaDeOperacaoException falha)
-        {
-            Informar(falha.Message);
-            return;
-        }
+        superficie?.NavegarDeclaracao(direcao, focar);
+    }
 
-        if (!BuscaContinua(ambienteDaBusca))
+    public void RegistrarNavegacaoDeDeclaracao(ResultadoDeNavegacaoDeDeclaracao resultado)
+    {
+        if (!AmbienteContinua())
         {
             return;
         }
 
-        if (lista.Count == 0)
+        if (Documento is null)
         {
-            Informar($"Nenhum arquivo encontrado em {repositorioDaBusca.NomeOriginal}.");
+            if (string.Equals(resultado.IdDocumento, "sem-arquivo", StringComparison.Ordinal))
+            {
+                Informar(SemArquivo);
+            }
+
             return;
         }
 
-        if (dialogos.EscolherArquivo(repositorioDaBusca.NomeOriginal, lista) is not { } escolhido)
+        if (resultado.IdDocumento != idDocumento)
         {
-            Informar("Busca de arquivo cancelada.");
             return;
         }
 
-        if (BuscaContinua(ambienteDaBusca))
-        {
-            await AbrirAsync(escolhido);
-        }
+        Informar(AnuncioDeDeclaracao.Descrever(
+            resultado.Situacao,
+            resultado.TipoDeclaracao,
+            resultado.NomeDeclaracao,
+            resultado.Linha));
     }
 
     private bool BuscaContinua(AmbienteDoRepositorio? ambienteDaBusca)

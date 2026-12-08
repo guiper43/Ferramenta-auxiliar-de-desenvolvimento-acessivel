@@ -5,18 +5,49 @@
              xmlns:vm="clr-namespace:AuxiliarDesenvolvimento.App.ViewModels"
              PreviewKeyDown="AoPressionarTeclaNoPainel">
     <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="320" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
+
+        <WrapPanel Grid.Row="0" Grid.Column="0" Margin="0,0,12,8">
+            <Button x:Name="BotaoPesquisarArquivos"
+                    Content="_Pesquisar arquivos"
+                    Padding="10,6"
+                    Click="AoClicarEmPesquisarArquivos"
+                    AutomationProperties.Name="Pesquisar arquivos"
+                    AutomationProperties.HelpText="Ctrl+O. Pesquisa e abre um arquivo do repositório aberto por nome ou caminho relativo." />
+        </WrapPanel>
+
+        <WrapPanel Grid.Row="0" Grid.Column="1" Margin="0,0,0,8">
+            <Button x:Name="BotaoDeclaracaoAnterior"
+                    Content="Declaração _anterior"
+                    Padding="10,6"
+                    Margin="0,0,8,0"
+                    Click="AoClicarEmDeclaracaoAnterior"
+                    AutomationProperties.Name="Declaração anterior"
+                    AutomationProperties.HelpText="Alt+Seta para cima no editor. Move o cursor para a declaração Java anterior no arquivo aberto, incluindo classes, interfaces, enums, records, construtores e métodos." />
+            <Button x:Name="BotaoProximaDeclaracao"
+                    Content="Pró_xima declaração"
+                    Padding="10,6"
+                    Click="AoClicarEmProximaDeclaracao"
+                    AutomationProperties.Name="Próxima declaração"
+                    AutomationProperties.HelpText="Alt+Seta para baixo no editor. Move o cursor para a próxima declaração Java no arquivo aberto, incluindo classes, interfaces, enums, records, construtores e métodos." />
+        </WrapPanel>
+
         <TreeView x:Name="ArvoreDeArquivos"
+                  Grid.Row="1"
                   Grid.Column="0"
                   Margin="0,0,12,0"
                   ItemsSource="{Binding Arvore}"
                   PreviewKeyDown="AoPressionarTeclaNaArvore"
                   GotKeyboardFocus="AoReceberFocoNaArvore"
                   AutomationProperties.Name="Arquivos do repositório"
-                  AutomationProperties.HelpText="Seta para a direita expande a pasta, seta para a esquerda recolhe. Enter abre o arquivo no editor. Ctrl+F4 fecha o arquivo aberto. Escape volta ao editor. Alt+1 volta à árvore.">
+                  AutomationProperties.HelpText="Seta para a direita expande a pasta, seta para a esquerda recolhe. Enter abre o arquivo no editor. Ctrl+O pesquisa arquivo. Ctrl+F4 fecha o arquivo aberto. Escape volta ao editor. Alt+1 volta à árvore.">
             <TreeView.ItemContainerStyle>
                 <Style TargetType="TreeViewItem">
                     <Setter Property="IsExpanded" Value="{Binding EstaExpandida, Mode=TwoWay}" />
@@ -31,6 +62,6 @@
                 </HierarchicalDataTemplate>
             </TreeView.ItemTemplate>
         </TreeView>
-        <editor:PainelMonacoWebView2 x:Name="Painel" Grid.Column="1" />
+        <editor:PainelMonacoWebView2 x:Name="Painel" Grid.Row="1" Grid.Column="1" />
     </Grid>
 </UserControl>

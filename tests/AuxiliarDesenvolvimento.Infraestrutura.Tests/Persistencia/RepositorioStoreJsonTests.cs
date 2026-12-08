@@ -72,7 +72,7 @@ public sealed class RepositorioStoreJsonTests : IDisposable
     }
 
     [Fact]
-    public async Task ConservaOContextPathExistenteEAPastaDeLogs()
+    public async Task ConservaOContextPathExistente()
     {
         var aplicativo = pasta.Combinar("app");
         var repositorio = new Repositorio(
@@ -81,8 +81,7 @@ public sealed class RepositorioStoreJsonTests : IDisposable
             @"C:\repos\servico",
             null,
             ConfiguracaoDeDebug.Padrao,
-            @"D:\ctx\servico",
-            @"D:\logs\servico");
+            @"D:\ctx\servico");
 
         await CriarStore(aplicativo).SalvarAsync([repositorio]);
         var carregado = await CriarStore(aplicativo).CarregarAsync();
@@ -90,26 +89,18 @@ public sealed class RepositorioStoreJsonTests : IDisposable
         Assert.Equal(repositorio, carregado.Repositorios.Single());
     }
 
-    [Theory]
-    [InlineData("logs", false)]
-    [InlineData(@"D:\\logs", true)]
-    public async Task AceitaSoPastaDeLogsComCaminhoCompleto(string pastaNoJson, bool aceita)
+    [Fact]
+    public async Task IgnoraAPastaDeLogsGravadaPorVersoesAnteriores()
     {
         var aplicativo = pasta.Combinar("app");
         Directory.CreateDirectory(Path.Combine(aplicativo, "dados"));
         await File.WriteAllTextAsync(
             Path.Combine(aplicativo, "dados", "repositorios.json"),
-            $$"""{ "versao": 2, "repositorios": [ { "id": "6f1c3a52-6a7e-4d0e-9d7b-1c2d3e4f5a6b", "nomeOriginal": "x", "caminhoLocal": "C:\\r\\x", "pastaDeLogs": "{{pastaNoJson}}" } ] }""");
+            """{ "versao": 2, "repositorios": [ { "id": "6f1c3a52-6a7e-4d0e-9d7b-1c2d3e4f5a6b", "nomeOriginal": "x", "caminhoLocal": "C:\\r\\x", "pastaDeLogs": "logs" } ] }""");
 
-        if (aceita)
-        {
-            Assert.Equal(@"D:\logs", (await CriarStore(aplicativo).CarregarAsync()).Repositorios.Single().PastaDeLogs);
-        }
-        else
-        {
-            var falha = await Assert.ThrowsAsync<FalhaDeOperacaoException>(() => CriarStore(aplicativo).CarregarAsync());
-            Assert.Contains("incompleto", falha.InnerException!.Message);
-        }
+        var carregado = await CriarStore(aplicativo).CarregarAsync();
+
+        Assert.Equal("x", carregado.Repositorios.Single().NomeOriginal);
     }
 
     [Fact]

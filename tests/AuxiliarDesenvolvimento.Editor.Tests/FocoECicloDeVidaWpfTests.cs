@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
 using AuxiliarDesenvolvimento.App.Editor.Views;
+using AuxiliarDesenvolvimento.App.Editor;
 using AuxiliarDesenvolvimento.Aplicacao.Codigo.Editor;
 
 namespace AuxiliarDesenvolvimento.Editor.Tests;
@@ -9,6 +10,42 @@ namespace AuxiliarDesenvolvimento.Editor.Tests;
 public sealed class FocoECicloDeVidaWpfTests
 {
     private static readonly TimeSpan PrazoDoTesteWpf = TimeSpan.FromSeconds(30);
+
+    [Fact]
+    public void ResultadoDeAtalhoNaoConsomePedidoDoHostEResultadoCanceladoNaoAnuncia()
+    {
+        ExecutarEmSta(() =>
+        {
+            var painel = new PainelMonacoWebView2();
+            var tipo = typeof(PainelMonacoWebView2);
+            const System.Reflection.BindingFlags acesso = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            var campo = tipo.GetField("navegacaoComFocoPendente", acesso)!;
+            var registrar = tipo.GetMethod("RegistrarResultadoDeNavegacao", acesso)!;
+            var recebidos = new List<ResultadoDeNavegacaoDeDeclaracao>();
+            painel.NavegacaoDeDeclaracaoConcluida += (_, resultado) => recebidos.Add(resultado);
+            campo.SetValue(painel, (1, "arquivo", false));
+            var resultado = new MensagemDoEditor("navegacaoDeclaracao", IdDocumento: "arquivo",
+                Versao: 1, Revisao: 1, Pedido: 1, Situacao: "semProxima", OrigemAtalho: true);
+
+            registrar.Invoke(painel, [resultado]);
+            Assert.NotNull(campo.GetValue(painel));
+            Assert.Single(recebidos);
+
+            registrar.Invoke(painel, [resultado with { OrigemAtalho = false }]);
+            Assert.Null(campo.GetValue(painel));
+            Assert.Equal(2, recebidos.Count);
+
+            campo.SetValue(painel, (2, "arquivo", false));
+            painel.CancelarFocoPendente();
+            registrar.Invoke(painel, [resultado with { Pedido = 2, OrigemAtalho = false }]);
+            Assert.Equal(2, recebidos.Count);
+
+            campo.SetValue(painel, (3, "arquivo", false));
+            registrar.Invoke(painel, [resultado with { Pedido = 2, OrigemAtalho = false }]);
+            Assert.NotNull(campo.GetValue(painel));
+            Assert.Equal(2, recebidos.Count);
+        });
+    }
 
     [Fact]
     public void PainelTextBoxPreservaModoTabBuscaSubstituicaoEDesfazer()

@@ -84,8 +84,7 @@ public sealed class RepositorioStoreJson(string pastaDeDados, CaminhosPortateis 
                 repositorio.Id == Guid.Empty ||
                 !NomeOriginal.EhValido(repositorio.NomeOriginal) ||
                 string.IsNullOrWhiteSpace(repositorio.CaminhoLocal) ||
-                repositorio.CaminhoDoContextPath is { } contextPath && !Path.IsPathFullyQualified(contextPath) ||
-                repositorio.PastaDeLogs is { } pastaDeLogs && !Path.IsPathFullyQualified(pastaDeLogs)))
+                repositorio.CaminhoDoContextPath is { } contextPath && !Path.IsPathFullyQualified(contextPath)))
         {
             throw new JsonException("O cadastro está incompleto.");
         }
@@ -100,7 +99,6 @@ public sealed class RepositorioStoreJson(string pastaDeDados, CaminhosPortateis 
             : null,
         new ConfiguracaoDeDebug(salvo.ConfiguracaoDeDebug?.Porta ?? ConfiguracaoDeDebug.Padrao.Porta),
         salvo.CaminhoDoContextPath,
-        salvo.PastaDeLogs,
         salvo.PerfilDoSpring is { } perfil && DetectorDePerfis.NomeValido(perfil) ? perfil : null);
 
     private RepositorioNoArquivo ParaArquivo(Repositorio repositorio) => new(
@@ -110,7 +108,6 @@ public sealed class RepositorioStoreJson(string pastaDeDados, CaminhosPortateis 
         repositorio.FerramentaDeBuild?.ToString(),
         new ConfiguracaoDeDebugNoArquivo(repositorio.ConfiguracaoDeDebug.Porta),
         repositorio.CaminhoDoContextPath,
-        repositorio.PastaDeLogs,
         repositorio.PerfilDoSpring);
 
     public sealed record ArquivoDeRepositorios(
@@ -124,7 +121,6 @@ public sealed class RepositorioStoreJson(string pastaDeDados, CaminhosPortateis 
         string? FerramentaDeBuild,
         ConfiguracaoDeDebugNoArquivo? ConfiguracaoDeDebug,
         string? CaminhoDoContextPath = null,
-        string? PastaDeLogs = null,
         string? PerfilDoSpring = null);
 
     public sealed record ConfiguracaoDeDebugNoArquivo(int Porta);

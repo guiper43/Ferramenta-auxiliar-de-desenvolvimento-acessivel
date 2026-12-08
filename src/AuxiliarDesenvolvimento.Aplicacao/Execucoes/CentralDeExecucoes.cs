@@ -106,8 +106,7 @@ public sealed class CentralDeExecucoes(
         Repositorio repositorio,
         FerramentaDeBuild ferramenta,
         AcaoDeBuild acao,
-        ClasseDeTeste? classe = null,
-        Func<IReadOnlyList<Repositorio>>? cadastrados = null)
+        ClasseDeTeste? classe = null)
     {
         var comando = ComandosDeBuild.Montar(ferramenta, acao, classe);
         var descricao = $"{comando.Descricao} de {repositorio.NomeOriginal}";
@@ -130,14 +129,14 @@ public sealed class CentralDeExecucoes(
             {
                 var motivo = $"O {comando.Wrapper} não foi encontrado na raiz de {repositorio.NomeOriginal}. Confira se o repositório usa {ferramenta}.";
                 Concluir(execucao, new ResumoDaExecucao(SituacaoDaExecucao.FalhaAoIniciar, motivo));
-                return Resultado<Execucao>.Falha($"{motivo} {await GravarLogAsync(execucao, repositorio, cadastrados)}", execucao);
+                return Resultado<Execucao>.Falha($"{motivo} {await GravarLogAsync(execucao, repositorio)}", execucao);
             }
 
             var concluido = await ExecutarEConcluirAsync(
                 execucao,
                 () => buildRunner.ExecutarAsync(repositorio.CaminhoLocal, comando, execucao, execucao.TokenDeCancelamento),
                 resultado => InterpretadorDeBuild.Interpretar(execucao.Descricao, resultado, execucao.Linhas));
-            return Resultado<Execucao>.Ok(execucao, $"{concluido.Mensagem} {await GravarLogAsync(execucao, repositorio, cadastrados)}");
+            return Resultado<Execucao>.Ok(execucao, $"{concluido.Mensagem} {await GravarLogAsync(execucao, repositorio)}");
         }
         catch (OperationCanceledException) when (operacao.Token.IsCancellationRequested)
         {
@@ -197,7 +196,7 @@ public sealed class CentralDeExecucoes(
         }
     }
 
-    private async Task<string> GravarLogAsync(Execucao execucao, Repositorio repositorio, Func<IReadOnlyList<Repositorio>>? cadastrados)
+    private async Task<string> GravarLogAsync(Execucao execucao, Repositorio repositorio)
     {
         var conteudoNoRepositorio = await Task.Run(() => LogDeBuild.ConteudoNoRepositorio(execucao, repositorio.CaminhoLocal));
         var evidencia = EvidenciaDe(repositorio.Id);
@@ -223,8 +222,6 @@ public sealed class CentralDeExecucoes(
             evidencia.Release();
         }
 
-        var outrosCadastrados = cadastrados?.Invoke().Where(outro => outro.Id != repositorio.Id).ToList();
-        execucao.RegistrarLogNoHistorico(await Task.Run(() => LogDeBuild.GravarNoHistoricoAsync(execucao, repositorio.CaminhoLocal, repositorio.PastaDeLogs, caminhosFisicos, outrosCadastrados)));
         return execucao.MensagemDoLog!;
     }
 

@@ -67,6 +67,11 @@ code { background: #eee; padding: 0 .2rem; }
 <p>Na aba Build, vá com Tab até Executar aplicação. Esperado: o NVDA lê “Executar aplicação, botão de alternância, não pressionado”. Pressione Espaço: deve dizer “pressionado” e “Iniciando a execução…”. Pressione Espaço de novo com a aplicação rodando: “Parando a aplicação nome”; quando ela terminar, o botão volta a “não pressionado”. Repita com Depurar aplicação. Confira também que, se a aplicação falhar ao iniciar, o botão volta sozinho a “não pressionado” e o motivo é anunciado.</p>
 </fieldset>
 
+<fieldset>
+<legend>Passo 11: Build sem pasta de logs</legend>
+<p>Na aba Build, confira que o botão Configurar pasta de logs não existe mais. Execute um build (por exemplo Construir). Esperado: o build começa sem pedir pasta; ao terminar, o anúncio diz “Log gravado em copilot-build-evidence\latest-gradle-build.txt.” e o campo Situação do build informa esse caminho no repositório. Abra o arquivo no repositório e confira que traz o resultado do build. Repita com Testar classe como primeira ação depois de abrir o FADDA e, se o repositório tiver os dois wrappers, depois de trocar a Ferramenta de build: nenhum dos dois pede pasta e o log é substituído.</p>
+</fieldset>
+
 </form>
 <p><button type="button" id="copiar">Copiar resultado</button></p>
 <p id="situacao" role="status" aria-live="polite"></p>

@@ -1,0 +1,43 @@
+{
+  "pacotes": [
+    {
+      "nome": "web-tree-sitter",
+      "versao": "0.27.2",
+      "licenca": "MIT",
+      "arquivos": [
+        {
+          "nome": "web-tree-sitter.js",
+          "bytes": 155405,
+          "sha256": "44626cc32a7b6878a10be084b58b471d9c47c1e2082cd5a5e34c8a41431f0c2d"
+        },
+        {
+          "nome": "web-tree-sitter.wasm",
+          "bytes": 210688,
+          "sha256": "488beeff7adb7fd7e21e97cc29a43dc6d031977755eda892d6d96c7f456cfdec"
+        },
+        {
+          "nome": "LICENSE-web-tree-sitter",
+          "bytes": 1080,
+          "sha256": "c5cfb43042b6b72045f4ba997834d0a7786d2793d91680868b5815b39f14fc78"
+        }
+      ]
+    },
+    {
+      "nome": "tree-sitter-java",
+      "versao": "0.23.5",
+      "licenca": "MIT",
+      "arquivos": [
+        {
+          "nome": "tree-sitter-java.wasm",
+          "bytes": 414641,
+          "sha256": "4fdeac4ca6ca089f06c6f7e562abcac1733cd465728cc7031ebb73c2019122c4"
+        },
+        {
+          "nome": "LICENSE-tree-sitter-java",
+          "bytes": 1069,
+          "sha256": "52ed137b039cd9c46409bc22e89938af911c95b157feae2d040b51e6084369a7"
+        }
+      ]
+    }
+  ]
+}

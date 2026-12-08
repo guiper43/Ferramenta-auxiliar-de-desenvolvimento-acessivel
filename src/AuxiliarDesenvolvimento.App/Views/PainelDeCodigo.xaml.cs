@@ -12,7 +12,7 @@ namespace AuxiliarDesenvolvimento.App.Views;
 
 public partial class PainelDeCodigo : UserControl, ISuperficieDoEditor, IDestinoDeAnuncio
 {
-    private const string AjudaDoEditor = "Alt+1 vai à árvore de arquivos. Ctrl+P busca arquivo. Ctrl+S salva. Ctrl+F4 fecha o arquivo. Ctrl+Espaço mostra sugestões; Tab aceita a sugestão. Ctrl+M alterna Tab entre mover o foco e indentar. Ctrl+F busca. Ctrl+H substitui. Ctrl+G vai para linha. Ctrl+L informa linha, coluna, breakpoint e estado. F9 marca ou remove breakpoint. Ctrl+Shift+W fecha o repositório.";
+    private const string AjudaDoEditor = "Alt+1 vai à árvore de arquivos. Ctrl+O pesquisa e abre arquivo. Alt+Seta para cima vai à declaração anterior e Alt+Seta para baixo vai à próxima declaração em arquivos Java, incluindo classes, interfaces, enums, records, construtores e métodos. Ctrl+S salva. Ctrl+F4 fecha o arquivo. Ctrl+Espaço mostra sugestões; Tab aceita a sugestão. Ctrl+M alterna Tab entre mover o foco e indentar. Ctrl+F busca. Ctrl+H substitui. Ctrl+G vai para linha. Ctrl+L informa linha, coluna, breakpoint e estado. F9 marca ou remove breakpoint. Ctrl+Shift+W fecha o repositório.";
     private const string NomeSemArquivo = "Código, nenhum arquivo aberto";
     private static readonly TimeSpan PrazoDoTexto = TimeSpan.FromSeconds(10);
     private CodigoViewModel? viewModel;
@@ -21,6 +21,7 @@ public partial class PainelDeCodigo : UserControl, ISuperficieDoEditor, IDestino
     private bool focoAposAbertura;
     private bool focoDaPosicaoVigente;
     private bool escolhendoLinha;
+    private bool pesquisandoLocalmente;
     private readonly HashSet<string> anunciosDeSugestaoPendentes = new(StringComparer.Ordinal);
 
     public PainelDeCodigo()
@@ -35,6 +36,10 @@ public partial class PainelDeCodigo : UserControl, ISuperficieDoEditor, IDestino
     public event EventHandler<string>? AtalhoGlobalAcionado;
 
     public event EventHandler? FocoNoEditorSolicitado;
+
+    public event EventHandler? PesquisaDeArquivoSolicitada;
+
+    public bool EditorComFoco => Painel.EditorComFoco || Painel.IsKeyboardFocusWithin;
 
     private CodigoViewModel ViewModel => viewModel ?? throw new InvalidOperationException("O painel de código não foi conectado.");
 
@@ -66,6 +71,8 @@ public partial class PainelDeCodigo : UserControl, ISuperficieDoEditor, IDestino
     public void MarcarSalvo(string idDocumento, int versao) => Painel.MarcarSalvo(idDocumento, versao);
 
     public void BloquearEdicao(bool bloqueada) => Painel.BloquearEdicao(bloqueada);
+
+    public void NavegarDeclaracao(string direcao, bool focar) => Painel.NavegarDeclaracao(direcao, focar);
 
     public void FocarEditor() => Painel.FocarEditor();
 
@@ -164,6 +171,7 @@ public partial class PainelDeCodigo : UserControl, ISuperficieDoEditor, IDestino
             anunciosDeSugestaoPendentes.Add(anuncio);
             ViewModel.Editor.Informar(anuncio);
         };
+        Painel.NavegacaoDeDeclaracaoConcluida += (_, resultado) => ViewModel.Editor.RegistrarNavegacaoDeDeclaracao(resultado);
         Painel.AtalhoReservadoAcionado += (_, atalho) =>
         {
             var posicao = Painel.PosicaoDoUltimoAtalho;
@@ -246,6 +254,59 @@ public partial class PainelDeCodigo : UserControl, ISuperficieDoEditor, IDestino
         }
     }
 
+    private void AoClicarEmPesquisarArquivos(object sender, RoutedEventArgs e) => SolicitarPesquisaDeArquivo();
+
+    private void AoClicarEmDeclaracaoAnterior(object sender, RoutedEventArgs e) => viewModel?.DeclaracaoAnteriorCommand.Execute(null);
+
+    private void AoClicarEmProximaDeclaracao(object sender, RoutedEventArgs e) => viewModel?.ProximaDeclaracaoCommand.Execute(null);
+
+    private void SolicitarPesquisaDeArquivo()
+    {
+        CancelarFocoAposAbertura();
+        if (PesquisaDeArquivoSolicitada is { } assinantes)
+        {
+            assinantes(this, EventArgs.Empty);
+            return;
+        }
+
+        if (viewModel is not null)
+        {
+            _ = PesquisarArquivoLocalAsync();
+        }
+    }
+
+    private async Task PesquisarArquivoLocalAsync()
+    {
+        if (pesquisandoLocalmente || viewModel is null)
+        {
+            return;
+        }
+
+        pesquisandoLocalmente = true;
+        var ambienteDeOrigem = viewModel.AmbienteAtual;
+        var eraFocoNoEditor = EditorComFoco;
+        var focoAnterior = Keyboard.FocusedElement as UIElement;
+        try
+        {
+            var abriu = await viewModel.PesquisarArquivoAsync();
+            if (!abriu && viewModel.AmbienteAtivo(ambienteDeOrigem))
+            {
+                if (eraFocoNoEditor)
+                {
+                    FocarEditor();
+                }
+                else if (focoAnterior is { IsVisible: true, IsEnabled: true })
+                {
+                    focoAnterior.Focus();
+                }
+            }
+        }
+        finally
+        {
+            pesquisandoLocalmente = false;
+        }
+    }
+
     private void AoCarregarSemItens(object? sender, EventArgs e)
     {
         if (ReferenceEquals(Keyboard.FocusedElement, ArvoreDeArquivos))
@@ -302,14 +363,21 @@ public partial class PainelDeCodigo : UserControl, ISuperficieDoEditor, IDestino
 
     private void AoPressionarTeclaNoPainel(object sender, KeyEventArgs e)
     {
-        if (Keyboard.Modifiers != ModifierKeys.Control || e.Key is not (Key.F4 or Key.S))
+        if (Keyboard.Modifiers != ModifierKeys.Control || e.Key is not (Key.F4 or Key.S or Key.O))
         {
             return;
         }
 
         if (!e.IsRepeat)
         {
-            ExecutarSemRepetir(e.Key == Key.F4 ? ViewModel.FecharArquivoCommand : ViewModel.SalvarCommand);
+            if (e.Key == Key.O)
+            {
+                SolicitarPesquisaDeArquivo();
+            }
+            else
+            {
+                ExecutarSemRepetir(e.Key == Key.F4 ? ViewModel.FecharArquivoCommand : ViewModel.SalvarCommand);
+            }
         }
 
         e.Handled = true;

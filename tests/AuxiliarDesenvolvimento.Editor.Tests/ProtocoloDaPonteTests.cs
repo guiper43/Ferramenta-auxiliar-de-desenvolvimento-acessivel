@@ -4,6 +4,29 @@ namespace AuxiliarDesenvolvimento.Editor.Tests;
 
 public sealed class ProtocoloDaPonteTests
 {
+    [Fact]
+    public void AceitaNomeLongoDeDeclaracaoELimitaSomenteOAnuncio()
+    {
+        var nome = new string('a', 300);
+        var json = System.Text.Json.JsonSerializer.Serialize(new
+        {
+            tipo = "navegacaoDeclaracao",
+            idDocumento = "arquivo-1",
+            versao = 1,
+            revisao = 1,
+            pedido = 1,
+            situacao = "encontrada",
+            tipoDeclaracao = "Método",
+            nomeDeclaracao = nome,
+            linha = 2,
+            origemAtalho = false,
+        });
+        var resultado = ProtocoloDaPonte.ValidarRecebida(ProtocoloDaPonte.OrigemPermitida, json, "arquivo-1");
+        Assert.True(resultado.Valida);
+        Assert.Equal(nome, resultado.Mensagem!.NomeDeclaracao);
+        Assert.Contains("…", AnuncioDeDeclaracao.Descrever("encontrada", "Método", nome, 2));
+    }
+
     [Theory]
     [InlineData("https://editor.prototipo.local/index.html", true)]
     [InlineData("https://editor.prototipo.local/", true)]
@@ -122,8 +145,20 @@ public sealed class ProtocoloDaPonteTests
         Assert.False(resultado.Valida);
     }
 
+    [Fact]
+    public void RejeitaCtrlPSubstituidoPorCtrlO()
+    {
+        var payload = "{\"tipo\":\"atalhoReservado\",\"atalho\":\"Ctrl+P\"}";
+        var resultado = ProtocoloDaPonte.ValidarRecebida(
+            "https://editor.prototipo.local/index.html",
+            payload,
+            "mc-1");
+
+        Assert.False(resultado.Valida);
+    }
+
     [Theory]
-    [InlineData("Ctrl+P")]
+    [InlineData("Ctrl+O")]
     [InlineData("Ctrl+S")]
     [InlineData("Ctrl+G")]
     [InlineData("Ctrl+L")]
@@ -277,5 +312,56 @@ public sealed class ProtocoloDaPonteTests
         var json = ProtocoloDaPonte.SerializarParaEditor(new MensagemParaEditor("anunciar", Texto: "Linha 3 de 10"));
 
         Assert.Equal("{\"tipo\":\"anunciar\",\"texto\":\"Linha 3 de 10\"}", json);
+    }
+
+    [Fact]
+    public void SerializaPedidoDeNavegacaoEntreDeclaracoes()
+    {
+        var serializado = ProtocoloDaPonte.SerializarParaEditor(new MensagemParaEditor(
+            "navegarDeclaracao",
+            IdDocumento: "arquivo-1",
+            Direcao: "proxima",
+            Pedido: 4,
+            Focar: true));
+
+        using var json = System.Text.Json.JsonDocument.Parse(serializado);
+        Assert.Equal("navegarDeclaracao", json.RootElement.GetProperty("tipo").GetString());
+        Assert.Equal("arquivo-1", json.RootElement.GetProperty("idDocumento").GetString());
+        Assert.Equal("proxima", json.RootElement.GetProperty("direcao").GetString());
+        Assert.Equal(4, json.RootElement.GetProperty("pedido").GetInt32());
+        Assert.True(json.RootElement.GetProperty("focar").GetBoolean());
+    }
+
+    [Theory]
+    [InlineData("{\"tipo\":\"navegacaoDeclaracao\",\"idDocumento\":\"arquivo-1\",\"versao\":1,\"revisao\":2,\"pedido\":1,\"situacao\":\"encontrada\",\"tipoDeclaracao\":\"Método\",\"nomeDeclaracao\":\"calcularTotal\",\"linha\":48}")]
+    [InlineData("{\"tipo\":\"navegacaoDeclaracao\",\"idDocumento\":\"arquivo-1\",\"versao\":1,\"revisao\":1,\"pedido\":2,\"situacao\":\"encontrada\",\"tipoDeclaracao\":\"Classe\",\"nomeDeclaracao\":\"PedidoService\",\"linha\":3}")]
+    [InlineData("{\"tipo\":\"navegacaoDeclaracao\",\"idDocumento\":\"arquivo-1\",\"versao\":1,\"revisao\":1,\"pedido\":3,\"situacao\":\"semAnterior\"}")]
+    [InlineData("{\"tipo\":\"navegacaoDeclaracao\",\"idDocumento\":\"arquivo-1\",\"versao\":1,\"revisao\":1,\"pedido\":4,\"situacao\":\"semProxima\"}")]
+    [InlineData("{\"tipo\":\"navegacaoDeclaracao\",\"idDocumento\":\"arquivo-1\",\"versao\":1,\"revisao\":1,\"pedido\":5,\"situacao\":\"semDeclaracoes\"}")]
+    [InlineData("{\"tipo\":\"navegacaoDeclaracao\",\"idDocumento\":\"arquivo-1\",\"versao\":1,\"revisao\":1,\"pedido\":6,\"situacao\":\"semDeclaracoesComErro\"}")]
+    [InlineData("{\"tipo\":\"navegacaoDeclaracao\",\"idDocumento\":\"arquivo-1\",\"versao\":1,\"revisao\":1,\"pedido\":7,\"situacao\":\"analisando\"}")]
+    [InlineData("{\"tipo\":\"navegacaoDeclaracao\",\"idDocumento\":\"arquivo-1\",\"versao\":1,\"revisao\":1,\"pedido\":8,\"situacao\":\"linguagemNaoSuportada\"}")]
+    public void AceitaMensagensValidasDeNavegacaoEntreDeclaracoes(string payload)
+    {
+        var resultado = ProtocoloDaPonte.ValidarRecebida("https://editor.prototipo.local/index.html", payload, "arquivo-1");
+
+        Assert.True(resultado.Valida);
+    }
+
+    [Theory]
+    [InlineData("{\"tipo\":\"navegacaoDeclaracao\",\"idDocumento\":\"arquivo-2\",\"versao\":1,\"revisao\":1,\"pedido\":1,\"situacao\":\"semProxima\"}")]
+    [InlineData("{\"tipo\":\"navegacaoDeclaracao\",\"idDocumento\":\"arquivo-1\",\"revisao\":1,\"pedido\":1,\"situacao\":\"semProxima\"}")]
+    [InlineData("{\"tipo\":\"navegacaoDeclaracao\",\"idDocumento\":\"arquivo-1\",\"versao\":1,\"pedido\":1,\"situacao\":\"semProxima\"}")]
+    [InlineData("{\"tipo\":\"navegacaoDeclaracao\",\"idDocumento\":\"arquivo-1\",\"versao\":1,\"revisao\":1,\"situacao\":\"semProxima\"}")]
+    [InlineData("{\"tipo\":\"navegacaoDeclaracao\",\"idDocumento\":\"arquivo-1\",\"versao\":1,\"revisao\":1,\"pedido\":0,\"situacao\":\"semProxima\"}")]
+    [InlineData("{\"tipo\":\"navegacaoDeclaracao\",\"idDocumento\":\"arquivo-1\",\"versao\":1,\"revisao\":1,\"pedido\":1,\"situacao\":\"desconhecida\"}")]
+    [InlineData("{\"tipo\":\"navegacaoDeclaracao\",\"idDocumento\":\"arquivo-1\",\"versao\":1,\"revisao\":1,\"pedido\":1,\"situacao\":\"encontrada\",\"tipoDeclaracao\":\"Script\",\"nomeDeclaracao\":\"x\",\"linha\":1}")]
+    [InlineData("{\"tipo\":\"navegacaoDeclaracao\",\"idDocumento\":\"arquivo-1\",\"versao\":1,\"revisao\":1,\"pedido\":1,\"situacao\":\"encontrada\",\"tipoDeclaracao\":\"Método\",\"nomeDeclaracao\":\"\",\"linha\":1}")]
+    [InlineData("{\"tipo\":\"navegacaoDeclaracao\",\"idDocumento\":\"arquivo-1\",\"versao\":1,\"revisao\":1,\"pedido\":1,\"situacao\":\"encontrada\",\"tipoDeclaracao\":\"Método\",\"nomeDeclaracao\":\"calcular\",\"linha\":0}")]
+    public void RejeitaMensagensInvalidasDeNavegacaoEntreDeclaracoes(string payload)
+    {
+        var resultado = ProtocoloDaPonte.ValidarRecebida("https://editor.prototipo.local/index.html", payload, "arquivo-1");
+
+        Assert.False(resultado.Valida);
     }
 }

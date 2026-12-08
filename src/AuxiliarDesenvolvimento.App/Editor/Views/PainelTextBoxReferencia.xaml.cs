@@ -352,9 +352,9 @@ public partial class PainelTextBoxReferencia : UserControl
             return;
         }
 
-        if (ctrl && e.Key == Key.P)
+        if (ctrl && e.Key == Key.O)
         {
-            AtalhoReservadoAcionado?.Invoke(this, "Ctrl+P");
+            AtalhoReservadoAcionado?.Invoke(this, "Ctrl+O");
             e.Handled = true;
             return;
         }

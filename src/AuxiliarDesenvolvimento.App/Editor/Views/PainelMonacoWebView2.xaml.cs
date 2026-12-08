@@ -24,6 +24,8 @@ public partial class PainelMonacoWebView2 : UserControl
     private bool edicaoBloqueada;
     private MensagemParaEditor marcas = new("definirMarcas", Linhas: []);
     private int ultimoPedidoDeTexto;
+    private int ultimoPedidoDeNavegacao;
+    private (int Pedido, string IdDocumento, bool FocarAoEncontrar)? navegacaoComFocoPendente;
     private readonly Dictionary<int, TaskCompletionSource<TextoDoEditor?>> pedidosDeTexto = [];
     private int ultimaLinha = 1;
     private int ultimaColuna = 1;
@@ -61,11 +63,15 @@ public partial class PainelMonacoWebView2 : UserControl
 
     public event EventHandler<string>? MensagemDeStatus;
 
+    public event EventHandler<ResultadoDeNavegacaoDeDeclaracao>? NavegacaoDeDeclaracaoConcluida;
+
     public event EventHandler<(string Operacao, double DuracaoMs, int ComprimentoEmCaracteres)>? MedicaoRegistrada;
 
     public DiagnosticoAmbienteMonaco? UltimoDiagnostico { get; private set; }
 
     public bool EditorPronto => editorPronto;
+
+    public bool EditorComFoco => editorComFoco;
 
     public bool TabMoveFoco => tabMoveFoco;
 
@@ -187,6 +193,19 @@ public partial class PainelMonacoWebView2 : UserControl
     public void MarcarSalvo(string idDocumento, int versao) =>
         EnviarMensagem(new MensagemParaEditor("marcarSalvo", IdDocumento: idDocumento, Versao: versao));
 
+    public void NavegarDeclaracao(string direcao, bool focar)
+    {
+        if (!editorPronto || encerrado || string.IsNullOrEmpty(idDocumentoAtivo))
+        {
+            MensagemDeStatus?.Invoke(this, AnuncioDeDeclaracao.Descrever("indisponivel"));
+            return;
+        }
+
+        var pedido = ++ultimoPedidoDeNavegacao;
+        navegacaoComFocoPendente = (pedido, idDocumentoAtivo, focar);
+        EnviarMensagem(new MensagemParaEditor("navegarDeclaracao", IdDocumento: idDocumentoAtivo, Direcao: direcao, Pedido: pedido, Focar: focar));
+    }
+
     public void DefinirDescricaoAcessivel(string nome, string ajuda)
     {
         System.Windows.Automation.AutomationProperties.SetName(NavegadorEditor, nome);
@@ -203,6 +222,7 @@ public partial class PainelMonacoWebView2 : UserControl
 
         cargaPendente = carga;
         linhaPendente = null;
+        navegacaoComFocoPendente = null;
         edicaoBloqueada = false;
         CancelarPedidosDeTexto();
         EnviarDocumentoAtual();
@@ -259,7 +279,12 @@ public partial class PainelMonacoWebView2 : UserControl
 
     public void CancelarFocoPendente()
     {
+        if (navegacaoComFocoPendente is { } navegacao)
+        {
+            EnviarMensagem(new MensagemParaEditor("cancelarNavegacaoDeclaracao", Pedido: navegacao.Pedido));
+        }
         focoPendente = false;
+        navegacaoComFocoPendente = null;
         pedidoDeFoco++;
     }
 
@@ -367,6 +392,47 @@ public partial class PainelMonacoWebView2 : UserControl
 
         EnviarMensagem(new MensagemParaEditor("anunciar", Texto: mensagem));
         return true;
+    }
+
+    private void RegistrarResultadoDeNavegacao(MensagemDoEditor mensagem)
+    {
+        if (mensagem.IdDocumento is not { } idNavegado
+            || mensagem.Versao is not { } versaoNavegada
+            || mensagem.Revisao is not { } revisaoNavegada
+            || mensagem.Pedido is not { } pedidoNavegado
+            || mensagem.Situacao is not { } situacaoNavegada)
+        {
+            return;
+        }
+
+        var veioDoHost = mensagem.OrigemAtalho == false;
+        var pendente = navegacaoComFocoPendente;
+        if (veioDoHost && (pendente is null
+            || pendente.Value.Pedido != pedidoNavegado
+            || !string.Equals(pendente.Value.IdDocumento, idNavegado, StringComparison.Ordinal)))
+        {
+            return;
+        }
+
+        if (string.Equals(situacaoNavegada, "encontrada", StringComparison.Ordinal))
+        {
+            AtualizarEstadoPosicao(mensagem);
+            if (veioDoHost && pendente is { FocarAoEncontrar: true })
+            {
+                FocarEditor();
+            }
+        }
+
+        if (veioDoHost && !string.Equals(situacaoNavegada, "analisando", StringComparison.Ordinal))
+        {
+            navegacaoComFocoPendente = null;
+        }
+
+        NavegacaoDeDeclaracaoConcluida?.Invoke(
+            this,
+            new ResultadoDeNavegacaoDeDeclaracao(
+                idNavegado, versaoNavegada, revisaoNavegada, pedidoNavegado,
+                situacaoNavegada, mensagem.TipoDeclaracao, mensagem.NomeDeclaracao, mensagem.Linha));
     }
 
     private void EnviarMensagem(MensagemParaEditor mensagem)
@@ -534,6 +600,10 @@ public partial class PainelMonacoWebView2 : UserControl
 
             case "focoAlterado":
                 editorComFoco = mensagem.Focado == true;
+                break;
+
+            case "navegacaoDeclaracao":
+                RegistrarResultadoDeNavegacao(mensagem);
                 break;
 
             case "saidaDeFocoSolicitada":

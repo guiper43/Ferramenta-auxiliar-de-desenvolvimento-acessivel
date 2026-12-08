@@ -60,11 +60,8 @@ public sealed class Execucao(Guid idDoRepositorio, string nomeDoRepositorio, Tip
     public DateTimeOffset? Termino { get; private set; }
 
     private volatile string? logNoRepositorio;
-    private volatile string? logNoHistorico;
 
-    public string? MensagemDoLog => logNoRepositorio is null && logNoHistorico is null
-        ? null
-        : string.Join(" ", new[] { logNoRepositorio, logNoHistorico }.OfType<string>());
+    public string? MensagemDoLog => logNoRepositorio;
 
     public ResumoDaExecucao Resumo => resumo;
 
@@ -110,6 +107,4 @@ public sealed class Execucao(Guid idDoRepositorio, string nomeDoRepositorio, Tip
     }
 
     public void RegistrarLogNoRepositorio(string mensagem) => logNoRepositorio = mensagem;
-
-    public void RegistrarLogNoHistorico(string mensagem) => logNoHistorico = mensagem;
 }

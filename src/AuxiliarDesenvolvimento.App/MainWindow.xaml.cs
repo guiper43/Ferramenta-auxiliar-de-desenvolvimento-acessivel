@@ -13,10 +13,12 @@ public partial class MainWindow : Window
 {
     private bool fechandoJanela;
     private bool podeFechar;
+    private bool pesquisandoArquivo;
 
     public MainWindow(MainWindowViewModel viewModel, AnunciadorUia anunciador)
     {
         InitializeComponent();
+        PreviewMouseDown += (_, _) => PainelDeCodigo.CancelarFocoAposAbertura();
         anunciador.DefinirDestinoComFoco(PainelDeCodigo);
         DataContext = viewModel;
         viewModel.FocoNaListaSolicitado += (_, item) => FocarNaLista(item);
@@ -25,6 +27,7 @@ public partial class MainWindow : Window
         PainelDeCodigo.Conectar(viewModel.Codigo);
         PainelDeCodigo.AtalhoGlobalAcionado += (_, atalho) => TratarAtalhoDoEditor(atalho);
         PainelDeCodigo.FocoNoEditorSolicitado += (_, _) => ExibirCodigo(PainelDeCodigo.FocarEditor);
+        PainelDeCodigo.PesquisaDeArquivoSolicitada += (_, _) => _ = PesquisarArquivoAsync();
         ListaDaPilha.GotKeyboardFocus += (_, e) => FocarItemDaPilha(e);
         ArvoreDeVariaveis.GotKeyboardFocus += (_, e) => FocarPrimeiraVariavel(e);
         BotaoCancelarBuild.IsVisibleChanged += (_, _) => DevolverFocoAoOcultar(BotaoCancelarBuild, CampoSituacaoDoBuild);
@@ -150,7 +153,7 @@ public partial class MainWindow : Window
 
         (ModifierKeys Modificadores, Key Tecla)? combinacao = atalho switch
         {
-            "Ctrl+P" => (ModifierKeys.Control, Key.P),
+            "Ctrl+O" => (ModifierKeys.Control, Key.O),
             "Ctrl+J" => (ModifierKeys.Control, Key.J),
             "Ctrl+Shift+W" => (ModifierKeys.Control | ModifierKeys.Shift, Key.W),
             "Ctrl+Shift+E" => (ModifierKeys.Control | ModifierKeys.Shift, Key.E),
@@ -235,11 +238,19 @@ public partial class MainWindow : Window
 
         switch (tecla)
         {
-            case Key.P:
-                BuscarArquivo();
+            case Key.O:
+                if (!repeticao)
+                {
+                    _ = PesquisarArquivoAsync();
+                }
+
                 return true;
             case Key.G:
-                ExibirCodigo(PainelDeCodigo.IrParaLinha);
+                if (!repeticao)
+                {
+                    ExibirCodigo(PainelDeCodigo.IrParaLinha);
+                }
+
                 return true;
             default:
                 return false;
@@ -270,12 +281,53 @@ public partial class MainWindow : Window
         };
     }
 
-    private void BuscarArquivo()
+    private async Task PesquisarArquivoAsync()
     {
-        if (!ViewModel.Codigo.BuscarArquivoCommand.IsRunning)
+        if (pesquisandoArquivo || ViewModel.Codigo.BuscarArquivoCommand.IsRunning)
         {
-            ViewModel.Codigo.BuscarArquivoCommand.Execute(null);
+            return;
         }
+
+        pesquisandoArquivo = true;
+        var ambienteDeOrigem = ViewModel.Codigo.AmbienteAtual;
+        var eraFocoNoEditor = Abas.SelectedItem == AbaCodigo && PainelDeCodigo.EditorComFoco;
+        var focoAnterior = Keyboard.FocusedElement as UIElement;
+        try
+        {
+            var abriu = await ViewModel.Codigo.PesquisarArquivoAsync();
+            if (!abriu && ViewModel.TemRepositorioAberto && ViewModel.Codigo.AmbienteAtivo(ambienteDeOrigem))
+            {
+                RestaurarFocoDaPesquisa(ambienteDeOrigem, eraFocoNoEditor, focoAnterior);
+            }
+        }
+        finally
+        {
+            pesquisandoArquivo = false;
+        }
+    }
+
+    private void RestaurarFocoDaPesquisa(AmbienteDoRepositorio? ambienteDeOrigem, bool eraFocoNoEditor, UIElement? focoAnterior)
+    {
+        if (eraFocoNoEditor)
+        {
+            ExibirCodigo(PainelDeCodigo.FocarEditor);
+            return;
+        }
+
+        if (focoAnterior is not { IsVisible: true, IsEnabled: true })
+        {
+            return;
+        }
+
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+        {
+            if (ViewModel.TemRepositorioAberto
+                && ViewModel.Codigo.AmbienteAtivo(ambienteDeOrigem)
+                && focoAnterior is { IsVisible: true, IsEnabled: true })
+            {
+                focoAnterior.Focus();
+            }
+        });
     }
 
     private void PosicionarNoCodigo(PosicaoNoCodigo posicao)

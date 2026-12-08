@@ -61,6 +61,11 @@ public sealed partial class CodigoViewModel : ObservableObject
 
     public EditorDeArquivoViewModel Editor => editor;
 
+    public AmbienteDoRepositorio? AmbienteAtual => ambiente;
+
+    public bool AmbienteAtivo(AmbienteDoRepositorio? candidato) =>
+        candidato is { Fechando: false } && ReferenceEquals(ambiente, candidato);
+
     public void Exibir(AmbienteDoRepositorio? aberto)
     {
         ambiente = aberto;
@@ -112,6 +117,7 @@ public sealed partial class CodigoViewModel : ObservableObject
                 TransferirEstado(Arvore, nova);
                 Arvore = nova;
                 arquivosDaArvore = lista;
+                SincronizarSelecaoDaArvore();
             }
 
             situacaoDaArvore = $"Nenhum arquivo encontrado em {repositorio.NomeOriginal}.";
@@ -226,11 +232,22 @@ public sealed partial class CodigoViewModel : ObservableObject
             return;
         }
 
-        await editor.AbrirAsync(no.CaminhoRelativo);
+        if (!await editor.AbrirAsync(no.CaminhoRelativo))
+        {
+            SincronizarSelecaoDaArvore();
+        }
     }
+
+    public Task<bool> PesquisarArquivoAsync() => editor.BuscarArquivoAsync();
 
     [RelayCommand]
     private async Task BuscarArquivoAsync() => await editor.BuscarArquivoAsync();
+
+    [RelayCommand]
+    private void DeclaracaoAnterior() => editor.NavegarDeclaracao("anterior", focar: true);
+
+    [RelayCommand]
+    private void ProximaDeclaracao() => editor.NavegarDeclaracao("proxima", focar: true);
 
     [RelayCommand]
     private async Task SalvarAsync() => await editor.SalvarAsync();
@@ -399,7 +416,32 @@ public sealed partial class CodigoViewModel : ObservableObject
     {
         if (e.PropertyName == nameof(EditorDeArquivoViewModel.Documento))
         {
+            SincronizarSelecaoDaArvore();
             AtualizarMarcas();
+        }
+    }
+
+    private void SincronizarSelecaoDaArvore()
+    {
+        if (editor.Documento is not { } documento || Arvore.Count == 0)
+        {
+            return;
+        }
+
+        var nos = Arvore.SelectMany(no => no.ComDescendentes()).ToList();
+        if (NoDoArquivo(nos, documento.CaminhoRelativo) is not { } alvo)
+        {
+            return;
+        }
+
+        foreach (var ancestral in alvo.Ancestrais())
+        {
+            ancestral.EstaExpandida = true;
+        }
+
+        foreach (var no in nos)
+        {
+            no.EstaSelecionado = ReferenceEquals(no, alvo);
         }
     }
 

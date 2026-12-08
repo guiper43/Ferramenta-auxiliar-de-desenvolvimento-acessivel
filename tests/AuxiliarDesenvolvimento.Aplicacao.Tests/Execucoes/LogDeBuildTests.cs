@@ -13,41 +13,24 @@ public sealed class LogDeBuildTests : IDisposable
     private string RaizDoServico => Path.Combine(pasta, "servico");
 
     [Fact]
-    public void NumeraONomeQuandoJaExisteUmLogNoMesmoSegundo()
-    {
-        var inicio = new DateTimeOffset(2026, 12, 6, 9, 5, 7, TimeSpan.FromHours(-3));
-
-        Assert.Equal("2026-12-06_09-05-07-servico.txt", LogDeBuild.NomeNoHistorico("servico", inicio, 1));
-        Assert.Equal("2026-12-06_09-05-07-servico-2.txt", LogDeBuild.NomeNoHistorico("servico", inicio, 2));
-    }
-
-    [Fact]
-    public async Task NaoSobrescreveOHistoricoESubstituiOUltimoLog()
+    public async Task SubstituiOUltimoLogNoRepositorio()
     {
         var raiz = Path.Combine(pasta, "servico");
-        var historico = Path.Combine(pasta, "logs");
         Directory.CreateDirectory(raiz);
         var execucao = new Execucao(Guid.NewGuid(), "servico", TipoDeExecucao.Build, "build de servico", "gradlew.bat build");
         execucao.Concluir(new ResumoDaExecucao(SituacaoDaExecucao.Concluida, "Sucesso: build de servico."));
-
         var conteudo = LogDeBuild.ConteudoNoRepositorio(execucao, raiz);
-        await LogDeBuild.GravarNoRepositorioAsync(raiz, "build anterior", caminhosFisicos);
-        var primeira = await LogDeBuild.GravarNoHistoricoAsync(execucao, raiz, historico, caminhosFisicos);
-        File.AppendAllText(Path.Combine(historico, LogDeBuild.NomeNoHistorico("servico", execucao.Inicio, 1)), "conferido");
-        var segunda = await LogDeBuild.GravarNoHistoricoAsync(execucao, raiz, historico, caminhosFisicos);
-        await LogDeBuild.GravarNoRepositorioAsync(raiz, conteudo, caminhosFisicos);
 
-        Assert.EndsWith($"Histórico gravado como {LogDeBuild.NomeNoHistorico("servico", execucao.Inicio, 1)}.", primeira);
-        Assert.EndsWith($"Histórico gravado como {LogDeBuild.NomeNoHistorico("servico", execucao.Inicio, 2)}.", segunda);
-        Assert.EndsWith("conferido", File.ReadAllText(Path.Combine(historico, LogDeBuild.NomeNoHistorico("servico", execucao.Inicio, 1))));
+        await LogDeBuild.GravarNoRepositorioAsync(raiz, "build anterior", caminhosFisicos);
+        var mensagem = await LogDeBuild.GravarNoRepositorioAsync(raiz, conteudo, caminhosFisicos);
+
+        Assert.Equal($"Log gravado em {LogDeBuild.UltimoNoRepositorio}.", mensagem);
         Assert.Equal(conteudo, File.ReadAllText(Path.Combine(raiz, LogDeBuild.UltimoNoRepositorio)));
-        Assert.Equal(conteudo, File.ReadAllText(Path.Combine(historico, LogDeBuild.NomeNoHistorico("servico", execucao.Inicio, 2))));
-        Assert.Equal(2, Directory.GetFiles(historico).Length);
-        Assert.Empty(Directory.GetFiles(Path.Combine(raiz, "copilot-build-evidence"), "*.tmp"));
+        Assert.Single(Directory.GetFiles(Path.Combine(raiz, "copilot-build-evidence")));
     }
 
     [Fact]
-    public async Task LimitaOConteudoNoRepositorioMantendoOFinalDaSaida()
+    public void LimitaOConteudoNoRepositorioMantendoOFinalDaSaida()
     {
         var execucao = new Execucao(Guid.NewGuid(), "servico", TipoDeExecucao.Build, "build de servico", "gradlew.bat build");
         for (var numero = 1; numero <= 100; numero++)
@@ -57,7 +40,7 @@ public sealed class LogDeBuildTests : IDisposable
 
         execucao.Report(new LinhaDeSaida("BUILD FAILED", true));
         execucao.Concluir(new ResumoDaExecucao(SituacaoDaExecucao.Falhou, "Falha: build de servico."));
-        var completo = await HistoricoAsync(execucao);
+        var completo = LogDeBuild.ConteudoNoRepositorio(execucao, RaizDoServico);
 
         var limitado = LogDeBuild.ConteudoNoRepositorio(execucao, RaizDoServico, 4096);
 
@@ -105,7 +88,7 @@ public sealed class LogDeBuildTests : IDisposable
     }
 
     [Fact]
-    public async Task EncurtaUmResultadoLongoSoNoConteudoDoRepositorio()
+    public void EncurtaUmResultadoLongoSoNoConteudoDoRepositorio()
     {
         var execucao = new Execucao(Guid.NewGuid(), "servico", TipoDeExecucao.Build, "build de servico", "gradlew.bat build");
         var causa = new string('j', 50_000);
@@ -115,15 +98,7 @@ public sealed class LogDeBuildTests : IDisposable
 
         Assert.True(System.Text.Encoding.UTF8.GetByteCount(limitado) <= 16_384);
         Assert.Contains("[resultado encurtado]", limitado);
-        Assert.Contains(causa, await HistoricoAsync(execucao));
-    }
-
-    private async Task<string> HistoricoAsync(Execucao execucao)
-    {
-        var historico = Path.Combine(pasta, $"historico-{Guid.NewGuid():N}");
-        var mensagem = await LogDeBuild.GravarNoHistoricoAsync(execucao, RaizDoServico, historico, caminhosFisicos);
-        Assert.StartsWith("Histórico gravado como", mensagem);
-        return File.ReadAllText(Directory.GetFiles(historico).Single());
+        Assert.Contains(causa, LogDeBuild.ConteudoNoRepositorio(execucao, RaizDoServico));
     }
 
     [Fact]
@@ -189,23 +164,6 @@ public sealed class LogDeBuildTests : IDisposable
     }
 
     [Fact]
-    public async Task RecusaOHistoricoQueFisicamenteFicaDentroDoRepositorio()
-    {
-        var raiz = Path.Combine(pasta, "servico");
-        var interna = Path.Combine(raiz, "logs");
-        Directory.CreateDirectory(interna);
-        caminhosFisicos.Apelidar(@"X:\", raiz);
-        var execucao = new Execucao(Guid.NewGuid(), "servico", TipoDeExecucao.Build, "build de servico");
-
-        var mensagem = await LogDeBuild.GravarNoHistoricoAsync(execucao, raiz, @"X:\logs", caminhosFisicos);
-
-        Assert.Equal("a pasta fica dentro do repositório.", LogDeBuild.RecusaDaPastaDeLogs(raiz, @"X:\logs", caminhosFisicos));
-        Assert.Null(LogDeBuild.RecusaDaPastaDeLogs(raiz, Path.Combine(pasta, "logs"), caminhosFisicos));
-        Assert.StartsWith(@"Não foi possível gravar o histórico em X:\logs: a pasta fica dentro do repositório.", mensagem);
-        Assert.Empty(Directory.GetFiles(interna));
-    }
-
-    [Fact]
     public async Task RecusaOUltimoLogQuandoAPastaDeEvidenciasLevaParaForaDoRepositorio()
     {
         var raiz = Path.Combine(pasta, "servico");
@@ -231,32 +189,5 @@ public sealed class LogDeBuildTests : IDisposable
 
         Assert.EndsWith("a pasta copilot-build-evidence não fica dentro do repositório.", mensagem);
         Assert.Empty(Directory.GetFiles(raiz));
-    }
-
-    [Fact]
-    public void EncurtaNomesLongosNoHistorico()
-    {
-        var nome = LogDeBuild.NomeNoHistorico(new string('a', 235), new DateTimeOffset(2026, 12, 6, 9, 5, 7, TimeSpan.Zero), LimiteMaximo);
-
-        Assert.True(nome.Length <= 255);
-        Assert.StartsWith("2026-12-06_09-05-07-aaaa", nome);
-    }
-
-    private const int LimiteMaximo = 1000;
-
-    [Fact]
-    public void RecusaAPastaQuandoOCaminhoFisicoFicaIndeterminado()
-    {
-        caminhosFisicos.Indeterminar(@"Y:\");
-
-        Assert.Equal("não foi possível confirmar onde a pasta e o repositório ficam fisicamente.", LogDeBuild.RecusaDaPastaDeLogs(pasta, @"Y:\logs", caminhosFisicos));
-    }
-
-    [Fact]
-    public async Task HistoricoSemPastaPedeAConfiguracao()
-    {
-        var execucao = new Execucao(Guid.NewGuid(), "servico", TipoDeExecucao.Build, "build de servico");
-
-        Assert.Equal("Histórico não gravado: configure a pasta de logs.", await LogDeBuild.GravarNoHistoricoAsync(execucao, pasta, null, caminhosFisicos));
     }
 }

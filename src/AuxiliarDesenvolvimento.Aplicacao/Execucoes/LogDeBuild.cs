@@ -10,42 +10,8 @@ public static class LogDeBuild
     public const long LimiteNoRepositorio = 16 * 1024 * 1024;
     private const int LimiteDoResultadoNoRepositorio = 4000;
     private const string AvisoDeLinhaCortada = "[início da linha omitido] ";
-    private const int LimiteDeNomesNoHistorico = 1000;
-    private const int LimiteDoNomeDoRepositorioNoHistorico = 100;
     private const string FormatoDoHorario = "yyyy-MM-dd HH:mm:ss zzz";
     private static readonly UTF8Encoding Utf8SemBom = new(false);
-
-    public static string NomeNoHistorico(string nomeDoRepositorio, DateTimeOffset inicio, int numero)
-    {
-        var nomeCurto = nomeDoRepositorio.Length > LimiteDoNomeDoRepositorioNoHistorico
-            ? nomeDoRepositorio[..LimiteDoNomeDoRepositorioNoHistorico].TrimEnd(' ', '.')
-            : nomeDoRepositorio;
-        var nome = $"{inicio.ToString("yyyy-MM-dd_HH-mm-ss", CultureInfo.InvariantCulture)}-{nomeCurto}";
-        return numero == 1 ? $"{nome}.txt" : $"{nome}-{numero}.txt";
-    }
-
-    public static string? RecusaDaPastaDeLogs(string raiz, string pasta, ICaminhosFisicos caminhosFisicos) =>
-        FicaDentroDoRepositorio(raiz, pasta, caminhosFisicos) switch
-        {
-            true => "a pasta fica dentro do repositório.",
-            null => "não foi possível confirmar onde a pasta e o repositório ficam fisicamente.",
-            false => null,
-        };
-
-    public static bool? FicaDentroDoRepositorio(string raiz, string pasta, ICaminhosFisicos caminhosFisicos)
-    {
-        if (Caminhos.ContemOuCoincide(raiz, pasta))
-        {
-            return true;
-        }
-
-        if (caminhosFisicos.Resolver(raiz) is not { } raizFisica || caminhosFisicos.Resolver(pasta) is not { } pastaFisica)
-        {
-            return null;
-        }
-
-        return Caminhos.ContemOuCoincide(raizFisica, pastaFisica);
-    }
 
     public static string ConteudoNoRepositorio(Execucao execucao, string raiz, long limiteDeBytes = LimiteNoRepositorio)
     {
@@ -159,17 +125,6 @@ public static class LogDeBuild
 
     private static string PrefixoDe(LinhaDeSaida linha) => linha.DaSaidaDeErro ? "[erro] " : string.Empty;
 
-    private static async Task EscreverNoHistoricoAsync(string caminho, Execucao execucao, string raiz)
-    {
-        await using var escritor = new StreamWriter(caminho, false, Utf8SemBom);
-        await escritor.WriteAsync(Cabecalho(execucao, raiz, execucao.Resumo.MensagemFinal));
-        foreach (var linha in execucao.Linhas)
-        {
-            await escritor.WriteAsync(PrefixoDe(linha));
-            await escritor.WriteLineAsync(linha.Texto);
-        }
-    }
-
     public static async Task<string> GravarNoRepositorioAsync(string raiz, string conteudo, ICaminhosFisicos caminhosFisicos)
     {
         var falha = await TentarAsync(() =>
@@ -201,38 +156,6 @@ public static class LogDeBuild
             : $"Não foi possível gravar o log em {UltimoNoRepositorio}: {falha}";
     }
 
-    public static async Task<string> GravarNoHistoricoAsync(
-        Execucao execucao,
-        string raiz,
-        string? pastaDeLogs,
-        ICaminhosFisicos caminhosFisicos,
-        IEnumerable<Repositorio>? outrosCadastrados = null)
-    {
-        if (pastaDeLogs is null)
-        {
-            return "Histórico não gravado: configure a pasta de logs.";
-        }
-
-        string? criado = null;
-        var falha = await TentarAsync(async () =>
-        {
-            if (RecusaDaPastaDeLogs(raiz, pastaDeLogs, caminhosFisicos) is { } recusa)
-            {
-                throw new IOException(recusa);
-            }
-
-            if ((outrosCadastrados ?? []).FirstOrDefault(outro => FicaDentroDoRepositorio(outro.CaminhoLocal, pastaDeLogs, caminhosFisicos) == true) is { } dono)
-            {
-                throw new IOException($"a pasta fica dentro de {dono.NomeOriginal}, outro repositório cadastrado.");
-            }
-
-            criado = await CriarNoHistoricoAsync(execucao, raiz, pastaDeLogs);
-        });
-        return falha is null
-            ? $"Histórico gravado como {criado}."
-            : $"Não foi possível gravar o histórico em {pastaDeLogs}: {falha} Use Configurar pasta de logs para escolher outra pasta.";
-    }
-
     private static async Task SubstituirAsync(string destino, string conteudo)
     {
         var pasta = Path.GetDirectoryName(destino)!;
@@ -242,35 +165,6 @@ public static class LogDeBuild
         {
             await File.WriteAllTextAsync(temporario, conteudo, Utf8SemBom);
             File.Move(temporario, destino, overwrite: true);
-        }
-        finally
-        {
-            File.Delete(temporario);
-        }
-    }
-
-    private static async Task<string> CriarNoHistoricoAsync(Execucao execucao, string raiz, string pastaDeLogs)
-    {
-        Directory.CreateDirectory(pastaDeLogs);
-        var temporario = Path.Combine(pastaDeLogs, $"~{Guid.NewGuid():N}.tmp");
-        try
-        {
-            await EscreverNoHistoricoAsync(temporario, execucao, raiz);
-            for (var numero = 1; numero <= LimiteDeNomesNoHistorico; numero++)
-            {
-                var nome = NomeNoHistorico(execucao.NomeDoRepositorio, execucao.Inicio, numero);
-                var caminho = Path.Combine(pastaDeLogs, nome);
-                try
-                {
-                    File.Move(temporario, caminho, overwrite: false);
-                    return nome;
-                }
-                catch (IOException) when (File.Exists(caminho))
-                {
-                }
-            }
-
-            throw new IOException($"já existem {LimiteDeNomesNoHistorico} arquivos com o horário deste build.");
         }
         finally
         {

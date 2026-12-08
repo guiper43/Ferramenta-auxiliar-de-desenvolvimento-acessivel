@@ -458,7 +458,7 @@ public sealed partial class DepuracaoViewModel : ObservableObject
 
         if (local.Situacao == SituacaoDoLocal.Ambiguo)
         {
-            return $"O arquivo existe em {local.Candidatos.Count} módulos: {string.Join(", ", local.Candidatos)}. Abra o desejado com Ctrl+P.";
+            return $"O arquivo existe em {local.Candidatos.Count} módulos: {string.Join(", ", local.Candidatos)}. Abra o desejado com Ctrl+O.";
         }
 
         if (local.Situacao == SituacaoDoLocal.Ausente)

@@ -18,7 +18,8 @@ public sealed record MensagemParaEditor(
     [property: JsonPropertyName("pedido")] int? Pedido = null,
     [property: JsonPropertyName("versao")] int? Versao = null,
     [property: JsonPropertyName("linhas")] IReadOnlyList<int>? Linhas = null,
-    [property: JsonPropertyName("focar")] bool? Focar = null);
+    [property: JsonPropertyName("focar")] bool? Focar = null,
+    [property: JsonPropertyName("direcao")] string? Direcao = null);
 
 public sealed record MensagemDoEditor(
     [property: JsonPropertyName("tipo")] string Tipo,
@@ -43,7 +44,11 @@ public sealed record MensagemDoEditor(
     [property: JsonPropertyName("posicao")] int? Posicao = null,
     [property: JsonPropertyName("total")] int? Total = null,
     [property: JsonPropertyName("comInstrucao")] bool? ComInstrucao = null,
-    [property: JsonPropertyName("focado")] bool? Focado = null);
+    [property: JsonPropertyName("focado")] bool? Focado = null,
+    [property: JsonPropertyName("situacao")] string? Situacao = null,
+    [property: JsonPropertyName("tipoDeclaracao")] string? TipoDeclaracao = null,
+    [property: JsonPropertyName("nomeDeclaracao")] string? NomeDeclaracao = null,
+    [property: JsonPropertyName("origemAtalho")] bool? OrigemAtalho = null);
 
 public sealed record ResultadoValidacaoMensagem(
     bool Valida,
@@ -70,11 +75,12 @@ public static class ProtocoloDaPonte
         "sugestaoFocada",
         "sugestaoAceita",
         "focoAlterado",
+        "navegacaoDeclaracao",
     };
 
     private static readonly HashSet<string> AtalhosPermitidos = new(StringComparer.Ordinal)
     {
-        "Ctrl+P",
+        "Ctrl+O",
         "Ctrl+S",
         "Ctrl+G",
         "Ctrl+L",
@@ -95,6 +101,29 @@ public static class ProtocoloDaPonte
         "F10",
         "F11",
         "Shift+F11",
+    };
+
+    private static readonly HashSet<string> SituacoesDeNavegacaoPermitidas = new(StringComparer.Ordinal)
+    {
+        "encontrada",
+        "semAnterior",
+        "semProxima",
+        "semDeclaracoes",
+        "semDeclaracoesComErro",
+        "analisando",
+        "indisponivel",
+        "linguagemNaoSuportada",
+    };
+
+    private static readonly HashSet<string> TiposDeDeclaracaoPermitidos = new(StringComparer.Ordinal)
+    {
+        "Classe",
+        "Interface",
+        "Enum",
+        "Record",
+        "Anotação",
+        "Construtor",
+        "Método",
     };
 
     private static readonly JsonSerializerOptions OpcoesJson = new()
@@ -178,6 +207,12 @@ public static class ProtocoloDaPonte
             return new ResultadoValidacaoMensagem(false, null, "Mudança de foco sem estado.");
         }
 
+        if (string.Equals(mensagem.Tipo, "navegacaoDeclaracao", StringComparison.Ordinal)
+            && !NavegacaoDeDeclaracaoValida(mensagem))
+        {
+            return new ResultadoValidacaoMensagem(false, null, "Mensagem de navegação entre declarações inválida.");
+        }
+
         if (string.Equals(mensagem.Tipo, "atalhoReservado", StringComparison.Ordinal)
             && (string.IsNullOrWhiteSpace(mensagem.Atalho) || !AtalhosPermitidos.Contains(mensagem.Atalho)))
         {
@@ -199,9 +234,30 @@ public static class ProtocoloDaPonte
             && uri.IsDefaultPort;
     }
 
+    private static bool NavegacaoDeDeclaracaoValida(MensagemDoEditor mensagem)
+    {
+        if (mensagem.Pedido is not >= 1
+            || mensagem.Revisao is not >= 1
+            || string.IsNullOrWhiteSpace(mensagem.Situacao)
+            || !SituacoesDeNavegacaoPermitidas.Contains(mensagem.Situacao))
+        {
+            return false;
+        }
+
+        if (!string.Equals(mensagem.Situacao, "encontrada", StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        return !string.IsNullOrWhiteSpace(mensagem.TipoDeclaracao)
+            && TiposDeDeclaracaoPermitidos.Contains(mensagem.TipoDeclaracao)
+            && !string.IsNullOrWhiteSpace(mensagem.NomeDeclaracao)
+            && mensagem.Linha is >= 1;
+    }
+
     private static bool ExigeDocumentoAtivo(string tipo) =>
-        tipo is "conteudoAlterado" or "posicaoAlterada" or "documentoCarregado" or "textoAtual" or "sugestaoFocada" or "sugestaoAceita";
+        tipo is "conteudoAlterado" or "posicaoAlterada" or "documentoCarregado" or "textoAtual" or "sugestaoFocada" or "sugestaoAceita" or "navegacaoDeclaracao";
 
     private static bool ExigeVersao(string tipo) =>
-        tipo is "conteudoAlterado" or "documentoCarregado" or "textoAtual";
+        tipo is "conteudoAlterado" or "documentoCarregado" or "textoAtual" or "navegacaoDeclaracao";
 }

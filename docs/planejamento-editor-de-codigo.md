@@ -444,3 +444,46 @@ Navegação semântica para a declaração de um uso em outro arquivo, referênc
 Testar métodos com anotação e assinatura multilinha, construtores, sobrecargas, métodos de interface, tipos aninhados, records, comentários e strings com texto parecido com declaração, lambdas e arquivo temporariamente incompleto. Conferir buffer não salvo, limites do documento, troca de arquivo durante análise e pressionamentos rápidos. Comparar conteúdo e estado modificado antes/depois de Alt+Up/Down para impedir regressão de mover linhas. Verificar com teclado/UI Automation e registrar separadamente a escuta NVDA do nome, tipo e linha. Nenhuma dessas verificações foi executada nesta etapa documental.
 
 A ordem do incremento passa a ser: Ctrl+O → árvore e botão Pesquisar arquivos → navegação estrutural com Alt+Up/Down → revisão e aceite com NVDA → Copilot.
+
+
+### Correções da revisão na worktree de navegação — 7 de dezembro de 2026
+
+Entrega em andamento na branch `feature/navegacao-codigo-java`, baseada agora em `3164733`. Os commits `5851d8b` e `3164733` da branch de origem foram incorporados por fast-forward com reaplicação das alterações locais, sem conflitos. As mudanças não commitadas do checkout principal não foram incorporadas nem modificadas.
+
+- Corrigidos os testes que impediam a compilação: sequência de chaves na string C# interpolada e import dos tipos de diálogo. Corrigidos também dois cenários inválidos: emoji passou para comentário Java, preservando a verificação de offsets UTF-16, e a confirmação de carga do editor simulado passou a usar a instância correta.
+- Respostas de navegação conferem a posição original também para comandos dos botões. Mudanças de cursor, conteúdo e saída de foco cancelam pedidos pendentes. A interação WPF cancela o pedido de foco correspondente; o cancelamento carrega seu identificador para não invalidar um novo atalho.
+- O envio ao worker mantém uma mensagem em execução e somente o pedido pendente mais recente por ação. A confirmação de término libera o próximo envio; consultas de símbolos substituídas são concluídas vazias. Sincronizações durante análise são agrupadas e há prazo para reiniciar worker sem resposta. O parser conserva fallback para snapshot quando a sequência incremental não corresponde à árvore.
+- Regressões executam a lógica JavaScript real em ambiente Node simulado: cem sincronizações deixam apenas a mais recente pendente; consulta de símbolos substituída é cancelada; resposta de botão após mudança de posição não salta nem foca; cancelamento impede salto; resposta vigente ainda navega. Esses testes não substituem WebView2 real.
+- Validação: `dotnet test tests/AuxiliarDesenvolvimento.Editor.Tests --nologo -v minimal`, 183 aprovados; `dotnet test tests/AuxiliarDesenvolvimento.Aplicacao.Tests --nologo -v minimal`, 316 aprovados. O build do aplicativo foi executado como dependência dos testes. `node --check` no editor e `git diff --check` sem erros. Diff revisto quanto a cancelamento, preservação de texto e controle da fila.
+- Pendentes: homologação da publicação no WebView2, UI Automation e escuta com NVDA do roteiro `docs/roteiros/abertura-pesquisa-e-declaracoes-java.html`, incluindo botão seguido de mudança de foco e navegação durante análise de arquivo grande. Não houve publicação, commit ou push nesta correção. A revisão independente exigida antes do commit permanece a executar sobre o diff final.
+
+
+### Correções após o parecer do Claude — 8 de dezembro de 2026
+
+Na revisão via Claude CLI solicitada pelo usuário, o modelo informado pela ferramenta foi `claude-opus-5-5` (configuração herdada; esforço não informado no resultado). A primeira rodada identificou perda de sincronização ao substituir pedidos na fila e risco de foco solicitado pelo JavaScript antes da validação WPF. O Codex corrigiu os achados e solicitou rechecagem somente leitura ao mesmo CLI. A rechecagem não encontrou bloqueantes no diff examinado; confirmou a recuperação com uma tentativa e a transferência do pacote, além de apontar ajustes menores.
+
+Correções finais:
+
+- Pedidos substituídos da mesma revisão preservam a sincronização embutida e a posição na fila, evitando que uma consulta dependente ultrapasse o pacote necessário.
+- Navegação com índice desatualizado ou falha de análise invalida o cache e tenta uma vez com snapshot. Uma segunda falha retorna indisponibilidade ao host. Consultas de símbolos distinguem falha de resultado vazio e invalidam o cache quando necessário.
+- O JavaScript não solicita foco ao concluir navegação. O WPF exige origem do pedido, documento e identificador vigentes antes de usar o fluxo de foco cancelável. Cancelamentos antigos não afetam pedidos novos ou atalhos.
+- O prazo conta apenas durante o processamento da mensagem enviada. Eventos de workers encerrados são ignorados. Falha do worker interrompe recriações automáticas até navegação explícita ou troca de documento. A carga de documento limpa pedidos pendentes antigos; respostas de análise de outro documento não contaminam o novo.
+- O protocolo aceita nomes longos de declarações; o anúncio continua limitado a 200 caracteres. O limite global de tamanho da mensagem continua vigente.
+- A hipótese de id vazio antes da primeira carga foi conferida no fluxo integrado: `PainelDeCodigo.Conectar` define a superfície, que chama `Esvaziar` e prepara a carga com id `sem-arquivo`. Não foi demonstrada falha nesse fluxo; homologação no WebView2 continua pendente.
+
+Evidências: 184 testes do editor aprovados na execução final, incluindo o caso de nome longo e regressões da ordem da fila, transferência de snapshot, recuperação limitada, cancelamento por origem/id, worker antigo e timeout. Comando: `dotnet test tests/AuxiliarDesenvolvimento.Editor.Tests --nologo -v minimal -- RunConfiguration.MaxCpuCount=1 xUnit.ParallelizeTestCollections=false`. Antes disso uma execução WPF atingiu timeout e manteve a DLL aberta; uma tentativa sobreposta de build falhou por bloqueio do arquivo. A execução presa foi encerrada, e a repetição isolada acima passou. Não tratar as tentativas interrompidas como aprovadas. Build do aplicativo executado como dependência dos testes; sintaxe JavaScript e `git diff --check` conferidos.
+
+A correção da posição na fila, a aceitação de nomes longos e o teste de timeout foram feitos após a rechecagem do Claude e revisados localmente pelo Codex; não atribuir ao Claude aprovação desse delta posterior. O parecer complementar é evidência de revisão dos bloqueios anteriores, não aceite com NVDA nem autorização para commit. UI Automation no WebView2 real, foco após Tab/clique e escuta com NVDA do roteiro permanecem pendentes. Sem publicação, commit ou push nesta rodada.
+
+
+### Integração e commit unificado — 8 de dezembro de 2026
+
+Por solicitação explícita do usuário, a entrega da worktree `feature/navegacao-codigo-java` foi integrada à worktree principal, na branch `feature/ajustes-versao-inicial`, e unificada com a revisão D6 dos logs: remoção do histórico externo e do seletor de pasta, preservando o último log no repositório. O teste de navegação usa agora o construtor de cadastro com três argumentos, coerente com essa entrega. O pedido explícito de registrar as duas entregas não é evidência de escuta com NVDA.
+
+Revisão final independente do Codex, GPT 6.2 Sol em esforço médio, sobre o índice combinado: corrigida uma corrida no callback WPF entre resultados de atalhos e pedidos de botões, com teste de regressão; corrigido o lockfile npm desatualizado. Na rechecagem, sem achados funcionais pendentes. Respostas de botão canceladas ou obsoletas são recusadas antes de posição, foco e anúncio; resultados de atalhos não consomem pendências de botões.
+
+Validação na worktree principal: Aplicação 303/303; Editor 185/185 (coleções sequenciais); Infraestrutura 152/152. A primeira execução da infraestrutura falhou em 21 testes do atualizador porque o Windows PowerShell filho não encontrava `Get-FileHash`. O cenário foi reproduzido com arquivos fictícios; a repetição passou ao prefixar os diretórios de módulos do Windows PowerShell em `PSModulePath` somente no processo de teste. Nenhuma configuração permanente da máquina nem código do atualizador foi alterado.
+
+`npm ci --ignore-scripts --no-audit --no-fund` passou em diretório temporário limpo usando os manifestos atualizados. O build do aplicativo foi executado pelos testes. O diff próprio não apresenta erros de whitespace; foi preservado um espaço final no arquivo oficial `web-tree-sitter.js`, cujo hash coincide com o manifesto. Não modificar conteúdo de terceiros só para normalizar formatação.
+
+O commit reúne código, dependências locais, testes, documentação e roteiros das duas entregas. O rascunho antigo `mk.txt`, que ainda descreve Ctrl+P e visualizador somente leitura, fica fora. Publicação, push, UI Automation no WebView2 e aceite com NVDA não fazem parte deste registro e continuam pendentes quando aplicáveis.

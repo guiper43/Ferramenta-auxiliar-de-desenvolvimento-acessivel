@@ -140,7 +140,7 @@ public sealed partial class MainWindowViewModel(
             }
 
             var inicio = Stopwatch.StartNew();
-            var encerramentoDoRestante = Task.WhenAll(depuracao.FecharRepositorioAsync(), aplicacao.GravacaoDoPerfil, execucoes.GravacaoDaFerramenta, execucoes.GravacaoDaPastaDeLogs, execucoes.GravacaoDoContextPath);
+            var encerramentoDoRestante = Task.WhenAll(depuracao.FecharRepositorioAsync(), aplicacao.GravacaoDoPerfil, execucoes.GravacaoDaFerramenta, execucoes.GravacaoDoContextPath);
             var resultado = await central.CancelarEAguardarAsync(aberto.IdDoRepositorio, Restante(PrazoDoFechamento - inicio.Elapsed));
             if (resultado.Sucesso)
             {

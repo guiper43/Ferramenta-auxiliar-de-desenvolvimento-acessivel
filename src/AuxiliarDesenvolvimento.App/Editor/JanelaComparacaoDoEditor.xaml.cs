@@ -154,8 +154,8 @@ public partial class JanelaComparacaoDoEditor : Window
             case "Ctrl+S":
                 Anunciar($"Atalho Ctrl+S interceptado em {origem}: a janela de comparação não salva; os exemplos ficam apenas em memória.");
                 break;
-            case "Ctrl+P":
-                Anunciar($"Atalho Ctrl+P interceptado em {origem}: reservado no FADDA para busca de arquivo do repositório. Em WebView2/navegador, Ctrl+P nativo abriria impressão.");
+            case "Ctrl+O":
+                Anunciar($"Atalho Ctrl+O interceptado em {origem}: reservado no FADDA para abrir e pesquisar arquivo do repositório. Em WebView2/navegador, Ctrl+O nativo abriria arquivo local.");
                 break;
             case "F9":
                 var linha = AbaMonacoSelecionada ? PainelMonaco.LinhaAtual : PainelTextBox.LinhaAtual;
@@ -259,7 +259,7 @@ public partial class JanelaComparacaoDoEditor : Window
         sb.AppendLine();
         sb.AppendLine("MAPA DE CONFLITOS DE ATALHO MONITORADOS");
         sb.AppendLine("- Ctrl+M: alterna Tab entre mover foco e indentar; no Monaco equivale a editor.action.toggleTabFocusMode.");
-        sb.AppendLine("- Ctrl+P: reservado no FADDA (buscar arquivo); no WebView2 nativo abre impressão se não interceptado.");
+        sb.AppendLine("- Ctrl+O: reservado no FADDA (pesquisar e abrir arquivo); no WebView2 nativo abriria seletor local se não interceptado.");
         sb.AppendLine("- Ctrl+G: reservado no FADDA (ir para linha); no Monaco padrão também abre ir para linha.");
         sb.AppendLine("- Ctrl+L: reservado no FADDA (anunciar posição/breakpoint); no Monaco padrão seleciona a linha inteira (expandLineSelection).");
         sb.AppendLine("- Ctrl+Tab / Ctrl+Shift+Tab: alterna abas no TabControl WPF; dentro do WebView2 precisa ser repassado explicitamente ao host.");

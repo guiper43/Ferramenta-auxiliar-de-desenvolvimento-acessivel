@@ -94,38 +94,25 @@ public sealed class CentralDeExecucoesTests : IDisposable
     }
 
     [Fact]
-    public async Task GravaOUltimoLogNoRepositorioEUmArquivoNoHistorico()
+    public async Task GravaOUltimoLogNoRepositorio()
     {
-        var historico = Path.Combine(raiz + "-logs", "historico");
-        try
-        {
-            var tarefa = central.ExecutarBuildAsync(Repositorio() with { PastaDeLogs = historico }, FerramentaDeBuild.Gradle, AcaoDeBuild.Construir);
-            build.Escrever("> Task :build");
-            build.Escrever("aviso no compilador", daSaidaDeErro: true);
-            build.Terminar(ResultadoDoProcesso.Encerrado(0));
-            var resultado = await tarefa;
+        var tarefa = central.ExecutarBuildAsync(Repositorio(), FerramentaDeBuild.Gradle, AcaoDeBuild.Construir);
+        build.Escrever("> Task :build");
+        build.Escrever("aviso no compilador", daSaidaDeErro: true);
+        build.Terminar(ResultadoDoProcesso.Encerrado(0));
+        var resultado = await tarefa;
 
-            var ultimo = File.ReadAllText(Path.Combine(raiz, LogDeBuild.UltimoNoRepositorio));
-            var arquivoDoHistorico = Assert.Single(Directory.GetFiles(historico));
-            Assert.Equal(ultimo, File.ReadAllText(arquivoDoHistorico));
-            Assert.Contains("Comando: gradlew.bat --console=plain build", ultimo);
-            Assert.Contains("Resultado: Sucesso: build de servico.", ultimo);
-            Assert.Contains("> Task :build" + Environment.NewLine + "[erro] aviso no compilador", ultimo);
-            Assert.Matches(@"^\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}-servico\.txt$", Path.GetFileName(arquivoDoHistorico));
-            Assert.Equal(
-                $"Sucesso: build de servico. Log gravado em {LogDeBuild.UltimoNoRepositorio}. Histórico gravado como {Path.GetFileName(arquivoDoHistorico)}.",
-                resultado.Mensagem);
-            Assert.Equal(resultado.Valor!.MensagemDoLog, resultado.Mensagem["Sucesso: build de servico. ".Length..]);
-            Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(Path.Combine(raiz, LogDeBuild.UltimoNoRepositorio))!, "*.tmp"));
-        }
-        finally
-        {
-            Directory.Delete(raiz + "-logs", recursive: true);
-        }
+        var ultimo = File.ReadAllText(Path.Combine(raiz, LogDeBuild.UltimoNoRepositorio));
+        Assert.Contains("Comando: gradlew.bat --console=plain build", ultimo);
+        Assert.Contains("Resultado: Sucesso: build de servico.", ultimo);
+        Assert.Contains("> Task :build" + Environment.NewLine + "[erro] aviso no compilador", ultimo);
+        Assert.Equal($"Sucesso: build de servico. Log gravado em {LogDeBuild.UltimoNoRepositorio}.", resultado.Mensagem);
+        Assert.Equal(resultado.Valor!.MensagemDoLog, resultado.Mensagem["Sucesso: build de servico. ".Length..]);
+        Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(Path.Combine(raiz, LogDeBuild.UltimoNoRepositorio))!, "*.tmp"));
     }
 
     [Fact]
-    public async Task GravaOLogDoBuildCanceladoESemPastaDeLogsAvisaSobreOHistorico()
+    public async Task GravaOLogDoBuildCancelado()
     {
         var repositorio = Repositorio();
         var tarefa = central.ExecutarBuildAsync(repositorio, FerramentaDeBuild.Gradle, AcaoDeBuild.Testar);
@@ -134,46 +121,7 @@ public sealed class CentralDeExecucoesTests : IDisposable
 
         Assert.Equal(SituacaoDaExecucao.Cancelada, resultado.Valor!.Resumo.Situacao);
         Assert.Contains($"Resultado: {resultado.Valor.Resumo.MensagemFinal}", File.ReadAllText(Path.Combine(raiz, LogDeBuild.UltimoNoRepositorio)));
-        Assert.EndsWith("Histórico não gravado: configure a pasta de logs.", resultado.Mensagem);
-    }
-
-    [Fact]
-    public async Task NaoGravaOHistoricoDentroDeOutroRepositorioCadastrado()
-    {
-        var outro = new Repositorio(Guid.NewGuid(), "outro", raiz + "-outro", null, ConfiguracaoDeDebug.Padrao);
-        var historico = Path.Combine(outro.CaminhoLocal, "logs");
-        var repositorio = Repositorio() with { PastaDeLogs = historico };
-
-        var tarefa = central.ExecutarBuildAsync(repositorio, FerramentaDeBuild.Gradle, AcaoDeBuild.Construir, cadastrados: () => [repositorio, outro]);
-        build.Terminar(ResultadoDoProcesso.Encerrado(0));
-        var resultado = await tarefa;
-
-        Assert.True(resultado.Sucesso);
-        Assert.Contains($"Não foi possível gravar o histórico em {historico}: a pasta fica dentro de outro, outro repositório cadastrado.", resultado.Mensagem);
-        Assert.False(Directory.Exists(historico));
-    }
-
-    [Fact]
-    public async Task FalhaAoGravarOHistoricoNaoMudaOResultadoDoBuild()
-    {
-        var ocupado = raiz + "-arquivo";
-        File.WriteAllText(ocupado, string.Empty);
-        try
-        {
-            var tarefa = central.ExecutarBuildAsync(Repositorio() with { PastaDeLogs = ocupado }, FerramentaDeBuild.Gradle, AcaoDeBuild.Construir);
-            build.Terminar(ResultadoDoProcesso.Encerrado(1));
-            var resultado = await tarefa;
-
-            Assert.True(resultado.Sucesso);
-            Assert.Equal(SituacaoDaExecucao.Falhou, resultado.Valor!.Resumo.Situacao);
-            Assert.Contains($"Log gravado em {LogDeBuild.UltimoNoRepositorio}.", resultado.Mensagem);
-            Assert.Contains($"Não foi possível gravar o histórico em {ocupado}:", resultado.Mensagem);
-            Assert.EndsWith("Use Configurar pasta de logs para escolher outra pasta.", resultado.Mensagem);
-        }
-        finally
-        {
-            File.Delete(ocupado);
-        }
+        Assert.EndsWith($"Log gravado em {LogDeBuild.UltimoNoRepositorio}.", resultado.Mensagem);
     }
 
     [Fact]
@@ -243,7 +191,7 @@ public sealed class CentralDeExecucoesTests : IDisposable
 
         Assert.EndsWith($"Build concluído durante a sincronização: Log gravado em {LogDeBuild.UltimoNoRepositorio}.", sincronizado.Mensagem);
         Assert.Contains("Resultado: Sucesso: build de servico.", File.ReadAllText(ultimo));
-        Assert.Equal($"Log gravado em {LogDeBuild.UltimoNoRepositorio}. Histórico não gravado: configure a pasta de logs.", construido.Valor!.MensagemDoLog);
+        Assert.Equal($"Log gravado em {LogDeBuild.UltimoNoRepositorio}.", construido.Valor!.MensagemDoLog);
     }
 
     [Fact]
