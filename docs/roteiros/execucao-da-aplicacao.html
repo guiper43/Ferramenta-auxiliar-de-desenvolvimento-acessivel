@@ -15,7 +15,7 @@ code { background: #eee; padding: 0 .2rem; }
 <main>
 <h1>Teste da execução e depuração da aplicação</h1>
 <p>Versão de teste: a publicação atual em <code>artefatos\FADDA</code> do repositório, que foi substituída por esta versão mantendo a sua pasta <code>dados</code>. Feche o FADDA aberto e abra o <code>FADDA.exe</code> dessa pasta. Para cada passo, marque o resultado e escreva o que o NVDA leu ou o que quer mudar. No fim, use Copiar resultado e cole no chat.</p>
-<p>O que mudou: a aba Build ganhou o seletor “Perfil do Spring” (Alt+S), os botões de estado Executar aplicação (Alt+X) e Depurar aplicação (Alt+D), que ficam pressionados enquanto a aplicação roda naquele modo e param a aplicação quando pressionados de novo, o botão Parar aplicação (Alt+R, visível só com a aplicação rodando), Ver saída da aplicação (Alt+V) e o campo de situação da aplicação. Os atalhos valem em qualquer aba, inclusive dentro do editor: Shift+F10 executa, Shift+F9 depura e Ctrl+F2 para. A aplicação roda pelo <code>mvnw.cmd spring-boot:run</code> do repositório. Use um repositório Maven com Spring Boot. Repositórios Gradle ainda recebem uma recusa explicada.</p>
+<p>O que mudou: a aba Build ganhou o seletor “Perfil do Spring” (Alt+S), os botões de estado Executar aplicação (Alt+X) e Depurar aplicação (Alt+D), que ficam pressionados enquanto a aplicação roda naquele modo e param a aplicação quando pressionados de novo, o botão Parar aplicação (Alt+R, visível só com a aplicação rodando), Ver saída da aplicação (Alt+V) e o campo de situação da aplicação. Os atalhos valem em qualquer aba, inclusive dentro do editor: Shift+F10 executa, Shift+F9 depura e Ctrl+F2 para. A aplicação roda pelo wrapper do repositório: <code>mvnw.cmd spring-boot:run</code> no Maven e <code>gradlew.bat bootRun</code> no Gradle, conforme a Ferramenta de build. Use um repositório Spring Boot.</p>
 
 <form id="roteiro">
 <fieldset>
@@ -35,7 +35,7 @@ code { background: #eee; padding: 0 .2rem; }
 
 <fieldset>
 <legend>Passo 4: Situação, saída e segundo Shift+F10</legend>
-<p>Com a aplicação rodando, vá à aba Build e leia o campo de situação: deve dizer “Em execução”, o perfil ativo, a porta HTTP e que Ctrl+F2 para. Pressione Alt+V para ver a saída do Maven e feche. Pressione Shift+F10 de novo: o FADDA deve avisar que a aplicação já está em execução.</p>
+<p>Com a aplicação rodando, vá à aba Build e leia o campo de situação: deve dizer “Em execução”, o perfil ativo, a porta HTTP e que Ctrl+F2 para. Pressione Alt+V para ver a saída do Maven ou do Gradle e feche. Pressione Shift+F10 de novo: o FADDA deve avisar que a aplicação já está em execução.</p>
 </fieldset>
 
 <fieldset>
@@ -70,6 +70,11 @@ code { background: #eee; padding: 0 .2rem; }
 <fieldset>
 <legend>Passo 11: Build sem pasta de logs</legend>
 <p>Na aba Build, confira que o botão Configurar pasta de logs não existe mais. Execute um build (por exemplo Construir). Esperado: o build começa sem pedir pasta; ao terminar, o anúncio diz “Log gravado em copilot-build-evidence\latest-gradle-build.txt.” e o campo Situação do build informa esse caminho no repositório. Abra o arquivo no repositório e confira que traz o resultado do build. Repita com Testar classe como primeira ação depois de abrir o FADDA e, se o repositório tiver os dois wrappers, depois de trocar a Ferramenta de build: nenhum dos dois pede pasta e o log é substituído.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 12: Executar e depurar num repositório Gradle</legend>
+<p>Só se tiver um repositório Spring Boot com <code>gradlew.bat</code> e o plugin <code>org.springframework.boot</code>. Abra-o, confira que a Ferramenta de build é Gradle e pressione Shift+F10. Esperado: “Iniciando a execução…”, sem a antiga recusa de Gradle; o perfil ativo e “Aplicação iniciada em … segundos, na porta …” como no Maven. Cada execução leva alguns segundos a mais para começar, porque o Gradle roda sem daemon para que Ctrl+F2 encerre a aplicação inteira. Pare com Ctrl+F2 e confira que a porta HTTP fica livre (uma nova execução sobe sem erro de porta). Depois escolha um perfil em Alt+S, marque um breakpoint da inicialização e pressione Shift+F9: o perfil anunciado deve ser o escolhido, o depurador conecta sozinho e para no breakpoint. Pare de novo com Ctrl+F2 e pressione Shift+F9 outra vez: deve conectar sem erro de porta de depuração em uso. O fluxo pressupõe um único módulo com bootRun e perfis em src/main/resources da raiz. Se não tiver repositório Gradle, marque Não testado.</p>
 </fieldset>
 
 </form>

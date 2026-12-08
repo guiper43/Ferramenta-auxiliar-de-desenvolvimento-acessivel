@@ -74,6 +74,34 @@ public sealed class CentralDeExecucoesTests : IDisposable
     }
 
     [Fact]
+    public async Task ExecutaAAplicacaoNoGradleComOPerfilDoCadastro()
+    {
+        var repositorio = Repositorio() with { PerfilDoSpring = "local" };
+        var tarefa = central.ExecutarAplicacaoAsync(repositorio, FerramentaDeBuild.Gradle, ModoDeExecucao.Normal);
+        build.Escrever("Started ApiApplication in 2.1 seconds");
+
+        var parada = central.Cancelar(repositorio.Id, TipoDeExecucao.Aplicacao);
+        var resultado = await tarefa;
+
+        Assert.Equal("gradlew.bat --init-script <temporário> --console=plain --no-daemon --no-configuration-cache bootRun -PfaddaPerfilDoSpring=local", build.UltimoComando!.Texto);
+        Assert.Equal(PreparacaoDoGradle.ExecucaoDaAplicacao, build.UltimoComando.Preparacao);
+        Assert.True(parada.Sucesso);
+        Assert.Equal("A aplicação servico foi parada.", resultado.Mensagem);
+    }
+
+    [Fact]
+    public async Task AplicacaoSemWrapperDoGradleFalhaAoIniciar()
+    {
+        File.Delete(Path.Combine(raiz, ComandosDeBuild.WrapperDoGradle));
+
+        var resultado = await central.ExecutarAplicacaoAsync(Repositorio(), FerramentaDeBuild.Gradle, ModoDeExecucao.Depuracao);
+
+        Assert.False(resultado.Sucesso);
+        Assert.Equal(0, build.Chamadas);
+        Assert.Equal("O gradlew.bat não foi encontrado na raiz de servico. A execução da aplicação usa o wrapper do repositório.", resultado.Mensagem);
+    }
+
+    [Fact]
     public void PararSemAplicacaoEmExecucaoAvisa()
     {
         var parada = central.Cancelar(Guid.NewGuid(), TipoDeExecucao.Aplicacao);

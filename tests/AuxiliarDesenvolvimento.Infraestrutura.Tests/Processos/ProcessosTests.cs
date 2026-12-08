@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using AuxiliarDesenvolvimento.Aplicacao.Aplicacoes;
 using AuxiliarDesenvolvimento.Aplicacao.Builds;
 using AuxiliarDesenvolvimento.Aplicacao.Execucoes;
 using AuxiliarDesenvolvimento.Aplicacao.Repositorios;
@@ -88,6 +89,32 @@ public sealed class ProcessosTests : IDisposable
         Assert.Contains(saida.Linhas, linha =>
             linha.Texto.StartsWith("argumentos --init-script ", StringComparison.Ordinal) &&
             linha.Texto.EndsWith("--console=plain -PauxiliarPastaDeTeste=app -PauxiliarClasseDeTeste=br.empresa.CalculoTest", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task AplicacaoNoGradlePassaOScriptDoBootRunEORemoveAoTerminar()
+    {
+        var raiz = pasta.Combinar("repo gradle");
+        Directory.CreateDirectory(raiz);
+        await File.WriteAllTextAsync(Path.Combine(raiz, ComandosDeBuild.WrapperDoGradle), string.Join(Environment.NewLine, "@echo argumentos %*", "@type \"%~2\"", "@exit /b 0"));
+        var comando = ComandosDaAplicacao.Montar(FerramentaDeBuild.Gradle, "local", ModoDeExecucao.Depuracao, 5006).Valor!;
+
+        var resultado = await new BuildRunnerCmd(executor).ExecutarAsync(raiz, comando, saida, CancellationToken.None);
+
+        Assert.Equal(ResultadoDoProcesso.Encerrado(0), resultado);
+        var argumentos = Assert.Single(saida.Linhas, linha => linha.Texto.StartsWith("argumentos --init-script ", StringComparison.Ordinal)).Texto;
+        Assert.EndsWith("--console=plain --no-daemon --no-configuration-cache bootRun -PfaddaPerfilDoSpring=local -PfaddaPortaDeDepuracao=5006", argumentos);
+        Assert.Contains(saida.Linhas, linha => linha.Texto.Contains("tarefa.name != 'bootRun'", StringComparison.Ordinal));
+        Assert.Contains(saida.Linhas, linha => linha.Texto.Contains("it.name == 'bootRun' && it instanceof JavaExec", StringComparison.Ordinal));
+        Assert.Contains(saida.Linhas, linha => linha.Texto.Contains("tasks.withType(JavaExec)", StringComparison.Ordinal));
+        Assert.Contains(saida.Linhas, linha => linha.Texto.Contains("!it.startsWith('--spring.profiles.active=')", StringComparison.Ordinal));
+        Assert.Contains(saida.Linhas, linha => linha.Texto.Contains("!(it.startsWith('-agentlib:jdwp')", StringComparison.Ordinal));
+        Assert.Contains(saida.Linhas, linha => linha.Texto.Contains("execucao.jvmArgumentProviders.clear()", StringComparison.Ordinal));
+        Assert.Contains(saida.Linhas, linha => linha.Texto.Contains("gradle.taskGraph.whenReady", StringComparison.Ordinal));
+        Assert.Contains(saida.Linhas, linha => linha.Texto.Contains("execucao.argumentProviders.clear()", StringComparison.Ordinal));
+        Assert.Contains(saida.Linhas, linha => linha.Texto.Contains("suspend=y,address=127.0.0.1:' + porta", StringComparison.Ordinal));
+        var script = argumentos["argumentos --init-script ".Length..argumentos.IndexOf(" --console=plain", StringComparison.Ordinal)].Trim('"');
+        Assert.False(File.Exists(script));
     }
 
     [Fact]

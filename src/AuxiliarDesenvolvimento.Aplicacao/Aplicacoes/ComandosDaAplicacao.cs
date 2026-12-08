@@ -12,11 +12,6 @@ public static class ComandosDaAplicacao
 {
     public static Resultado<ComandoDeBuild> Montar(FerramentaDeBuild ferramenta, string? perfil, ModoDeExecucao modo, int portaDeDepuracao)
     {
-        if (ferramenta != FerramentaDeBuild.Maven)
-        {
-            return Resultado<ComandoDeBuild>.Falha("A execução da aplicação ainda só atende repositórios Maven. O suporte ao Gradle virá em um próximo incremento.");
-        }
-
         if (perfil is not null && !DetectorDePerfis.NomeValido(perfil))
         {
             return Resultado<ComandoDeBuild>.Falha($"O perfil {perfil} tem caracteres não aceitos. Use letras, números, ponto, hífen ou sublinhado.");
@@ -27,6 +22,15 @@ public static class ComandosDaAplicacao
             return Resultado<ComandoDeBuild>.Falha("A porta de debug precisa estar entre 1 e 65535.");
         }
 
+        var descricao = modo == ModoDeExecucao.Depuracao ? "depuração da aplicação" : "execução da aplicação";
+        var comando = ferramenta == FerramentaDeBuild.Maven
+            ? new ComandoDeBuild(ComandosDeBuild.WrapperDoMaven, ArgumentosDoMaven(perfil, modo, portaDeDepuracao), descricao)
+            : new ComandoDeBuild(ComandosDeBuild.WrapperDoGradle, ArgumentosDoGradle(perfil, modo, portaDeDepuracao), descricao, PreparacaoDoGradle.ExecucaoDaAplicacao);
+        return Resultado<ComandoDeBuild>.Ok(comando, descricao);
+    }
+
+    private static List<string> ArgumentosDoMaven(string? perfil, ModoDeExecucao modo, int portaDeDepuracao)
+    {
         List<string> argumentos = ["spring-boot:run"];
         if (perfil is not null)
         {
@@ -38,8 +42,23 @@ public static class ComandosDaAplicacao
             argumentos.Add($"-Dspring-boot.run.jvmArguments={AgenteDeDepuracao(portaDeDepuracao)}");
         }
 
-        var descricao = modo == ModoDeExecucao.Depuracao ? "depuração da aplicação" : "execução da aplicação";
-        return Resultado<ComandoDeBuild>.Ok(new ComandoDeBuild(ComandosDeBuild.WrapperDoMaven, argumentos, descricao), descricao);
+        return argumentos;
+    }
+
+    private static List<string> ArgumentosDoGradle(string? perfil, ModoDeExecucao modo, int portaDeDepuracao)
+    {
+        List<string> argumentos = ["--console=plain", "--no-daemon", "--no-configuration-cache", "bootRun"];
+        if (perfil is not null)
+        {
+            argumentos.Add($"-PfaddaPerfilDoSpring={perfil}");
+        }
+
+        if (modo == ModoDeExecucao.Depuracao)
+        {
+            argumentos.Add($"-PfaddaPortaDeDepuracao={portaDeDepuracao}");
+        }
+
+        return argumentos;
     }
 
     public static string AgenteDeDepuracao(int porta) =>

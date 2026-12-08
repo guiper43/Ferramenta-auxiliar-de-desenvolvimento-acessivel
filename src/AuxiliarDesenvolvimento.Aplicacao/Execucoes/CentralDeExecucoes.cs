@@ -176,7 +176,7 @@ public sealed class CentralDeExecucoes(
             var execucao = Registrar(repositorio, TipoDeExecucao.Aplicacao, operacao, descricao, comando.Texto);
             if (!File.Exists(Path.Combine(repositorio.CaminhoLocal, comando.Wrapper)))
             {
-                var motivo = $"O {comando.Wrapper} não foi encontrado na raiz de {repositorio.NomeOriginal}. A execução da aplicação usa o Maven Wrapper.";
+                var motivo = $"O {comando.Wrapper} não foi encontrado na raiz de {repositorio.NomeOriginal}. A execução da aplicação usa o wrapper do repositório.";
                 Concluir(execucao, new ResumoDaExecucao(SituacaoDaExecucao.FalhaAoIniciar, motivo));
                 return Resultado<Execucao>.Falha(motivo, execucao);
             }

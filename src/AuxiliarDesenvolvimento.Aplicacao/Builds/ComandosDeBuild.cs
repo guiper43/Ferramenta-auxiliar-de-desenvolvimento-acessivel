@@ -6,6 +6,13 @@ public enum FerramentaDeBuild
     Gradle,
 }
 
+public enum PreparacaoDoGradle
+{
+    Nenhuma,
+    SelecaoDeTeste,
+    ExecucaoDaAplicacao,
+}
+
 public enum AcaoDeBuild
 {
     LimparEConstruir,
@@ -20,13 +27,13 @@ public sealed record ComandoDeBuild(
     string Wrapper,
     IReadOnlyList<string> Argumentos,
     string Descricao,
-    bool SelecionaProjetoGradle = false)
+    PreparacaoDoGradle Preparacao = PreparacaoDoGradle.Nenhuma)
 {
     public string Texto
     {
         get
         {
-            var preparacao = SelecionaProjetoGradle ? " --init-script <temporário>" : string.Empty;
+            var preparacao = Preparacao == PreparacaoDoGradle.Nenhuma ? string.Empty : " --init-script <temporário>";
             var argumentos = string.Join(' ', Argumentos.Select(argumento =>
                 argumento.Contains(' ') ? $"\"{argumento}\"" : argumento));
             return $"{Wrapper}{preparacao} {argumentos}";
@@ -66,7 +73,7 @@ public static class ComandosDeBuild
             : ArgumentosDoGradle(acao, classe);
         return new ComandoDeBuild(
             Wrapper(ferramenta), argumentos, Descrever(ferramenta, acao, classe),
-            ferramenta == FerramentaDeBuild.Gradle && acao == AcaoDeBuild.TestarClasse);
+            ferramenta == FerramentaDeBuild.Gradle && acao == AcaoDeBuild.TestarClasse ? PreparacaoDoGradle.SelecaoDeTeste : PreparacaoDoGradle.Nenhuma);
     }
 
     public static string NomeDoComando(FerramentaDeBuild ferramenta, AcaoDeBuild acao) => (ferramenta, acao) switch
