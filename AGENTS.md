@@ -23,7 +23,7 @@
 - Claude implementa o código e executa build e testes. O Codex auxilia na especificação, documentação e revisão, sem alterar diretamente o código neste fluxo.
 - Antes de iniciar ou retomar uma entrega, após trocar de branch e antes de revisão ou commit, leia a skill [revisao-multi-ia](.agents/skills/revisao-multi-ia/SKILL.md). Inclua essa leitura no contexto de cada agente delegado; revisores executam apenas a etapa recebida, sem delegação recursiva.
 - Toda feature ou correção de código exige revisão do Codex antes do commit. A sequência é Sol médio, Gemini Neon sob necessidade e Astra estável mais atual disponível em médio para questões persistentes, conforme os critérios da skill. Um achado corrigível não exige escalonamento automático.
-- Se houver impedimento técnico, informe o usuário e registre a revisão como pendente no plano. Outro modelo não elimina essa pendência. Nenhum parecer substitui o aceite do usuário com NVDA.
+- Se houver impedimento técnico, informe o usuário e registre a revisão como pendente no plano. Outro modelo só a substitui pelas [revisões de reserva](.agents/skills/revisao-multi-ia/SKILL.md#revisões-de-reserva) da skill, com a decisão do usuário registrada. Nenhum parecer substitui o aceite do usuário com NVDA.
 - Use `code-reviewer` para os critérios técnicos e a skill de coordenação para chamadas, independência, correções e escalonamento. Preserve o trabalho em andamento e identifique os pareceres.
 
 ## Substituição de versões locais

@@ -7,7 +7,7 @@ description: "Coordena revisões com custo controlado: Sol médio primeiro, Gemi
 
 Use ao preparar ou acompanhar a revisão de uma entrega autorizada. Leia as regras de colaboração em [AGENTS.md](../../../AGENTS.md), os critérios técnicos da [code-reviewer](../code-reviewer/SKILL.md) e, quando existir no checkout, as entradas pertinentes de `docs/memoria-do-projeto/indice.md`.
 
-O Claude coordena as chamadas pelo plugin `codex@openai-codex` e pelo CLI oficial `agy`; não instale plugins de terceiros para esse fluxo. No chat do Codex, use os pareceres existentes para acompanhar a entrega e resolver divergências, sem repetir integralmente uma revisão válida do mesmo diff. A invocação da skill não autoriza commit, integração, publicação ou ampliação do escopo.
+O Claude coordena as chamadas pelo plugin `codex@openai-codex`, pelo CLI oficial `agy` e, como reserva, pelo CLI do Muse Code; não instale plugins de terceiros para esse fluxo. No chat do Codex, use os pareceres existentes para acompanhar a entrega e resolver divergências, sem repetir integralmente uma revisão válida do mesmo diff. A invocação da skill não autoriza commit, integração, publicação ou ampliação do escopo.
 
 ## Sequência de revisão e controle de custo
 
@@ -19,7 +19,7 @@ Encontrar um bug não significa falha do revisor. O Claude corrige o achado proc
 
 Não acione os três revisores automaticamente nem em paralelo por padrão. Não há número fixo de rodadas: após uma rodada que não acrescente evidência nem resolva a questão, registre o impasse e avalie o próximo nível. Se o Astra também não resolver, registre a pendência e solicite a decisão ou evidência necessária; não trate sua resposta como aprovação automática nem reinicie um ciclo indefinido.
 
-Confirme modelo e esforço nos mecanismos suportados antes de cada execução. Não invente flags, não substitua modelos silenciosamente e não aumente esforço por conta própria. Se o modelo exigido estiver indisponível, registre o bloqueio; outra opinião não apaga a revisão obrigatória pendente. Registre por rodada modelo/versão, esforço, motivo do escalonamento, versão do diff e consumo/custo quando a ferramenta fornecer. Não estime economia como resultado medido.
+Confirme modelo e esforço nos mecanismos suportados antes de cada execução. Não invente flags, não substitua modelos silenciosamente e não aumente esforço por conta própria. Se o modelo exigido estiver indisponível, registre o bloqueio; outra opinião não apaga a revisão obrigatória pendente, salvo pelas [revisões de reserva](#revisões-de-reserva) com a decisão do usuário. Registre por rodada modelo/versão, esforço, motivo do escalonamento, versão do diff e consumo/custo quando a ferramenta fornecer. Não estime economia como resultado medido.
 
 ## Leitura e delegação
 
@@ -56,6 +56,26 @@ Acione conforme os critérios da segunda etapa acima, ou por solicitação expl�
 - Use o modo não interativo para capturar o parecer. Restrinja o acesso ao escopo da revisão e verifique as permissões efetivas de ferramentas. Uma instrução textual de somente leitura não impõe isolamento.
 - Preserve as proteções: não use `--dangerously-skip-permissions` nem desative o sandbox para viabilizar a execução. Se não conseguir respeitar o escopo, registre o impedimento em vez de ampliar permissões.
 - Na primeira rodada, envie requisitos, diff e evidências de testes sem os pareceres anteriores. Confira código de saída, completude e escopo da resposta. Falha ou resposta incompleta não é aprovação.
+
+## Revisões de reserva
+
+Quando o Codex não puder revisar (limite de uso, workspace sem créditos, falha de autenticação que o usuário não consiga resolver), informe o motivo exato e peça a decisão do usuário. Com a decisão registrada, a revisão obrigatória passa à reserva na ordem abaixo, e o próximo nível só entra se o anterior também estiver indisponível. A reserva segue as mesmas regras desta skill: requisitos, diff e evidências sem pareceres anteriores na primeira rodada, correção dos achados procedentes e confirmação pelo mesmo revisor. Registre no planejamento o motivo, a decisão do usuário, o modelo e o esforço.
+
+Antes de declarar o Codex indisponível, verifique `codex login status` e a mensagem do erro. Depois de trocar de conta ou de perfil no aplicativo, o broker do plugin pode continuar com o token antigo (“access token could not be refreshed”): encerre-o pelo `broker/shutdown` da sessão salva do repositório (`loadBrokerSession`, `sendBrokerShutdown` e `clearBrokerSession` de `scripts/lib/broker-lifecycle.mjs`), sem matar processos. Se o status passar a “Not logged in”, o usuário refaz o `codex login`; o login do CLI é separado do login do aplicativo.
+
+### 1. Gemini 4 Neon pelo `agy`
+
+- Rode a partir do checkout da entrega, em segundo plano, com o maior nível de Neon disponível em `agy models` (em 8 de dezembro de 2026, `gemini-4-neon-xhigh`) ou o nível que o usuário pedir. Confira a cota com `agy usage`.
+- Use `--print` com o prompt, `--mode plan`, `--sandbox` e `--add-dir` para a pasta onde está o diff. Grave o diff completo num arquivo e informe o caminho no prompt.
+- No modo `--print`, toda chamada de terminal que pede permissão é negada e encerra a execução sem parecer (“jetski: no output produced”). Em `--mode plan`, uma regra `permissions.allow` em `--settings` só libera o comando com texto idêntico; curingas não valem. `--mode auto` aprova sozinho e não é somente leitura. Por isso, proíba o terminal no prompt (“não use o terminal em nenhum momento; use apenas leitura de arquivo, listagem de diretório e busca”) e entregue no prompt o estado do Git, o log recente e o resumo do diff. As ferramentas de leitura de arquivo funcionam dentro e fora do repositório.
+- Quando a execução terminar sem parecer, leia o motivo em `~/.gemini/antigravity-cli/brain/<conversa mais recente>/.system_generated/logs/transcript.jsonl`, nos passos com `status` `ERROR`.
+
+### 2. Muse Code
+
+- O CLI fica em `%LOCALAPPDATA%\Programs\muse\muse.cmd`, que pode não estar no `PATH` de shells abertos antes da instalação. Confira a versão com `--version`, os modelos com `muse exec --list-models` e a cota com `muse usage`. Use o modelo e o esforço pedidos pelo usuário; o catálogo não indica qual modelo é o mais forte.
+- Rode `muse exec` em segundo plano com `--model <id>`, `--reasoning-effort <nível>`, `--workspace <checkout>`, `--prompt-file <arquivo>`, `--disable-write`, `--disable-shell`, `--disable-web-tools` e `--no-session-log`. `--disable-write` e `--disable-shell` impõem a revisão somente leitura pela ferramenta. Nunca use `--yolo`, `--disable-approval` ou `--disable-sandbox`.
+- Nessas condições, a leitura de arquivos funciona sem aprovação, inclusive de arquivos fora do workspace, como o diff na pasta temporária. Como o terminal fica desligado, entregue no prompt o estado do Git e o resumo do diff.
+- O Muse lê `AGENTS.md` e ignora `CLAUDE.md` quando os dois estão na mesma pasta; o aviso no stderr é esperado. No PowerShell, mensagens no stderr aparecem como `NativeCommandError` mesmo com código de saída 0: confira o código de saída e o parecer.
 
 ## Tratar os pareceres
 
