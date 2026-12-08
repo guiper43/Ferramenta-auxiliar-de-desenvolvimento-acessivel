@@ -27,7 +27,8 @@ public sealed record ComandoDeBuild(
     string Wrapper,
     IReadOnlyList<string> Argumentos,
     string Descricao,
-    PreparacaoDoGradle Preparacao = PreparacaoDoGradle.Nenhuma)
+    PreparacaoDoGradle Preparacao = PreparacaoDoGradle.Nenhuma,
+    IReadOnlyDictionary<string, string>? Ambiente = null)
 {
     public string Texto
     {

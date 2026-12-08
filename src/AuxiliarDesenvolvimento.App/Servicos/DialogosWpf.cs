@@ -1,4 +1,5 @@
 using System.Windows;
+using AuxiliarDesenvolvimento.Aplicacao.Aplicacoes;
 using AuxiliarDesenvolvimento.Aplicacao;
 using AuxiliarDesenvolvimento.Aplicacao.Builds;
 using AuxiliarDesenvolvimento.Aplicacao.Execucoes;
@@ -23,6 +24,8 @@ public interface IDialogos
     string? EscolherArquivo(string nomeDoRepositorio, IReadOnlyList<string> arquivos);
 
     int? EscolherLinha(int totalDeLinhas, int linhaAtual);
+
+    IReadOnlyList<VariavelDeAmbiente>? EditarVariaveisDeAmbiente(string nomeDoRepositorio, IReadOnlyList<VariavelDeAmbiente> atuais);
 
     bool Confirmar(string titulo, string mensagem);
 
@@ -68,6 +71,12 @@ public sealed class DialogosWpf : IDialogos
     {
         var dialogo = new DialogoDeContextPath(nomeDoRepositorio, caminhoAtual, avaliar) { Owner = JanelaAtiva() };
         return dialogo.ShowDialog() == true ? dialogo.Escolha : null;
+    }
+
+    public IReadOnlyList<VariavelDeAmbiente>? EditarVariaveisDeAmbiente(string nomeDoRepositorio, IReadOnlyList<VariavelDeAmbiente> atuais)
+    {
+        var dialogo = new DialogoDeVariaveisDeAmbiente(nomeDoRepositorio, atuais) { Owner = JanelaAtiva() };
+        return dialogo.ShowDialog() == true ? dialogo.Variaveis : null;
     }
 
     public ClasseDeTeste? EscolherClasseDeTeste(string nomeDoRepositorio, IReadOnlyList<ClasseDeTeste> classes)

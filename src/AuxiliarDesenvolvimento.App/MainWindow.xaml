@@ -179,6 +179,7 @@
                             <views:BotaoDeEstado Content="_Depurar aplicação" IsChecked="{Binding Aplicacao.DepurandoAplicacao, Mode=OneWay}" Command="{Binding Aplicacao.AlternarDepuracaoCommand}" Style="{StaticResource BotaoDeEstadoDeAcao}" AutomationProperties.HelpText="Shift+F9. Executa a aplicação em modo debug na porta do cadastro e conecta o depurador sozinho. Fica pressionado enquanto a aplicação roda; pressionar de novo para a aplicação." />
                             <Button x:Name="BotaoPararAplicacao" Content="Pa_rar aplicação" Visibility="{Binding Aplicacao.EmExecucao, Converter={StaticResource VisivelSeVerdadeiro}}" Command="{Binding Aplicacao.PararCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Ctrl+F2. Encerra a aplicação e os processos iniciados por ela." />
                             <Button Content="_Ver saída da aplicação" Command="{Binding Aplicacao.VerSaidaCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" />
+                            <Button Content="Variáv_eis de ambiente" Command="{Binding Aplicacao.ConfigurarVariaveisCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Define as variáveis de ambiente usadas ao executar ou depurar a aplicação. Os valores ficam salvos cifrados para o seu usuário do Windows." />
                         </WrapPanel>
 
                         <Label Grid.Row="5" Grid.Column="0" Content="Situação da aplicação:" Target="{Binding ElementName=CampoSituacaoDaAplicacao}" />

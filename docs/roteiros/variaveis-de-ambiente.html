@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Teste das variáveis de ambiente da aplicação</title>
+<style>
+body { font-family: Segoe UI, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+fieldset { margin: 1.5rem 0; padding: 1rem; }
+legend { font-weight: bold; }
+textarea { width: 100%; min-height: 4rem; }
+code { background: #eee; padding: 0 .2rem; }
+</style>
+</head>
+<body>
+<main>
+<h1>Teste das variáveis de ambiente da aplicação</h1>
+<p>Versão de teste: a publicação atual em <code>artefatos\FADDA</code> do repositório, substituída por esta versão mantendo a sua pasta <code>dados</code>. Feche o FADDA aberto e abra o <code>FADDA.exe</code> dessa pasta. Para cada passo, marque o resultado e escreva o que o NVDA leu ou o que quer mudar. No fim, use Copiar resultado e cole no chat.</p>
+<p>O que mudou: a aba Build ganhou o botão Variáveis de ambiente (Alt+E). Ele abre um diálogo para cadastrar nome e valor das variáveis que Executar aplicação e Depurar aplicação passam ao processo da aplicação, por Maven ou Gradle. Os valores são tratados como segredos: ficam cifrados para o seu usuário do Windows no cadastro e não aparecem no comando, nos anúncios nem nos logs do FADDA. Use o governanca-cooperativa-api com <code>CPF_HASH_PEPPER</code>; para a aplicação subir até o fim, o PostgreSQL do <code>docker-compose.yaml</code> dele precisa estar rodando.</p>
+
+<form id="roteiro">
+<fieldset>
+<legend>Passo 1: Abrir o diálogo</legend>
+<p>Selecione o repositório, vá à aba Build e pressione Alt+E. Esperado: abre o diálogo Variáveis de ambiente com o foco na lista (ou no Nome, se a lista estiver vazia). O NVDA lê o nome da lista e quantas variáveis há. Confira a ordem do Tab: lista, Nome, Valor, Adicionar ou atualizar, Remover, Situação, Salvar, Cancelar. O campo Situação (Alt+T) guarda a última mensagem, para reler se a fala for interrompida. Confira também que Alt+I volta a acionar só o botão de build com essa letra (install no Maven, build --info no Gradle).</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 2: Adicionar e atualizar</legend>
+<p>Digite <code>CPF_HASH_PEPPER</code> em Nome (Alt+N), um valor em Valor (Alt+L) e pressione Enter. Esperado: anúncio "CPF_HASH_PEPPER adicionada. 1 variável de ambiente na lista.". Selecione o item na lista: Nome e Valor são preenchidos. Mude o valor e pressione Enter: anúncio de atualizada, sem duplicar. Experimente um nome inválido (com espaço ou acento): deve haver uma mensagem clara, sem fechar o diálogo. Um nome já cadastrado em outra caixa (por exemplo cpf_hash_pepper) atualiza a variável existente, sem duplicar. Diga se os anúncios saem inteiros depois da troca de foco.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 3: Remover e cancelar</legend>
+<p>Adicione uma segunda variável, selecione-a e use Remover (Alt+R). Esperado: anúncio de removida com a nova contagem. Depois pressione Cancelar ou Escape e abra de novo: nada do que foi feito sem salvar deve ter ficado.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 4: Salvar</legend>
+<p>Cadastre a variável e use Salvar (Alt+S ou Enter fora dos campos). Esperado: o diálogo fecha, o foco volta ao botão Variáveis de ambiente e o NVDA anuncia "governanca-cooperativa-api vai executar com 1 variável de ambiente.". Se digitou Nome e Valor sem pressionar Enter, Salvar também aplica o que estava nos campos.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 5: Executar e depurar com a variável</legend>
+<p>Use Executar aplicação. Esperado: o anúncio de início termina com "e 1 variável de ambiente", a aplicação não falha mais pela falta de <code>CPF_HASH_PEPPER</code>, e o valor não aparece no anúncio, no comando, em Ver saída da aplicação nem no log. Sem o PostgreSQL rodando, a falha seguinte é de banco de dados, o que é esperado. Repita com Depurar aplicação.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 6: Alterar durante a execução</legend>
+<p>Com a aplicação em execução, abra o diálogo, mude o valor e salve. Esperado: o anúncio diz que vale a partir da próxima execução e que a aplicação em execução não muda.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 7: Decisão sobre o arquivo .env</legend>
+<p>Escolhi guardar as variáveis no cadastro do FADDA, cifradas para o seu usuário do Windows, para que o segredo não fique em texto puro no repositório. A alternativa é ler um arquivo <code>.env</code> na raiz do repositório (com o risco de ser commitado), ou oferecer as duas fontes. Diga na observação qual prefere; "Funcionou" aqui significa manter o cadastro cifrado.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 8: Pendências anteriores</legend>
+<p>Continuam pendentes a escuta dos passos 10 a 12 de <code>docs\roteiros\execucao-da-aplicacao.html</code> (botões de estado, causa da falha e Gradle), de <code>docs\roteiros\abertura-pesquisa-e-declaracoes-java.html</code> (Ctrl+O e Alt+Seta para cima e para baixo) e de <code>docs\roteiros\estrutura-java.html</code>. Marque aqui se já testou algum deles e o resultado.</p>
+</fieldset>
+
+</form>
+<p><button type="button" id="copiar">Copiar resultado</button></p>
+<p id="situacao" role="status" aria-live="polite"></p>
+</main>
+
+<script>
+const formulario = document.getElementById('roteiro');
+formulario.querySelectorAll('fieldset').forEach((grupo, indice) => {
+  const numero = indice + 1;
+  const resultado = document.createElement('div');
+  resultado.setAttribute('role', 'radiogroup');
+  resultado.setAttribute('aria-label', `Resultado do passo ${numero}`);
+  ['Funcionou', 'Falhou', 'Não testado'].forEach((texto, posicao) => {
+    const rotulo = document.createElement('label');
+    const opcao = document.createElement('input');
+    opcao.type = 'radio';
+    opcao.name = `resultado${numero}`;
+    opcao.value = texto;
+    if (posicao === 2) opcao.checked = true;
+    rotulo.append(opcao, ` ${texto} `);
+    resultado.append(rotulo);
+  });
+  const rotuloDaObservacao = document.createElement('label');
+  rotuloDaObservacao.htmlFor = `observacao${numero}`;
+  rotuloDaObservacao.textContent = `Observação do passo ${numero}`;
+  const observacao = document.createElement('textarea');
+  observacao.id = `observacao${numero}`;
+  grupo.append(resultado, rotuloDaObservacao, observacao);
+});
+
+let copiando = false;
+
+async function copiarResultado() {
+  const linhas = ['Teste das variáveis de ambiente da aplicação'];
+  formulario.querySelectorAll('fieldset').forEach((grupo, indice) => {
+    const numero = indice + 1;
+    const titulo = grupo.querySelector('legend').textContent;
+    const marcado = grupo.querySelector('input:checked').value;
+    const observacao = grupo.querySelector('textarea').value.trim();
+    linhas.push(`${titulo}: ${marcado}${observacao ? '. ' + observacao : ''}`);
+  });
+  const texto = linhas.join('\n');
+  const situacao = document.getElementById('situacao');
+  document.getElementById('resultado-para-copiar')?.remove();
+  try {
+    await navigator.clipboard.writeText(texto);
+    situacao.textContent = 'Resultado copiado. Cole no chat.';
+    return;
+  } catch {
+  }
+  const area = document.createElement('textarea');
+  area.id = 'resultado-para-copiar';
+  area.value = texto;
+  area.setAttribute('aria-label', 'Resultado para copiar');
+  document.getElementById('copiar').after(area);
+  area.focus();
+  area.select();
+  let copiado = false;
+  try {
+    copiado = document.execCommand('copy');
+  } catch {
+  }
+  if (copiado) {
+    area.remove();
+    document.getElementById('copiar').focus();
+    situacao.textContent = 'Resultado copiado. Cole no chat.';
+  } else {
+    situacao.textContent = 'Não foi possível copiar automaticamente. O resultado está selecionado no campo Resultado para copiar. Pressione Ctrl+C e cole no chat.';
+  }
+}
+
+document.getElementById('copiar').addEventListener('click', async () => {
+  if (copiando) return;
+  copiando = true;
+  try {
+    await copiarResultado();
+  } finally {
+    copiando = false;
+  }
+});
+</script>
+</body>
+</html>

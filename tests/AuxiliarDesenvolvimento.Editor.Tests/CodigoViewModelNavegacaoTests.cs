@@ -199,6 +199,10 @@ public sealed class CodigoViewModelNavegacaoTests : IDisposable
 
         public int? EscolherLinha(int totalDeLinhas, int linhaAtual) => throw new NotSupportedException();
 
+        public IReadOnlyList<AuxiliarDesenvolvimento.Aplicacao.Aplicacoes.VariavelDeAmbiente>? EditarVariaveisDeAmbiente(
+            string nomeDoRepositorio, IReadOnlyList<AuxiliarDesenvolvimento.Aplicacao.Aplicacoes.VariavelDeAmbiente> atuais) =>
+            throw new NotSupportedException();
+
         public bool Confirmar(string titulo, string mensagem) => throw new NotSupportedException();
 
         public void MostrarLog(Execucao execucao) => throw new NotSupportedException();

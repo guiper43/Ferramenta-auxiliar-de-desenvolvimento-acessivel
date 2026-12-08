@@ -35,10 +35,16 @@ public sealed class ExecutorDeProcessos
         string linhaDeArgumentos,
         string pastaDeTrabalho,
         IProgress<LinhaDeSaida> saida,
-        CancellationToken cancelamento)
+        CancellationToken cancelamento,
+        IReadOnlyDictionary<string, string>? ambiente = null)
     {
         var inicio = CriarInicio(executavel, pastaDeTrabalho);
         inicio.Arguments = linhaDeArgumentos;
+        foreach (var (nome, valor) in ambiente ?? new Dictionary<string, string>())
+        {
+            inicio.Environment[nome] = valor;
+        }
+
         return ExecutarAsync(inicio, saida, cancelamento);
     }
 

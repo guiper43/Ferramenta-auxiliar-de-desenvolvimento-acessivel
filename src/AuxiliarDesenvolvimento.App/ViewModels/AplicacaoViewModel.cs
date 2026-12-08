@@ -41,6 +41,8 @@ public sealed partial class AplicacaoViewModel : ObservableObject
     private readonly HashSet<Guid> encerradas = [];
     private readonly Dictionary<Guid, Acompanhamento> acompanhamentos = [];
     private Task gravacaoDoPerfil = Task.CompletedTask;
+    private Task gravacaoDasVariaveis = Task.CompletedTask;
+    private bool configurandoVariaveis;
     private bool exibindoPerfis;
     private int geracaoDosPerfis;
 
@@ -78,6 +80,8 @@ public sealed partial class AplicacaoViewModel : ObservableObject
     public ObservableCollection<OpcaoDePerfil> Perfis { get; } = [];
 
     public Task GravacaoDoPerfil => gravacaoDoPerfil;
+
+    public Task GravacaoDasVariaveis => gravacaoDasVariaveis;
 
     public void Exibir(AmbienteDoRepositorio? aberto)
     {
@@ -257,6 +261,7 @@ public sealed partial class AplicacaoViewModel : ObservableObject
         try
         {
             await gravacaoDoPerfil;
+            await gravacaoDasVariaveis;
             if (!desistencias.Contains(encontrado.Id))
             {
                 await IniciarRepositorioAsync(encontrado.Id, modo);
@@ -292,10 +297,19 @@ public sealed partial class AplicacaoViewModel : ObservableObject
             return;
         }
 
+        if (CentralDeExecucoes.RecusaDasVariaveis(repositorio) is { } recusa)
+        {
+            notificador.Informar(recusa);
+            return;
+        }
+
         var perfil = ComandosDaAplicacao.DescreverPerfil(repositorio.PerfilDoSpring);
+        var variaveis = repositorio.VariaveisDeAmbiente is { Count: > 0 } definidas
+            ? $" e {VariavelDeAmbiente.Descrever(definidas.Count)}"
+            : string.Empty;
         notificador.Informar(modo == ModoDeExecucao.Depuracao
-            ? $"Iniciando a depuração de {repositorio.NomeOriginal} com {perfil}, porta de debug {repositorio.ConfiguracaoDeDebug.Porta}. O depurador conecta sozinho."
-            : $"Iniciando a execução de {repositorio.NomeOriginal} com {perfil}.");
+            ? $"Iniciando a depuração de {repositorio.NomeOriginal} com {perfil}{variaveis}, porta de debug {repositorio.ConfiguracaoDeDebug.Porta}. O depurador conecta sozinho."
+            : $"Iniciando a execução de {repositorio.NomeOriginal} com {perfil}{variaveis}.");
         try
         {
             var resultado = await central.ExecutarAplicacaoAsync(repositorio, ferramenta, modo);
@@ -325,6 +339,57 @@ public sealed partial class AplicacaoViewModel : ObservableObject
         }
 
         notificador.Informar(cancelado.Sucesso ? $"Parando a aplicação {repositorio.NomeOriginal}." : cancelado.Mensagem);
+    }
+
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private async Task ConfigurarVariaveisAsync()
+    {
+        if (configurandoVariaveis)
+        {
+            return;
+        }
+
+        if (ambiente is not { Fechando: false } aberto || cadastro.Buscar(aberto.IdDoRepositorio) is not { } repositorio)
+        {
+            notificador.Informar("Abra um repositório.");
+            return;
+        }
+
+        configurandoVariaveis = true;
+        try
+        {
+            await gravacaoDasVariaveis;
+            var atuais = cadastro.Buscar(repositorio.Id)?.VariaveisDeAmbiente ?? [];
+            if (dialogos.EditarVariaveisDeAmbiente(repositorio.NomeOriginal, atuais) is not { } variaveis ||
+                !ReferenceEquals(ambiente, aberto) || aberto.Fechando)
+            {
+                return;
+            }
+
+            var gravacao = GravarVariaveisAsync(repositorio, variaveis);
+            gravacaoDasVariaveis = gravacao;
+            await gravacao;
+        }
+        finally
+        {
+            configurandoVariaveis = false;
+        }
+    }
+
+    private async Task GravarVariaveisAsync(Repositorio repositorio, IReadOnlyList<VariavelDeAmbiente> variaveis)
+    {
+        try
+        {
+            var resultado = await cadastro.DefinirVariaveisDeAmbienteAsync(repositorio.Id, variaveis);
+            var emAndamento = resultado.Sucesso && ModoEmAndamento(repositorio.Id) is not null;
+            notificador.Informar(emAndamento
+                ? $"{resultado.Mensagem} Vale a partir da próxima execução; a aplicação em execução não muda."
+                : resultado.Mensagem);
+        }
+        catch (FalhaDeOperacaoException falha)
+        {
+            notificador.Informar($"Não foi possível salvar as variáveis de ambiente: {falha.Message}");
+        }
     }
 
     [RelayCommand]

@@ -7,7 +7,7 @@ using AuxiliarDesenvolvimento.Aplicacao.Repositorios;
 
 namespace AuxiliarDesenvolvimento.Infraestrutura.Persistencia;
 
-public sealed class RepositorioStoreJson(string pastaDeDados, CaminhosPortateis caminhosPortateis) : IRepositorioStore
+public sealed class RepositorioStoreJson(string pastaDeDados, CaminhosPortateis caminhosPortateis, IProtecaoDeSegredos protecao) : IRepositorioStore
 {
     public const int VersaoDoFormato = 2;
     public const string NomeDaCopiaDoFormato1 = "repositorios.v1.json";
@@ -15,11 +15,14 @@ public sealed class RepositorioStoreJson(string pastaDeDados, CaminhosPortateis 
     private readonly ArquivoJsonAtomico<ArquivoDeRepositorios> arquivo = new(
         Path.Combine(pastaDeDados, "repositorios.json"), ValidarArquivo);
 
+    private readonly Dictionary<(Guid, string), string> valoresIlegiveis = [];
+
     private string? arquivoDoFormato1;
 
     public async Task<CadastroCarregado> CarregarAsync(CancellationToken cancelamento = default)
     {
         var leitura = await arquivo.LerAsync(cancelamento);
+        valoresIlegiveis.Clear();
         if (leitura.Dados is null)
         {
             return new CadastroCarregado([], false);
@@ -84,7 +87,8 @@ public sealed class RepositorioStoreJson(string pastaDeDados, CaminhosPortateis 
                 repositorio.Id == Guid.Empty ||
                 !NomeOriginal.EhValido(repositorio.NomeOriginal) ||
                 string.IsNullOrWhiteSpace(repositorio.CaminhoLocal) ||
-                repositorio.CaminhoDoContextPath is { } contextPath && !Path.IsPathFullyQualified(contextPath)))
+                repositorio.CaminhoDoContextPath is { } contextPath && !Path.IsPathFullyQualified(contextPath) ||
+                repositorio.VariaveisDeAmbiente is { } variaveis && variaveis.Any(variavel => variavel is null)))
         {
             throw new JsonException("O cadastro está incompleto.");
         }
@@ -99,7 +103,42 @@ public sealed class RepositorioStoreJson(string pastaDeDados, CaminhosPortateis 
             : null,
         new ConfiguracaoDeDebug(salvo.ConfiguracaoDeDebug?.Porta ?? ConfiguracaoDeDebug.Padrao.Porta),
         salvo.CaminhoDoContextPath,
-        salvo.PerfilDoSpring is { } perfil && DetectorDePerfis.NomeValido(perfil) ? perfil : null);
+        salvo.PerfilDoSpring is { } perfil && DetectorDePerfis.NomeValido(perfil) ? perfil : null,
+        VariaveisParaDominio(salvo));
+
+    private List<VariavelDeAmbiente>? VariaveisParaDominio(RepositorioNoArquivo salvo)
+    {
+        var variaveis = (salvo.VariaveisDeAmbiente ?? [])
+            .Where(variavel => VariavelDeAmbiente.NomeValido(variavel.Nome))
+            .DistinctBy(variavel => variavel.Nome, StringComparer.OrdinalIgnoreCase)
+            .Select(variavel =>
+            {
+                var valor = protecao.Revelar(variavel.ValorProtegido);
+                if (valor is null)
+                {
+                    valoresIlegiveis[ChaveDoValor(salvo.Id, variavel.Nome)] = variavel.ValorProtegido;
+                }
+
+                return new VariavelDeAmbiente(variavel.Nome, valor);
+            })
+            .ToList();
+        return variaveis.Count == 0 ? null : variaveis;
+    }
+
+    private static (Guid, string) ChaveDoValor(Guid id, string nome) => (id, nome.ToUpperInvariant());
+
+    private List<VariavelNoArquivo>? VariaveisParaArquivo(Repositorio repositorio)
+    {
+        var variaveis = (repositorio.VariaveisDeAmbiente ?? [])
+            .Select(variavel => variavel.Valor is { } valor
+                ? new VariavelNoArquivo(variavel.Nome, protecao.Proteger(valor))
+                : valoresIlegiveis.TryGetValue(ChaveDoValor(repositorio.Id, variavel.Nome), out var protegido)
+                    ? new VariavelNoArquivo(variavel.Nome, protegido)
+                    : null)
+            .OfType<VariavelNoArquivo>()
+            .ToList();
+        return variaveis.Count == 0 ? null : variaveis;
+    }
 
     private RepositorioNoArquivo ParaArquivo(Repositorio repositorio) => new(
         repositorio.Id,
@@ -108,7 +147,8 @@ public sealed class RepositorioStoreJson(string pastaDeDados, CaminhosPortateis 
         repositorio.FerramentaDeBuild?.ToString(),
         new ConfiguracaoDeDebugNoArquivo(repositorio.ConfiguracaoDeDebug.Porta),
         repositorio.CaminhoDoContextPath,
-        repositorio.PerfilDoSpring);
+        repositorio.PerfilDoSpring,
+        VariaveisParaArquivo(repositorio));
 
     public sealed record ArquivoDeRepositorios(
         [property: JsonRequired] int Versao,
@@ -121,7 +161,12 @@ public sealed class RepositorioStoreJson(string pastaDeDados, CaminhosPortateis 
         string? FerramentaDeBuild,
         ConfiguracaoDeDebugNoArquivo? ConfiguracaoDeDebug,
         string? CaminhoDoContextPath = null,
-        string? PerfilDoSpring = null);
+        string? PerfilDoSpring = null,
+        List<VariavelNoArquivo>? VariaveisDeAmbiente = null);
 
     public sealed record ConfiguracaoDeDebugNoArquivo(int Porta);
+
+    public sealed record VariavelNoArquivo(
+        [property: JsonRequired] string Nome,
+        [property: JsonRequired] string ValorProtegido);
 }

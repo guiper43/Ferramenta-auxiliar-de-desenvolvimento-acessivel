@@ -80,6 +80,26 @@ public sealed class CadastroDeRepositorios(
             return Resultado.Ok($"{atual.NomeOriginal} vai executar com {descricao}.");
         }, cancelamento);
 
+    public Task<Resultado> DefinirVariaveisDeAmbienteAsync(Guid id, IReadOnlyList<VariavelDeAmbiente> variaveis, CancellationToken cancelamento = default) =>
+        ComAcessoExclusivoAsync(async () =>
+        {
+            if (VariavelDeAmbiente.Validar(variaveis) is { } erro)
+            {
+                return Resultado.Falha(erro);
+            }
+
+            if (Buscar(id) is not { } atual)
+            {
+                return Resultado.Falha("O repositório não está mais cadastrado.");
+            }
+
+            var alterado = atual with { VariaveisDeAmbiente = variaveis.Count == 0 ? null : [.. variaveis] };
+            await SalvarAsync([.. repositorios.Select(repositorio => repositorio.Id == id ? alterado : repositorio)], cancelamento);
+            return Resultado.Ok(variaveis.Count == 0
+                ? $"{atual.NomeOriginal} não tem mais variáveis de ambiente."
+                : $"{atual.NomeOriginal} vai executar com {VariavelDeAmbiente.Descrever(variaveis.Count)}.");
+        }, cancelamento);
+
     public Task<bool> CarregarAsync(CancellationToken cancelamento = default) =>
         ComAcessoExclusivoAsync(async () =>
         {

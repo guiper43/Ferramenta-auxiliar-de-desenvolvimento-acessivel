@@ -80,7 +80,7 @@ public sealed partial class BuildRunnerCmd(ExecutorDeProcessos executor) : IBuil
         {
             PreparacaoDoGradle.SelecaoDeTeste => await ExecutarComInicializacaoAsync(raiz, comando, SelecaoDeTesteGradle, "a seleção de teste", saida, cancelamento),
             PreparacaoDoGradle.ExecucaoDaAplicacao => await ExecutarComInicializacaoAsync(raiz, comando, ExecucaoDaAplicacaoGradle, "a execução da aplicação", saida, cancelamento),
-            _ => await ExecutarWrapperAsync(raiz, comando.Wrapper, comando.Argumentos, saida, cancelamento),
+            _ => await ExecutarWrapperAsync(raiz, comando.Wrapper, comando.Argumentos, comando.Ambiente, saida, cancelamento),
         };
     }
 
@@ -97,7 +97,7 @@ public sealed partial class BuildRunnerCmd(ExecutorDeProcessos executor) : IBuil
         {
             await File.WriteAllTextAsync(inicializacao, script, cancelamento);
             return await ExecutarWrapperAsync(
-                raiz, comando.Wrapper, ["--init-script", inicializacao, .. comando.Argumentos], saida, cancelamento);
+                raiz, comando.Wrapper, ["--init-script", inicializacao, .. comando.Argumentos], comando.Ambiente, saida, cancelamento);
         }
         catch (OperationCanceledException) when (cancelamento.IsCancellationRequested)
         {
@@ -120,12 +120,17 @@ public sealed partial class BuildRunnerCmd(ExecutorDeProcessos executor) : IBuil
     }
 
     private Task<ResultadoDoProcesso> ExecutarWrapperAsync(
-        string raiz, string wrapper, IReadOnlyList<string> parametros, IProgress<LinhaDeSaida> saida, CancellationToken cancelamento)
+        string raiz,
+        string wrapper,
+        IReadOnlyList<string> parametros,
+        IReadOnlyDictionary<string, string>? ambiente,
+        IProgress<LinhaDeSaida> saida,
+        CancellationToken cancelamento)
     {
         var argumentos = string.Join(' ', parametros.Select(argumento =>
             argumento.Contains(' ') ? $"\"{argumento}\"" : argumento));
         var cmd = Path.Combine(Environment.SystemDirectory, "cmd.exe");
-        return executor.ExecutarLinhaDeComandoAsync(cmd, $"/d /v:off /s /c \"\".\\{wrapper}\" {argumentos}\"", raiz, saida, cancelamento);
+        return executor.ExecutarLinhaDeComandoAsync(cmd, $"/d /v:off /s /c \"\".\\{wrapper}\" {argumentos}\"", raiz, saida, cancelamento, ambiente);
     }
 
     [GeneratedRegex(@"\A[\p{L}\p{N}\p{M}_\-.:$=/\\, ]+\z")]

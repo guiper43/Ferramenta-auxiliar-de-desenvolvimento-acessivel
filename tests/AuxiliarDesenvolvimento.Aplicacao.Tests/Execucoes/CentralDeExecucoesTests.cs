@@ -90,6 +90,45 @@ public sealed class CentralDeExecucoesTests : IDisposable
     }
 
     [Fact]
+    public async Task PassaAsVariaveisDeAmbienteSemExporOsValoresNoComando()
+    {
+        var repositorio = Repositorio() with { VariaveisDeAmbiente = [new VariavelDeAmbiente("CPF_HASH_PEPPER", "segredo-123")] };
+        var tarefa = central.ExecutarAplicacaoAsync(repositorio, FerramentaDeBuild.Gradle, ModoDeExecucao.Normal);
+        build.Escrever("Started ApiApplication in 2.1 seconds");
+
+        central.Cancelar(repositorio.Id, TipoDeExecucao.Aplicacao);
+        await tarefa;
+
+        Assert.Equal("segredo-123", build.UltimoComando!.Ambiente!["CPF_HASH_PEPPER"]);
+        Assert.DoesNotContain("segredo-123", build.UltimoComando.Texto);
+    }
+
+    [Fact]
+    public async Task RecusaExecutarComVariavelIlegivel()
+    {
+        var repositorio = Repositorio() with { VariaveisDeAmbiente = [new VariavelDeAmbiente("CPF_HASH_PEPPER", null)] };
+
+        var resultado = await central.ExecutarAplicacaoAsync(repositorio, FerramentaDeBuild.Gradle, ModoDeExecucao.Normal);
+
+        Assert.False(resultado.Sucesso);
+        Assert.Equal(0, build.Chamadas);
+        Assert.Contains("CPF_HASH_PEPPER não pôde ser lido", resultado.Mensagem);
+    }
+
+    [Fact]
+    public async Task RecusaExecutarComVariavelInvalidaDecifrada()
+    {
+        var repositorio = Repositorio() with { VariaveisDeAmbiente = [new VariavelDeAmbiente("SEGREDO", "a\0b")] };
+
+        var resultado = await central.ExecutarAplicacaoAsync(repositorio, FerramentaDeBuild.Maven, ModoDeExecucao.Normal);
+
+        Assert.False(resultado.Sucesso);
+        Assert.Equal(0, build.Chamadas);
+        Assert.Equal("O valor de SEGREDO tem um caractere nulo, que o Windows não aceita. Corrija em Variáveis de ambiente, na aba Build.", resultado.Mensagem);
+        Assert.Equal(resultado.Mensagem, CentralDeExecucoes.RecusaDasVariaveis(repositorio));
+    }
+
+    [Fact]
     public async Task AplicacaoSemWrapperDoGradleFalhaAoIniciar()
     {
         File.Delete(Path.Combine(raiz, ComandosDeBuild.WrapperDoGradle));
@@ -108,6 +147,17 @@ public sealed class CentralDeExecucoesTests : IDisposable
 
         Assert.False(parada.Sucesso);
         Assert.Equal("A aplicação deste repositório não está em execução pelo FADDA.", parada.Mensagem);
+    }
+
+    [Fact]
+    public async Task BuildNaoRecebeAsVariaveisDoCadastro()
+    {
+        var repositorio = Repositorio() with { VariaveisDeAmbiente = [new VariavelDeAmbiente("CPF_HASH_PEPPER", "segredo-123")] };
+        var tarefa = central.ExecutarBuildAsync(repositorio, FerramentaDeBuild.Gradle, AcaoDeBuild.Testar);
+        build.Terminar(ResultadoDoProcesso.Encerrado(0));
+        await tarefa;
+
+        Assert.Null(build.UltimoComando!.Ambiente);
     }
 
     [Fact]

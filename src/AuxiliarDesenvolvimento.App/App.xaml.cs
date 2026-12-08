@@ -43,7 +43,9 @@ public partial class App : Application
         var pastaDeDados = Path.Combine(pastaDoAplicativo, "dados");
         var colecao = new ServiceCollection();
         colecao.AddSingleton(new CaminhosPortateis(pastaDoAplicativo));
-        colecao.AddSingleton<IRepositorioStore>(provedor => new RepositorioStoreJson(pastaDeDados, provedor.GetRequiredService<CaminhosPortateis>()));
+        colecao.AddSingleton<IProtecaoDeSegredos, ProtecaoDeSegredosDpapi>();
+        colecao.AddSingleton<IRepositorioStore>(provedor => new RepositorioStoreJson(
+            pastaDeDados, provedor.GetRequiredService<CaminhosPortateis>(), provedor.GetRequiredService<IProtecaoDeSegredos>()));
         colecao.AddSingleton<IGitRepositoryInfo, GitCli>();
         colecao.AddSingleton<ICaminhosFisicos, CaminhosFisicosDoWindows>();
         colecao.AddSingleton(new PublicacaoDoContextPath(PastaDoOneDrive.Localizar()));

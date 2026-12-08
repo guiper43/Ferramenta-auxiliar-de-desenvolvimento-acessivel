@@ -148,6 +148,19 @@ public sealed class CentralDeExecucoes(
         }
     }
 
+    public static string? RecusaDasVariaveis(Repositorio repositorio)
+    {
+        var variaveis = repositorio.VariaveisDeAmbiente ?? [];
+        if (variaveis.FirstOrDefault(variavel => !variavel.Disponivel) is { } ilegivel)
+        {
+            return $"O valor da variável de ambiente {ilegivel.Nome} não pôde ser lido neste usuário do Windows. Informe-o de novo em Variáveis de ambiente, na aba Build.";
+        }
+
+        return VariavelDeAmbiente.Validar(variaveis) is { } erro
+            ? $"{erro} Corrija em Variáveis de ambiente, na aba Build."
+            : null;
+    }
+
     public async Task<Resultado<Execucao>> ExecutarAplicacaoAsync(Repositorio repositorio, FerramentaDeBuild ferramenta, ModoDeExecucao modo)
     {
         var porta = repositorio.ConfiguracaoDeDebug.Porta;
@@ -157,7 +170,16 @@ public sealed class CentralDeExecucoes(
             return Resultado<Execucao>.Falha(montado.Mensagem);
         }
 
-        var comando = montado.Valor!;
+        if (RecusaDasVariaveis(repositorio) is { } recusa)
+        {
+            return Resultado<Execucao>.Falha(recusa);
+        }
+
+        var variaveis = repositorio.VariaveisDeAmbiente ?? [];
+        var comando = montado.Valor! with
+        {
+            Ambiente = variaveis.Count == 0 ? null : variaveis.ToDictionary(variavel => variavel.Nome, variavel => variavel.Valor!, StringComparer.OrdinalIgnoreCase),
+        };
         var descricao = $"{comando.Descricao} de {repositorio.NomeOriginal}";
         if (Reservar(repositorio, TipoDeExecucao.Aplicacao, $"preparação da {descricao}") is not { } operacao)
         {

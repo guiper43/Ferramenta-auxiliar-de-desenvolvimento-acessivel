@@ -1,0 +1,53 @@
+<Window x:Class="AuxiliarDesenvolvimento.App.Views.DialogoDeVariaveisDeAmbiente"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Variáveis de ambiente"
+        Width="640"
+        Height="520"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner">
+    <Grid Margin="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <Label Content="_Variáveis do repositório:" Target="{Binding ElementName=Lista}" />
+        <ListBox x:Name="Lista" Grid.Row="1" DisplayMemberPath="Descricao" SelectionChanged="AoSelecionar"
+                 AutomationProperties.Name="Variáveis de ambiente"
+                 AutomationProperties.HelpText="Selecionar uma variável preenche Nome e Valor para alterar ou remover.">
+            <ListBox.ItemContainerStyle>
+                <Style TargetType="ListBoxItem">
+                    <Setter Property="AutomationProperties.Name" Value="{Binding Descricao}" />
+                </Style>
+            </ListBox.ItemContainerStyle>
+        </ListBox>
+        <Label Grid.Row="2" Content="_Nome:" Target="{Binding ElementName=CampoNome}" Padding="0,12,0,4" />
+        <TextBox x:Name="CampoNome" Grid.Row="3" MaxLength="255" PreviewKeyDown="AoPressionarTeclaNoCampo"
+                 AutomationProperties.Name="Nome da variável"
+                 AutomationProperties.HelpText="Letras sem acento, dígitos e sublinhado, sem começar por dígito. Enter adiciona ou atualiza." />
+        <Label Grid.Row="4" Content="Va_lor:" Target="{Binding ElementName=CampoValor}" Padding="0,12,0,4" />
+        <TextBox x:Name="CampoValor" Grid.Row="5" PreviewKeyDown="AoPressionarTeclaNoCampo"
+                 AutomationProperties.Name="Valor da variável"
+                 AutomationProperties.HelpText="Fica salvo cifrado para o seu usuário do Windows. Enter adiciona ou atualiza." />
+        <WrapPanel Grid.Row="6" Margin="0,12,0,0">
+            <Button Content="_Adicionar ou atualizar" MinWidth="90" Padding="10,4" Margin="0,0,8,0" Click="AoAdicionar" />
+            <Button Content="_Remover" MinWidth="90" Padding="10,4" Click="AoRemover" />
+        </WrapPanel>
+        <StackPanel Grid.Row="7">
+            <Label Content="Si_tuação:" Target="{Binding ElementName=Estado}" Padding="0,12,0,4" />
+            <TextBox x:Name="Estado" IsReadOnly="True" IsReadOnlyCaretVisible="True" TextWrapping="Wrap" MinLines="2"
+                     AutomationProperties.Name="Situação das variáveis" />
+        </StackPanel>
+        <StackPanel Grid.Row="8" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+            <Button Content="_Salvar" IsDefault="True" MinWidth="90" Padding="10,4" Margin="0,0,8,0" Click="AoSalvar" />
+            <Button Content="Cancelar" IsCancel="True" MinWidth="90" Padding="10,4" />
+        </StackPanel>
+    </Grid>
+</Window>

@@ -62,6 +62,30 @@ public class CadastroDeRepositoriosTests
     }
 
     [Fact]
+    public async Task DefineAsVariaveisDeAmbienteERecusaListaInvalida()
+    {
+        var cadastro = await CriarAsync();
+        var repositorio = await CadastrarAsync(cadastro);
+        List<AuxiliarDesenvolvimento.Aplicacao.Aplicacoes.VariavelDeAmbiente> variaveis = [new("CPF_HASH_PEPPER", "abc"), new("SERVER_PORT", "9090")];
+
+        var definidas = await cadastro.DefinirVariaveisDeAmbienteAsync(repositorio.Id, variaveis);
+        var repetida = await cadastro.DefinirVariaveisDeAmbienteAsync(repositorio.Id, [new("PORTA", "1"), new("porta", "2")]);
+        var nomeInvalido = await cadastro.DefinirVariaveisDeAmbienteAsync(repositorio.Id, [new("1PORTA", "1")]);
+        var ilegivel = await cadastro.DefinirVariaveisDeAmbienteAsync(repositorio.Id, [new("PORTA", null)]);
+
+        Assert.Equal("seguros-auto-simulacao vai executar com 2 variáveis de ambiente.", definidas.Mensagem);
+        Assert.Equal("A variável PORTA aparece mais de uma vez.", repetida.Mensagem);
+        Assert.False(nomeInvalido.Sucesso);
+        Assert.False(ilegivel.Sucesso);
+        Assert.Equal(variaveis, repositorioStore.Salvos.Single().VariaveisDeAmbiente);
+
+        var vazias = await cadastro.DefinirVariaveisDeAmbienteAsync(repositorio.Id, []);
+
+        Assert.Equal("seguros-auto-simulacao não tem mais variáveis de ambiente.", vazias.Mensagem);
+        Assert.Null(cadastro.Buscar(repositorio.Id)!.VariaveisDeAmbiente);
+    }
+
+    [Fact]
     public async Task CalculaODestinoNoOneDriveDoUsuario()
     {
         var cadastro = await CriarAsync(@"C:\Users\ana\OneDrive");

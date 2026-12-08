@@ -1,4 +1,5 @@
 using AuxiliarDesenvolvimento.Aplicacao;
+using AuxiliarDesenvolvimento.Aplicacao.Aplicacoes;
 using AuxiliarDesenvolvimento.Aplicacao.Builds;
 using AuxiliarDesenvolvimento.Aplicacao.Repositorios;
 using AuxiliarDesenvolvimento.Infraestrutura.Persistencia;
@@ -12,7 +13,73 @@ public sealed class RepositorioStoreJsonTests : IDisposable
     public void Dispose() => pasta.Dispose();
 
     private RepositorioStoreJson CriarStore(string pastaDoAplicativo) =>
-        new(Path.Combine(pastaDoAplicativo, "dados"), new CaminhosPortateis(pastaDoAplicativo));
+        new(Path.Combine(pastaDoAplicativo, "dados"), new CaminhosPortateis(pastaDoAplicativo), new ProtecaoSimulada());
+
+    [Fact]
+    public async Task GuardaAsVariaveisCifradasEDevolveOsValoresAoReabrir()
+    {
+        var aplicativo = pasta.Combinar("app");
+        var repositorio = new Repositorio(
+            Guid.NewGuid(), "api", @"C:\repos\api", FerramentaDeBuild.Maven, ConfiguracaoDeDebug.Padrao,
+            VariaveisDeAmbiente: [new VariavelDeAmbiente("CPF_HASH_PEPPER", "segredo-de-teste-123"), new VariavelDeAmbiente("SERVER_PORT", "9090")]);
+
+        await CriarStore(aplicativo).SalvarAsync([repositorio]);
+        var conteudo = await File.ReadAllTextAsync(Path.Combine(aplicativo, "dados", "repositorios.json"));
+        var carregado = (await CriarStore(aplicativo).CarregarAsync()).Repositorios.Single();
+
+        Assert.Contains("CPF_HASH_PEPPER", conteudo);
+        Assert.DoesNotContain("segredo-de-teste-123", conteudo);
+        Assert.Equal(repositorio.VariaveisDeAmbiente, carregado.VariaveisDeAmbiente);
+    }
+
+    [Fact]
+    public async Task ValorQueNaoPodeSerDecifradoFicaIndisponivelEContinuaGuardado()
+    {
+        var aplicativo = pasta.Combinar("app");
+        var repositorio = new Repositorio(
+            Guid.NewGuid(), "api", @"C:\repos\api", null, ConfiguracaoDeDebug.Padrao,
+            VariaveisDeAmbiente: [new VariavelDeAmbiente("CPF_HASH_PEPPER", "segredo")]);
+        await CriarStore(aplicativo).SalvarAsync([repositorio]);
+        var arquivo = Path.Combine(aplicativo, "dados", "repositorios.json");
+        var protegido = ProtecaoSimulada.Cifrar("segredo");
+        await File.WriteAllTextAsync(arquivo, (await File.ReadAllTextAsync(arquivo)).Replace(protegido, "de-outro-usuario"));
+
+        var store = CriarStore(aplicativo);
+        var carregado = (await store.CarregarAsync()).Repositorios.Single();
+        await store.SalvarAsync([carregado with { PerfilDoSpring = "local" }]);
+
+        Assert.Equal([new VariavelDeAmbiente("CPF_HASH_PEPPER", null)], carregado.VariaveisDeAmbiente);
+        Assert.Contains("de-outro-usuario", await File.ReadAllTextAsync(arquivo));
+    }
+
+    [Fact]
+    public async Task VariavelNulaNoArquivoContaComoCadastroCorrompido()
+    {
+        var aplicativo = pasta.Combinar("app");
+        var repositorio = new Repositorio(
+            Guid.NewGuid(), "api", @"C:\repos\api", null, ConfiguracaoDeDebug.Padrao,
+            VariaveisDeAmbiente: [new VariavelDeAmbiente("CPF_HASH_PEPPER", "segredo")]);
+        await CriarStore(aplicativo).SalvarAsync([repositorio]);
+        var arquivo = Path.Combine(aplicativo, "dados", "repositorios.json");
+        var documento = System.Text.Json.Nodes.JsonNode.Parse(await File.ReadAllTextAsync(arquivo))!;
+        documento["repositorios"]![0]!["variaveisDeAmbiente"] = new System.Text.Json.Nodes.JsonArray((System.Text.Json.Nodes.JsonNode?)null);
+        await File.WriteAllTextAsync(arquivo, documento.ToJsonString());
+
+        var falha = await Assert.ThrowsAsync<FalhaDeOperacaoException>(() => CriarStore(aplicativo).CarregarAsync());
+
+        Assert.Contains("corrompido", falha.Message);
+    }
+
+    private sealed class ProtecaoSimulada : IProtecaoDeSegredos
+    {
+        public static string Cifrar(string valor) => "cifrado:" + Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(valor));
+
+        public string Proteger(string valor) => Cifrar(valor);
+
+        public string? Revelar(string protegido) => protegido.StartsWith("cifrado:", StringComparison.Ordinal)
+            ? System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(protegido["cifrado:".Length..]))
+            : null;
+    }
 
     [Fact]
     public async Task ConservaOCadastroAoReabrir()

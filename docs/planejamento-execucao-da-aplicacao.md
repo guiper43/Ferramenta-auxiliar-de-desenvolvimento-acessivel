@@ -25,7 +25,7 @@ Motivação: no roteiro do editor unificado, o passo de depuração falhou porqu
 
 - Gradle (`gradlew bootRun`): fica para o incremento seguinte, porque a depuração com porta configurável exige um script de inicialização. Atendido no [incremento seguinte](#incremento-seguinte-gradle).
 - Projetos com vários módulos executáveis e escolha da classe principal.
-- Variáveis de ambiente e argumentos extras da aplicação.
+- Variáveis de ambiente e argumentos extras da aplicação. Variáveis de ambiente atendidas no [incremento das variáveis](#incremento-seguinte-variáveis-de-ambiente); argumentos extras continuam fora.
 
 ## Validação
 
@@ -77,3 +77,35 @@ Previsto em “Fora deste incremento”. Em 8 de dezembro de 2026, Executar (Shi
 - **Revisão final (Gemini 4 Neon XHigh, `agy` 1.5.25, modo `plan` com `--sandbox`).** No lugar do Codex, por decisão do usuário, recebendo requisitos, diff e evidências sem os pareceres anteriores. Sem achado bloqueante. Corrigidos: `bootRun` filtrado só pelo nome, que quebraria com uma tarefa agregadora `bootRun` na raiz (médio); ausência de `--no-configuration-cache` e `doFirst` registrado mesmo sem perfil nem porta (médio); `args` e `jvmArgs` sem guarda de nulo (baixo); testes do Gradle na central de execuções e da porta inválida no Gradle, e o passo 4 do roteiro que citava só o Maven (baixos). A corrida ao trocar a ferramenta foi aceita como limite, acima. Na rodada 2, de confirmação, o Gemini deu os cinco achados como resolvidos ou aceitos, sem regressão nos caminhos alterados e sem achado bloqueante.
 - **Ensaio com Gradle real.** Com autorização do usuário, projeto do Spring Initializr com Gradle 9.9.3 e Spring Boot 4.2.0, cujo `bootRun` força `--spring.profiles.active=prod` em `args`, `qa` por `argumentProviders`, JDWP na porta 15999 por `jvmArgumentProviders` e `debugOptions` na porta 15998. Direto pelo comando: só o perfil `local` ficou ativo e, na depuração, a JVM teve um único agente, em `127.0.0.1:5077` com `suspend=y`. O ensaio revelou que `debug = false` no `doFirst` falha no Gradle 9 (“The value for property 'enabled' is final”); corrigido como descrito acima. Pela versão publicada, com UI Automation num cadastro de ensaio: Depurar aplicação conectou o depurador sozinho na porta 5077, anunciou “Perfil ativo: local.” e “Aplicação iniciada em 2,1 segundos, na porta 18081.”; Executar aplicação subiu em 13 segundos com o mesmo anúncio. Nos dois casos, Parar aplicação voltou o botão a não pressionado, nenhuma JVM do ensaio sobrou e as portas 18081, 5077, 15998 e 15999 ficaram livres. A árvore observada foi cmd, cliente do Gradle, daemon de uso único e aplicação. Depois das correções da revisão do Gemini, novo ensaio offline, pelo comando, num projeto multimódulo com `bootRun` agregador (`DefaultTask`) na raiz dependendo de `:app:bootRun`, `org.gradle.configuration-cache=true` e o mesmo `bootRun` hostil no módulo: a depuração subiu sem erro com um único agente em `127.0.0.1:5077` e só essa porta escutando; a execução normal teve só o perfil `local` ativo; encerrar a árvore liberou as portas e não deixou JVM.
 - **Escuta com NVDA.** Pendente, pelo passo 12 do roteiro.
+
+## Incremento seguinte: variáveis de ambiente
+
+Pedido do usuário em 8 de dezembro de 2026: seguir para a próxima evolução da execução. Motivação real: o `governanca-cooperativa-api` lê `${CPF_HASH_PEPPER:}` no `application.yaml` e não sobe sem essa variável, o que fez o primeiro teste falhar. O usuário não escolheu onde guardar os valores; seguiu-se a recomendação, com a alternativa registrada no passo 7 de `docs/roteiros/variaveis-de-ambiente.html`.
+
+- **Cadastro.** Cada repositório guarda uma lista de variáveis (nome e valor). Nomes aceitam letras ASCII, dígitos e `_`, sem começar por dígito, e não se repetem, sem diferença entre maiúsculas e minúsculas, como no Windows. Valores não aceitam caractere nulo.
+- **Proteção.** No `repositorios.json`, o valor fica cifrado com a proteção de dados do Windows (DPAPI) do usuário atual. O nome fica legível. Um valor que não pode ser decifrado, como na pasta copiada para outro usuário ou computador, fica marcado como indisponível: a execução recusa com mensagem que pede para informá-lo de novo.
+- **Execução.** Shift+F10 e Shift+F9 passam as variáveis no ambiente do processo do wrapper, herdadas pela JVM da aplicação, no Maven e no Gradle. Os valores não entram na linha de comando, no texto do comando nem nos anúncios. O anúncio de início diz quantas variáveis foram aplicadas.
+- **Interface.** Na aba Build, o botão Variáv_eis de ambiente (Alt+E) abre um diálogo com a lista de variáveis do repositório, os campos Nome e Valor e os botões Adicionar ou atualizar, Remover, Salvar e Cancelar. Selecionar um item preenche os campos. O valor é exibido em texto comum, para que o NVDA o leia. Uma variável com valor indisponível só muda quando se digita um novo valor ou se usa Remover; Salvar sem mexer nela a preserva. O campo Situação, somente leitura, guarda a última mensagem, e os anúncios saem depois da troca de foco.
+- **Fora deste incremento.** Argumentos extras da aplicação, importação de arquivo `.env` e variáveis aplicadas ao build e aos testes.
+
+### Revisão e validação
+
+- **Revisão.** O Codex (GPT 6.2 Sol, médio) recusou a revisão em 8 de dezembro de 2026 com “Your workspace is out of credits”. Pela decisão do usuário para esse cenário (“troque a revisão do codex para a revisão do agy usando o neon no máximo”), a revisão obrigatória passou à reserva 1: Gemini 4 Neon XHigh pelo `agy`, somente leitura e sem terminal.
+- **Primeira rodada do Gemini: bloquear.** Achados procedentes e corrigidos:
+  - Salvar ou Enter na lista trocava uma variável indisponível por valor vazio. Agora ela é preservada, e aplicar um valor vazio sobre ela pede um valor novo ou Remover.
+  - Alt+I conflitava com `install` (Maven) e `build --info` (Gradle) na aba Build; o atalho passou a Alt+E.
+  - O fechamento do repositório não aguardava a gravação das variáveis, e o diálogo abria durante o fechamento.
+  - Uma falha do DPAPI ao cifrar escapava em outras gravações do cadastro; virou `FalhaDeOperacaoException`.
+  - Anúncios simultâneos à troca de foco, HelpText da lista sobrescrito, foco na lista em vez do item e situação fora do Tab.
+  - Um elemento nulo em `variaveisDeAmbiente` não acionava a recuperação pelo `.bak`.
+  - O anúncio de início era contraditório quando havia variável recusada; o aviso de próxima execução não valia durante a preparação; um valor decifrado com caractere nulo não era recusado.
+  - O texto de `VariavelDeAmbiente` mostrava o valor; agora mostra só o nome.
+  - A correção levou novos testes: Gradle com caracteres especiais do cmd, build sem as variáveis, nulo no arquivo, limite do nome e valor vazio no DPAPI.
+- **Segunda rodada do Gemini: aprovar com ressalvas.** Todos os achados da primeira rodada foram confirmados. As ressalvas, de baixa severidade, foram corrigidas:
+  - os caminhos do passo 8 do roteiro tinham caracteres de controle;
+  - o foco em item fora da área visível chamava `UpdateLayout` antes de `ScrollIntoView`;
+  - Salvar podia gerar dois anúncios ou anunciar depois de a janela fechar; agora sai só o último, e apenas com o diálogo visível;
+  - um teste pela central confirma que o build não recebe as variáveis do cadastro.
+- **Terceira rodada do Gemini: aprovar.** As quatro ressalvas foram confirmadas como resolvidas, sem novas regressões.
+- **Aceito como limite.** O diálogo e o ViewModel não têm testes automatizados de interface; o comportamento é conferido pelo ensaio por UI Automation e pela escuta com NVDA.
+- **Validação.** Build sem avisos. Testes: Aplicação 326/326, Editor 218/218, Infraestrutura 159/159. No ensaio por UI Automation, o valor foi gravado cifrado e chegou à aplicação, que passou da validação de `CPF_HASH_PEPPER` e parou depois por falta do PostgreSQL local. A versão `variaveis-de-ambiente` substituiu `artefatos\FADDA` mantendo `dados`, com o roteiro em `artefatos\FADDA-roteiro-de-teste.html`. A escuta com NVDA segue pendente.
