@@ -1,11 +1,17 @@
-﻿using System.IO;
+using System.IO;
 using System.Windows;
 using AuxiliarDesenvolvimento.Aplicacao;
+using AuxiliarDesenvolvimento.Aplicacao.Codigo;
+using AuxiliarDesenvolvimento.Aplicacao.Codigo.Editor;
+using AuxiliarDesenvolvimento.Aplicacao.Depuracao;
 using AuxiliarDesenvolvimento.Aplicacao.Execucoes;
 using AuxiliarDesenvolvimento.Aplicacao.Repositorios;
+using AuxiliarDesenvolvimento.App.Editor;
 using AuxiliarDesenvolvimento.App.Servicos;
 using AuxiliarDesenvolvimento.App.ViewModels;
 using AuxiliarDesenvolvimento.Infraestrutura.Ambiente;
+using AuxiliarDesenvolvimento.Infraestrutura.Arquivos;
+using AuxiliarDesenvolvimento.Infraestrutura.Depuracao;
 using AuxiliarDesenvolvimento.Infraestrutura.Git;
 using AuxiliarDesenvolvimento.Infraestrutura.Persistencia;
 using AuxiliarDesenvolvimento.Infraestrutura.Processos;
@@ -37,8 +43,11 @@ public partial class App : Application
         var pastaDeDados = Path.Combine(pastaDoAplicativo, "dados");
         var colecao = new ServiceCollection();
         colecao.AddSingleton(new CaminhosPortateis(pastaDoAplicativo));
-        colecao.AddSingleton<IRepositorioStore>(provedor => new RepositorioStoreJson(pastaDeDados, provedor.GetRequiredService<CaminhosPortateis>()));
+        colecao.AddSingleton<IProtecaoDeSegredos, ProtecaoDeSegredosDpapi>();
+        colecao.AddSingleton<IRepositorioStore>(provedor => new RepositorioStoreJson(
+            pastaDeDados, provedor.GetRequiredService<CaminhosPortateis>(), provedor.GetRequiredService<IProtecaoDeSegredos>()));
         colecao.AddSingleton<IGitRepositoryInfo, GitCli>();
+        colecao.AddSingleton<ICaminhosFisicos, CaminhosFisicosDoWindows>();
         colecao.AddSingleton(new PublicacaoDoContextPath(PastaDoOneDrive.Localizar()));
         colecao.AddSingleton<IScriptDeSincronizacao>(new ScriptDeSincronizacaoNaPasta(pastaDoAplicativo));
         colecao.AddSingleton<CadastroDeRepositorios>();
@@ -46,10 +55,28 @@ public partial class App : Application
         colecao.AddSingleton<IBuildRunner, BuildRunnerCmd>();
         colecao.AddSingleton<IContextPathSynchronizer, ContextPathSynchronizerPowerShell>();
         colecao.AddSingleton<CentralDeExecucoes>();
-        colecao.AddSingleton<IAnunciador, AnunciadorUia>();
+        colecao.AddSingleton<AnunciadorUia>();
+        colecao.AddSingleton<IAnunciador>(provedor => provedor.GetRequiredService<AnunciadorUia>());
         colecao.AddSingleton<Notificador>();
         colecao.AddSingleton<IDialogos, DialogosWpf>();
+        colecao.AddSingleton<ILeitorDeCodigo, LeitorDeCodigoNoDisco>();
+        colecao.AddSingleton<ArquivosDeCodigo>();
+        colecao.AddSingleton<PontosDeParada>();
+        colecao.AddSingleton<IFabricaDeDepurador>(new FabricaDeDepuradorJava(pastaDoAplicativo));
+        colecao.AddSingleton<SessaoDeDepuracao>();
         colecao.AddSingleton<ExecucoesViewModel>();
+        colecao.AddSingleton<IArquivoDeTexto, ArquivoDeTextoNoDisco>();
+        colecao.AddSingleton<EdicaoDeArquivos>();
+        colecao.AddSingleton(provedor => new EditorDeArquivoViewModel(
+            provedor.GetRequiredService<EdicaoDeArquivos>(),
+            provedor.GetRequiredService<ArquivosDeCodigo>(),
+            provedor.GetRequiredService<PontosDeParada>(),
+            idDoRepositorio => provedor.GetRequiredService<SessaoDeDepuracao>() is { Estado: not EstadoDaSessao.Desconectada } sessao && sessao.Repositorio?.Id == idDoRepositorio,
+            provedor.GetRequiredService<IDialogos>(),
+            provedor.GetRequiredService<Notificador>()));
+        colecao.AddSingleton<CodigoViewModel>();
+        colecao.AddSingleton<DepuracaoViewModel>();
+        colecao.AddSingleton<AplicacaoViewModel>();
         colecao.AddSingleton<MainWindowViewModel>();
         colecao.AddSingleton<MainWindow>();
         return colecao;

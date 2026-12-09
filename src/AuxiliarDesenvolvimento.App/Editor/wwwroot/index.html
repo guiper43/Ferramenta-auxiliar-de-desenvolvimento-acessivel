@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' https://editor.prototipo.local; script-src 'self' https://editor.prototipo.local 'unsafe-eval'; style-src 'self' https://editor.prototipo.local 'unsafe-inline'; worker-src 'self' https://editor.prototipo.local blob:; font-src 'self' https://editor.prototipo.local data:; img-src 'self' https://editor.prototipo.local data:; connect-src 'self' https://editor.prototipo.local; frame-src 'none';" />
+  <title>FADDA — Editor de código</title>
+  <link rel="stylesheet" href="editor.css" />
+</head>
+<body>
+  <div id="container" role="application" aria-label="Editor do FADDA"></div>
+  <div id="anuncios" class="somente-leitor" aria-live="assertive" aria-atomic="true"></div>
+  <script src="monaco/vs/loader.js"></script>
+  <script src="editor.js"></script>
+</body>
+</html>

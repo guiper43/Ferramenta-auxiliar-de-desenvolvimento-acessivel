@@ -10,6 +10,7 @@ namespace AuxiliarDesenvolvimento.Infraestrutura.Processos;
 public sealed class ExecutorDeProcessos
 {
     private static readonly Lazy<Encoding> CodificacaoDoConsole = new(ObterCodificacaoDoConsole);
+    private static readonly TimeSpan IntervaloEntreTentativasDeEncerrar = TimeSpan.FromSeconds(5);
 
     public static Encoding CodificacaoOem => CodificacaoDoConsole.Value;
 
@@ -34,10 +35,16 @@ public sealed class ExecutorDeProcessos
         string linhaDeArgumentos,
         string pastaDeTrabalho,
         IProgress<LinhaDeSaida> saida,
-        CancellationToken cancelamento)
+        CancellationToken cancelamento,
+        IReadOnlyDictionary<string, string>? ambiente = null)
     {
         var inicio = CriarInicio(executavel, pastaDeTrabalho);
         inicio.Arguments = linhaDeArgumentos;
+        foreach (var (nome, valor) in ambiente ?? new Dictionary<string, string>())
+        {
+            inicio.Environment[nome] = valor;
+        }
+
         return ExecutarAsync(inicio, saida, cancelamento);
     }
 
@@ -83,6 +90,18 @@ public sealed class ExecutorDeProcessos
         }
         catch (OperationCanceledException) when (cancelamento.IsCancellationRequested)
         {
+            await EncerrarAsync(processo, executavel, saida);
+            return ResultadoDoProcesso.Cancelado();
+        }
+
+        processo.WaitForExit();
+        return ResultadoDoProcesso.Encerrado(processo.ExitCode);
+    }
+
+    private static async Task EncerrarAsync(Process processo, string executavel, IProgress<LinhaDeSaida> saida)
+    {
+        while (!processo.HasExited)
+        {
             try
             {
                 processo.Kill(entireProcessTree: true);
@@ -90,20 +109,26 @@ public sealed class ExecutorDeProcessos
             catch (InvalidOperationException) when (processo.HasExited)
             {
             }
-            catch (Win32Exception excecao)
+            catch (AggregateException) when (processo.HasExited)
             {
-                if (!processo.HasExited)
-                {
-                    throw new FalhaDeOperacaoException($"Não foi possível cancelar {executavel}: {excecao.Message}", excecao);
-                }
+                saida.Report(new LinhaDeSaida($"{executavel} foi encerrado, mas um processo iniciado por ele pode continuar em execução. Confira no Gerenciador de Tarefas.", true));
+            }
+            catch (Exception excecao) when (excecao is Win32Exception or AggregateException)
+            {
+                saida.Report(new LinhaDeSaida($"Não foi possível cancelar {executavel}: {excecao.Message} Nova tentativa em {IntervaloEntreTentativasDeEncerrar.TotalSeconds} segundos.", true));
             }
 
-            await processo.WaitForExitAsync(CancellationToken.None);
-            return ResultadoDoProcesso.Cancelado();
+            await Task.Run(() => processo.WaitForExit(IntervaloEntreTentativasDeEncerrar));
         }
 
-        processo.WaitForExit();
-        return ResultadoDoProcesso.Encerrado(processo.ExitCode);
+        try
+        {
+            await processo.WaitForExitAsync().WaitAsync(IntervaloEntreTentativasDeEncerrar);
+        }
+        catch (TimeoutException)
+        {
+            saida.Report(new LinhaDeSaida($"{executavel} foi encerrado, mas a saída não terminou de ser lida. Um processo iniciado por ele pode continuar em execução.", true));
+        }
     }
 
     private static void Repassar(IProgress<LinhaDeSaida> saida, string? texto, bool daSaidaDeErro)

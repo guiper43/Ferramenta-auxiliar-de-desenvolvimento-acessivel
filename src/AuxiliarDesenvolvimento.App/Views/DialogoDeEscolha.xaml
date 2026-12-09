@@ -1,0 +1,17 @@
+<Window x:Class="AuxiliarDesenvolvimento.App.Views.DialogoDeEscolha"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        SizeToContent="WidthAndHeight"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner">
+    <StackPanel Margin="12" MaxWidth="560">
+        <TextBox x:Name="CampoMensagem"
+                 IsReadOnly="True"
+                 IsReadOnlyCaretVisible="True"
+                 TextWrapping="Wrap"
+                 BorderThickness="0"
+                 Margin="0,0,0,12" />
+        <StackPanel x:Name="Opcoes" Orientation="Horizontal" HorizontalAlignment="Right" />
+    </StackPanel>
+</Window>

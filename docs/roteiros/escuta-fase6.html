@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Escuta com NVDA da fase 6: atualização portátil</title>
+<style>
+body { font-family: Segoe UI, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+fieldset { margin: 1.5rem 0; padding: 1rem; }
+legend { font-weight: bold; }
+textarea { width: 100%; min-height: 4rem; }
+code { background: #eee; padding: 0 .2rem; }
+</style>
+</head>
+<body>
+<main>
+<h1>Escuta com NVDA da fase 6: atualização portátil</h1>
+<p>Prepare as pastas conforme a seção Escuta com NVDA da fase 6 em <code>docs/contexto-para-retomar.md</code>. Pastas usadas neste roteiro, dentro da pasta <code>artefatos</code> do repositório:</p>
+<ul>
+<li>Pacote da nova versão: <code>FADDA-escuta-fase6</code>.</li>
+<li>Pasta em uso, cópia da sua publicação antiga com o cadastro: <code>escuta-fase6\em uso</code>.</li>
+</ul>
+<p>Para cada passo, marque o resultado e escreva o que o NVDA leu, se quiser. No fim, use o botão Copiar resultado e cole no chat.</p>
+
+<form id="roteiro">
+<fieldset>
+<legend>Passo 1: abrir o atualizador</legend>
+<p>No Explorador de Arquivos, entre na pasta do pacote e abra o <code>atualizar.cmd</code> com Enter. Esperado: o NVDA lê o pedido "Informe a pasta onde está o auxiliar em uso".</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 2: pasta errada</legend>
+<p>Digite o caminho da própria pasta do pacote e pressione Enter. Esperado: a mensagem diz que as pastas precisam ser diferentes e que nada foi alterado, e a janela espera uma tecla. Pressione uma tecla para fechar.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 3: auxiliar aberto</legend>
+<p>Abra o <code>FADDA.exe</code> da pasta <code>escuta-fase6\em uso</code> e deixe-o aberto. Abra de novo o <code>atualizar.cmd</code> e informe o caminho de <code>escuta-fase6\em uso</code>. Esperado: a mensagem pede para fechar o aplicativo e diz que nada foi alterado.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 4: atualização bem-sucedida</legend>
+<p>Feche o auxiliar. Abra o <code>atualizar.cmd</code> e informe o caminho de <code>escuta-fase6\em uso</code>. Esperado: três linhas com a versão anterior e a nova (escuta-fase6), quantos arquivos foram copiados e removidos com a pasta dados preservada, e a situação do script de sincronização.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 5: releitura e pausa</legend>
+<p>Antes de pressionar a tecla, releia as linhas com os comandos de revisão do NVDA. Depois pressione uma tecla. Esperado: dá para reler tudo, e a janela só fecha depois da tecla.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 6: cadastro preservado</legend>
+<p>Abra o auxiliar da pasta <code>escuta-fase6\em uso</code>. Esperado: os repositórios cadastrados continuam na lista, e as abas funcionam como antes.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 7: LEIA-ME</legend>
+<p>Abra o <code>LEIA-ME.txt</code> do pacote no Bloco de Notas e leia as seções Requisitos, Primeira instalação e Atualização. Esperado: as instruções são claras e suficientes para atualizar sem ajuda.</p>
+</fieldset>
+</form>
+
+<p><button type="button" id="copiar">Copiar resultado</button></p>
+<p id="situacao" role="status" aria-live="polite"></p>
+</main>
+
+<script>
+const formulario = document.getElementById('roteiro');
+formulario.querySelectorAll('fieldset').forEach((grupo, indice) => {
+  const numero = indice + 1;
+  const resultado = document.createElement('div');
+  resultado.setAttribute('role', 'radiogroup');
+  resultado.setAttribute('aria-label', `Resultado do passo ${numero}`);
+  ['Funcionou', 'Falhou', 'Não testado'].forEach((texto, posicao) => {
+    const rotulo = document.createElement('label');
+    const opcao = document.createElement('input');
+    opcao.type = 'radio';
+    opcao.name = `resultado${numero}`;
+    opcao.value = texto;
+    if (posicao === 2) opcao.checked = true;
+    rotulo.append(opcao, ` ${texto} `);
+    resultado.append(rotulo);
+  });
+  const rotuloDaObservacao = document.createElement('label');
+  rotuloDaObservacao.htmlFor = `observacao${numero}`;
+  rotuloDaObservacao.textContent = `Observação do passo ${numero}`;
+  const observacao = document.createElement('textarea');
+  observacao.id = `observacao${numero}`;
+  grupo.append(resultado, rotuloDaObservacao, observacao);
+});
+
+document.getElementById('copiar').addEventListener('click', async () => {
+  const linhas = ['Escuta com NVDA da fase 6'];
+  formulario.querySelectorAll('fieldset').forEach((grupo, indice) => {
+    const numero = indice + 1;
+    const titulo = grupo.querySelector('legend').textContent;
+    const marcado = grupo.querySelector('input:checked').value;
+    const observacao = grupo.querySelector('textarea').value.trim();
+    linhas.push(`${titulo}: ${marcado}${observacao ? '. ' + observacao : ''}`);
+  });
+  const texto = linhas.join('\n');
+  const situacao = document.getElementById('situacao');
+  try {
+    await navigator.clipboard.writeText(texto);
+    situacao.textContent = 'Resultado copiado. Cole no chat.';
+  } catch {
+    const area = document.createElement('textarea');
+    area.value = texto;
+    document.body.append(area);
+    area.select();
+    document.execCommand('copy');
+    area.remove();
+    situacao.textContent = 'Resultado copiado. Cole no chat.';
+  }
+});
+</script>
+</body>
+</html>

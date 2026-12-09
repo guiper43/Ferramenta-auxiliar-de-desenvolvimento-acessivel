@@ -1,0 +1,14 @@
+{
+  "name": "fadda-editor",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Dependências locais do editor do FADDA — Ferramenta Auxiliar de Desenvolvimento Acessível, com Monaco e WebView2.",
+  "dependencies": {
+    "monaco-editor": "0.58.0",
+    "tree-sitter-java": "0.23.5",
+    "web-tree-sitter": "0.27.2"
+  },
+  "scripts": {
+    "preparar-monaco": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/preparar-monaco.ps1"
+  }
+}

@@ -1,4 +1,5 @@
 using AuxiliarDesenvolvimento.Aplicacao.Builds;
+using AuxiliarDesenvolvimento.Aplicacao.Codigo.Editor;
 
 namespace AuxiliarDesenvolvimento.Aplicacao.Tests.Builds;
 
@@ -8,22 +9,22 @@ public class ComandosDeBuildTests
     private static readonly ClasseDeTeste ClasseEmModulo = new("br.empresa.CalculoTest", "servicos/calculo");
 
     [Theory]
-    [InlineData(AcaoDeBuild.CleanInstall, "mvnw.cmd -B clean install")]
-    [InlineData(AcaoDeBuild.Install, "mvnw.cmd -B install")]
-    [InlineData(AcaoDeBuild.BuildDetalhado, "mvnw.cmd -B -e -X install")]
-    [InlineData(AcaoDeBuild.Testes, "mvnw.cmd -B test")]
-    [InlineData(AcaoDeBuild.TestesDetalhados, "mvnw.cmd -B -e -DtrimStackTrace=false -Dsurefire.useFile=false test")]
+    [InlineData(AcaoDeBuild.LimparEConstruir, "mvnw.cmd -B clean install")]
+    [InlineData(AcaoDeBuild.Construir, "mvnw.cmd -B install")]
+    [InlineData(AcaoDeBuild.ConstruirComDetalhes, "mvnw.cmd -B -e -X install")]
+    [InlineData(AcaoDeBuild.Testar, "mvnw.cmd -B test")]
+    [InlineData(AcaoDeBuild.TestarComDetalhes, "mvnw.cmd -B -e -DtrimStackTrace=false -Dsurefire.useFile=false test")]
     public void MontaOsComandosDoMaven(AcaoDeBuild acao, string esperado)
     {
         Assert.Equal(esperado, ComandosDeBuild.Montar(FerramentaDeBuild.Maven, acao).Texto);
     }
 
     [Theory]
-    [InlineData(AcaoDeBuild.CleanInstall, "gradlew.bat --console=plain clean build")]
-    [InlineData(AcaoDeBuild.Install, "gradlew.bat --console=plain build")]
-    [InlineData(AcaoDeBuild.BuildDetalhado, "gradlew.bat --console=plain --info --stacktrace build")]
-    [InlineData(AcaoDeBuild.Testes, "gradlew.bat --console=plain test")]
-    [InlineData(AcaoDeBuild.TestesDetalhados, "gradlew.bat --console=plain --info --stacktrace test")]
+    [InlineData(AcaoDeBuild.LimparEConstruir, "gradlew.bat --console=plain clean build")]
+    [InlineData(AcaoDeBuild.Construir, "gradlew.bat --console=plain build")]
+    [InlineData(AcaoDeBuild.ConstruirComDetalhes, "gradlew.bat --console=plain --info --stacktrace build")]
+    [InlineData(AcaoDeBuild.Testar, "gradlew.bat --console=plain test")]
+    [InlineData(AcaoDeBuild.TestarComDetalhes, "gradlew.bat --console=plain --info --stacktrace test")]
     public void MontaOsComandosEquivalentesDoGradle(AcaoDeBuild acao, string esperado)
     {
         Assert.Equal(esperado, ComandosDeBuild.Montar(FerramentaDeBuild.Gradle, acao).Texto);
@@ -32,10 +33,68 @@ public class ComandosDeBuildTests
     [Fact]
     public void TestaUmaClasseNoMaven()
     {
-        var comando = ComandosDeBuild.Montar(FerramentaDeBuild.Maven, AcaoDeBuild.TesteDeClasse, ClasseEmModulo);
+        var comando = ComandosDeBuild.Montar(FerramentaDeBuild.Maven, AcaoDeBuild.TestarClasse, ClasseEmModulo);
 
         Assert.Equal("mvnw.cmd -B -pl ./servicos/calculo -Dtest=br.empresa.CalculoTest -Dsurefire.failIfNoSpecifiedTests=true test", comando.Texto);
-        Assert.Equal("teste da classe CalculoTest", comando.Descricao);
+        Assert.Equal("test da classe CalculoTest", comando.Descricao);
+    }
+
+    [Theory]
+    [InlineData(FerramentaDeBuild.Maven, AcaoDeBuild.LimparEConstruir, "clean install")]
+    [InlineData(FerramentaDeBuild.Maven, AcaoDeBuild.Construir, "install")]
+    [InlineData(FerramentaDeBuild.Maven, AcaoDeBuild.ConstruirComDetalhes, "install -e -X")]
+    [InlineData(FerramentaDeBuild.Maven, AcaoDeBuild.TestarComDetalhes, "test -e -DtrimStackTrace=false -Dsurefire.useFile=false")]
+    [InlineData(FerramentaDeBuild.Gradle, AcaoDeBuild.LimparEConstruir, "clean build")]
+    [InlineData(FerramentaDeBuild.Gradle, AcaoDeBuild.Construir, "build")]
+    [InlineData(FerramentaDeBuild.Gradle, AcaoDeBuild.ConstruirComDetalhes, "build --info --stacktrace")]
+    [InlineData(FerramentaDeBuild.Gradle, AcaoDeBuild.Testar, "test")]
+    [InlineData(FerramentaDeBuild.Gradle, AcaoDeBuild.TestarComDetalhes, "test --info --stacktrace")]
+    public void NomeiaCadaAcaoPeloComandoDaFerramenta(FerramentaDeBuild ferramenta, AcaoDeBuild acao, string esperado)
+    {
+        Assert.Equal(esperado, ComandosDeBuild.NomeDoComando(ferramenta, acao));
+    }
+
+    [Theory]
+    [InlineData(FerramentaDeBuild.Maven)]
+    [InlineData(FerramentaDeBuild.Gradle)]
+    public void ONomeDoComandoUsaSoArgumentosQueSeraoExecutados(FerramentaDeBuild ferramenta)
+    {
+        foreach (var acao in ComandosDeBuild.Acoes.Where(acao => acao != AcaoDeBuild.TestarClasse))
+        {
+            var argumentos = ComandosDeBuild.Montar(ferramenta, acao).Argumentos;
+            var nome = ComandosDeBuild.NomeDoComando(ferramenta, acao).Split(' ');
+            Assert.All(nome, parte => Assert.Contains(parte, argumentos));
+            Assert.All(argumentos.Where(argumento => argumento is not ("-B" or "--console=plain")), argumento => Assert.Contains(argumento, nome));
+        }
+    }
+
+    [Fact]
+    public void NenhumaAcaoDoGradleUsaNomeDoMaven()
+    {
+        foreach (var acao in ComandosDeBuild.Acoes)
+        {
+            Assert.DoesNotContain("install", ComandosDeBuild.NomeDoComando(FerramentaDeBuild.Gradle, acao), StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void ExplicaCadaAcaoSemCitarOWrapper()
+    {
+        foreach (var ferramenta in Enum.GetValues<FerramentaDeBuild>())
+        {
+            foreach (var acao in ComandosDeBuild.Acoes)
+            {
+                var explicacao = ComandosDeBuild.Explicar(ferramenta, acao);
+                Assert.DoesNotContain("mvnw", explicacao, StringComparison.OrdinalIgnoreCase);
+                Assert.DoesNotContain("gradlew", explicacao, StringComparison.OrdinalIgnoreCase);
+            }
+        }
+    }
+
+    [Fact]
+    public void DescreveAExecucaoPeloNomeDoComando()
+    {
+        Assert.Equal("clean build", ComandosDeBuild.Montar(FerramentaDeBuild.Gradle, AcaoDeBuild.LimparEConstruir).Descricao);
     }
 
     [Fact]
@@ -43,16 +102,57 @@ public class ComandosDeBuildTests
     {
         Assert.Equal(
             "gradlew.bat --init-script <temporário> --console=plain -PauxiliarPastaDeTeste=. -PauxiliarClasseDeTeste=br.empresa.CalculoTest",
-            ComandosDeBuild.Montar(FerramentaDeBuild.Gradle, AcaoDeBuild.TesteDeClasse, ClasseNaRaiz).Texto);
+            ComandosDeBuild.Montar(FerramentaDeBuild.Gradle, AcaoDeBuild.TestarClasse, ClasseNaRaiz).Texto);
         Assert.Equal(
             "gradlew.bat --init-script <temporário> --console=plain -PauxiliarPastaDeTeste=servicos/calculo -PauxiliarClasseDeTeste=br.empresa.CalculoTest",
-            ComandosDeBuild.Montar(FerramentaDeBuild.Gradle, AcaoDeBuild.TesteDeClasse, ClasseEmModulo).Texto);
+            ComandosDeBuild.Montar(FerramentaDeBuild.Gradle, AcaoDeBuild.TestarClasse, ClasseEmModulo).Texto);
+    }
+
+    [Fact]
+    public void TestaUmMetodoNoMavenENoGradle()
+    {
+        var metodo = ClasseEmModulo with { Metodo = "deveSomar" };
+
+        var maven = ComandosDeBuild.Montar(FerramentaDeBuild.Maven, AcaoDeBuild.TestarClasse, metodo);
+        Assert.Equal("mvnw.cmd -B -pl ./servicos/calculo -Dtest=br.empresa.CalculoTest#deveSomar -Dsurefire.failIfNoSpecifiedTests=true test", maven.Texto);
+        Assert.Equal("test do método deveSomar da classe CalculoTest", maven.Descricao);
+        Assert.Equal(
+            "gradlew.bat --init-script <temporário> --console=plain -PauxiliarPastaDeTeste=servicos/calculo -PauxiliarClasseDeTeste=br.empresa.CalculoTest.deveSomar",
+            ComandosDeBuild.Montar(FerramentaDeBuild.Gradle, AcaoDeBuild.TestarClasse, metodo).Texto);
+    }
+
+    [Theory]
+    [InlineData(@"servicos\calculo\src\test\java\br\empresa\CalculoTest.java", "br.empresa.CalculoTest", "servicos/calculo")]
+    [InlineData("src/test/java/br/empresa/CalculoTest.java", "br.empresa.CalculoTest", "")]
+    public void ReconheceAClasseDeTesteDoArquivoAberto(string arquivo, string nome, string modulo)
+    {
+        Assert.Equal(new ClasseDeTeste(nome, modulo), ClasseDeTeste.DoArquivo(arquivo));
+    }
+
+    [Theory]
+    [InlineData("src/main/java/br/empresa/Calculo.java")]
+    [InlineData("src/test/java/br/empresa/Apoio.java")]
+    public void IgnoraArquivoQueNaoEClasseDeTeste(string arquivo)
+    {
+        Assert.Null(ClasseDeTeste.DoArquivo(arquivo));
+    }
+
+    [Fact]
+    public void EscolheOMetodoDaClasseNoCursor()
+    {
+        var classe = new ClasseDeTeste("br.empresa.CalculoTest", "");
+
+        Assert.Equal("deveSomar", classe.NoMetodo(new DeclaracaoJava(1, "deveSomar(int a, int b)", "Método", "CalculoTest", 10, 5))?.Metodo);
+        Assert.Null(classe.NoMetodo(null));
+        Assert.Null(classe.NoMetodo(new DeclaracaoJava(1, "CalculoTest()", "Construtor", "CalculoTest", 8, 5)));
+        Assert.Null(classe.NoMetodo(new DeclaracaoJava(1, "deveSomar()", "Método", "CalculoTest > Interna", 12, 5)));
+        Assert.Null(classe.NoMetodo(new DeclaracaoJava(1, "deve…Somar()", "Método", "CalculoTest", 12, 5)));
     }
 
     [Fact]
     public void TesteDeClasseExigeAClasse()
     {
-        Assert.Throws<ArgumentException>(() => ComandosDeBuild.Montar(FerramentaDeBuild.Maven, AcaoDeBuild.TesteDeClasse));
+        Assert.Throws<ArgumentException>(() => ComandosDeBuild.Montar(FerramentaDeBuild.Maven, AcaoDeBuild.TestarClasse));
     }
 
     [Fact]

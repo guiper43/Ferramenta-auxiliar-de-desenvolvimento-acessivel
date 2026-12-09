@@ -16,6 +16,18 @@ public interface IGitRepositoryInfo
     Task<IReadOnlyList<string>> ListarArquivosAsync(string raiz, CancellationToken cancelamento = default);
 }
 
+public interface IProtecaoDeSegredos
+{
+    string Proteger(string valor);
+
+    string? Revelar(string protegido);
+}
+
+public interface ICaminhosFisicos
+{
+    string? Resolver(string caminho);
+}
+
 public sealed record CadastroCarregado(IReadOnlyList<Repositorio> Repositorios, bool RecuperadoDaCopia);
 
 public sealed record InformacoesDoGit(string Raiz, string? UrlDoOrigin, int TamanhoDoHash);

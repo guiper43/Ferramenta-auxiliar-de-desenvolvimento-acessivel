@@ -15,12 +15,16 @@ public static class LimitesDeCaminho
     public static string MontarDestino(string pastaDePublicacao, string nomeOriginal) =>
         Path.Combine(Path.GetFullPath(pastaDePublicacao), nomeOriginal + SufixoDoDestino);
 
-    public static string? ValidarDestino(string destino, int tamanhoDoHash)
+    public static string? ValidarDestino(string destino, int tamanhoDoHash, bool explicito = false)
     {
         var maximo = MaximoDoDestino(tamanhoDoHash);
-        return destino.Length <= maximo
-            ? null
-            : $"O destino do ContextPath tem {destino.Length} caracteres e o máximo é {maximo}. Use um nome original mais curto.";
+        if (destino.Length <= maximo)
+        {
+            return null;
+        }
+
+        var orientacao = explicito ? "Escolha uma pasta com caminho mais curto." : "Use um nome original mais curto.";
+        return $"O destino do ContextPath tem {destino.Length} caracteres e o máximo é {maximo}. {orientacao}";
     }
 
     public static VerificacaoDaOrigem VerificarOrigem(string raiz, IEnumerable<string> arquivosRelativos)

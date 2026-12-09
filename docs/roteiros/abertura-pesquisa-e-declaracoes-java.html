@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Teste de abertura com Ctrl+O, pesquisa de arquivos e navegação entre declarações Java</title>
+<style>
+body { font-family: Segoe UI, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+fieldset { margin: 1.5rem 0; padding: 1rem; }
+legend { font-weight: bold; }
+textarea { width: 100%; min-height: 4rem; }
+code { background: #eee; padding: 0 .2rem; }
+</style>
+</head>
+<body>
+<main>
+<h1>Teste de abertura com Ctrl+O, pesquisa de arquivos e navegação entre declarações Java</h1>
+<p>Versão de teste: publicação única em <code>artefatos\FADDA</code>. Para cada passo, marque o resultado e escreva o que o NVDA leu ou o que quer mudar. No fim, use Copiar resultado e cole no chat.</p>
+<p>O que mudou: <code>Ctrl+O</code> substitui <code>Ctrl+P</code> para pesquisar e abrir arquivos do repositório; a aba Código ganhou o botão <strong>Pesquisar arquivos</strong> ao lado da árvore e os botões <strong>Declaração anterior</strong> e <strong>Próxima declaração</strong> ao lado do editor; no editor Java, <code>Alt+Seta para cima</code> e <code>Alt+Seta para baixo</code> percorrem declarações (classes, interfaces, enums, records, construtores e métodos) sem mover linhas nem alterar o arquivo.</p>
+
+<form id="roteiro">
+<fieldset>
+<legend>Passo 1: Botão Pesquisar arquivos e ordem de Tab</legend>
+<p>Abra um repositório, vá para a aba Código e avance com Tab. Esperado: encontrar os botões “Pesquisar arquivos”, “Declaração anterior” e “Próxima declaração”, seguidos da árvore “Arquivos do repositório” e do editor. Acione “Pesquisar arquivos” com Enter ou Espaço: o foco deve ir para o campo “Nome ou caminho do arquivo”. Pressione Escape: o foco deve voltar para o botão “Pesquisar arquivos”.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 2: Abrir arquivo com Ctrl+O na árvore, no botão e no editor</legend>
+<p>Pressione Ctrl+O com foco na árvore e cancele com Escape (o foco deve voltar à árvore). Depois pressione Ctrl+O, escolha um arquivo Java e confirme com Enter: o NVDA deve anunciar a abertura uma vez e levar o foco ao editor. Dentro do editor, pressione Ctrl+O de novo e cancele com Escape: o foco deve voltar ao editor sem abrir seletor nativo do navegador. Confirme também que Ctrl+P não abre mais a busca do FADDA.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 3: Coerência com a árvore e proteção de alterações não salvas</legend>
+<p>Com um arquivo Java aberto, pressione Alt+1: a árvore deve estar posicionada nesse mesmo arquivo. Volte ao editor, edite uma linha sem salvar e use Ctrl+O ou o botão “Pesquisar arquivos” para escolher outro arquivo: o diálogo de alterações não salvas deve oferecer Salvar, Descartar alterações e Cancelar. Teste Cancelar e confirme que o texto editado continua no editor.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 4: Alt+Seta para baixo e Alt+Seta para cima em arquivo Java</legend>
+<p>Abra uma classe Java com construtor e métodos. Com o cursor no topo (Ctrl+Home), pressione Alt+Seta para baixo repetidamente. Esperado: o cursor salta para o nome de cada declaração na ordem do arquivo e o NVDA anuncia uma vez o tipo, o nome e a linha (por exemplo, “Classe PedidoService, linha 3”, “Método calcularTotal, linha 48”), sem ler o corpo inteiro. No último método, Alt+Seta para baixo deve anunciar “Não há próxima declaração.” sem voltar ao início.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 5: Alt+Seta para cima dentro do corpo de um método</legend>
+<p>Desça com as setas até uma linha dentro do corpo de um método e pressione Alt+Seta para cima. Esperado: o cursor vai para o nome do método atual e anuncia tipo, nome e linha. Pressione Alt+Seta para cima mais uma vez: o cursor vai para a declaração anterior. No início do arquivo, anuncia “Não há declaração anterior.”.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 6: Navegar sobre texto não salvo sem mover linhas</legend>
+<p>Em um arquivo Java limpo (sem alterações), pressione Alt+Seta para baixo e Alt+Seta para cima e depois pressione Ctrl+L. Esperado: o estado do arquivo continua “Sem alterações” e nenhuma linha mudou de lugar. Em seguida, digite um método novo sem salvar e use Alt+Seta para baixo/cima: o método recém-digitado também deve ser encontrado no texto não salvo, e Ctrl+Z deve desfazer apenas a digitação.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 7: Botões equivalentes e arquivo não Java</legend>
+<p>Abra um arquivo que não seja Java (por exemplo, <code>pom.xml</code>, <code>README.md</code> ou <code>application.yml</code>) e pressione Alt+Seta para baixo no editor, ou acione o botão “Próxima declaração”. Esperado: nenhuma linha é movida e o FADDA anuncia “Navegação entre declarações disponível apenas para arquivos Java.”. Feche o arquivo com Ctrl+F4 e pressione Alt+Seta para baixo: o FADDA deve informar que nenhum arquivo está aberto.</p>
+</fieldset>
+</form>
+<p><button type="button" id="copiar">Copiar resultado</button></p>
+<p id="situacao" role="status" aria-live="polite"></p>
+</main>
+
+<script>
+const formulario = document.getElementById('roteiro');
+formulario.querySelectorAll('fieldset').forEach((grupo, indice) => {
+  const numero = indice + 1;
+  const resultado = document.createElement('div');
+  resultado.setAttribute('role', 'radiogroup');
+  resultado.setAttribute('aria-label', `Resultado do passo ${numero}`);
+  ['Funcionou', 'Falhou', 'Não testado'].forEach((texto, posicao) => {
+    const rotulo = document.createElement('label');
+    const opcao = document.createElement('input');
+    opcao.type = 'radio';
+    opcao.name = `resultado${numero}`;
+    opcao.value = texto;
+    if (posicao === 2) opcao.checked = true;
+    rotulo.append(opcao, ` ${texto} `);
+    resultado.append(rotulo);
+  });
+  const rotuloDaObservacao = document.createElement('label');
+  rotuloDaObservacao.htmlFor = `observacao${numero}`;
+  rotuloDaObservacao.textContent = `Observação do passo ${numero}`;
+  const observacao = document.createElement('textarea');
+  observacao.id = `observacao${numero}`;
+  grupo.append(resultado, rotuloDaObservacao, observacao);
+});
+
+let copiando = false;
+
+async function copiarResultado() {
+  const linhas = ['Teste de abertura com Ctrl+O, pesquisa de arquivos e navegação entre declarações Java'];
+  formulario.querySelectorAll('fieldset').forEach((grupo) => {
+    const titulo = grupo.querySelector('legend').textContent;
+    const marcado = grupo.querySelector('input:checked').value;
+    const observacao = grupo.querySelector('textarea').value.trim();
+    linhas.push(`${titulo}: ${marcado}${observacao ? '. ' + observacao : ''}`);
+  });
+  const texto = linhas.join('\n');
+  const situacao = document.getElementById('situacao');
+  document.getElementById('resultado-para-copiar')?.remove();
+  try {
+    await navigator.clipboard.writeText(texto);
+    situacao.textContent = 'Resultado copiado. Cole no chat.';
+    return;
+  } catch {
+  }
+  const area = document.createElement('textarea');
+  area.id = 'resultado-para-copiar';
+  area.value = texto;
+  area.setAttribute('aria-label', 'Resultado para copiar');
+  document.getElementById('copiar').after(area);
+  area.focus();
+  area.select();
+  let copiado = false;
+  try {
+    copiado = document.execCommand('copy');
+  } catch {
+  }
+  if (copiado) {
+    area.remove();
+    document.getElementById('copiar').focus();
+    situacao.textContent = 'Resultado copiado. Cole no chat.';
+  } else {
+    situacao.textContent = 'Não foi possível copiar automaticamente. O resultado está selecionado no campo Resultado para copiar. Pressione Ctrl+C e cole no chat.';
+  }
+}
+
+document.getElementById('copiar').addEventListener('click', async () => {
+  if (copiando) return;
+  copiando = true;
+  try {
+    await copiarResultado();
+  } finally {
+    copiando = false;
+  }
+});
+</script>
+</body>
+</html>

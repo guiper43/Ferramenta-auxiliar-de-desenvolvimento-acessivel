@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Teste do editor unificado na aba Código</title>
+<style>
+body { font-family: Segoe UI, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+fieldset { margin: 1.5rem 0; padding: 1rem; }
+legend { font-weight: bold; }
+textarea { width: 100%; min-height: 4rem; }
+code { background: #eee; padding: 0 .2rem; }
+</style>
+</head>
+<body>
+<main>
+<h1>Teste do editor unificado na aba Código</h1>
+<p>Versão de teste: pasta <code>artefatos\FADDA-editor-unificado-aba-codigo</code> do repositório. Atualize a instalação da pasta padrão com o <code>atualizar.cmd</code> dessa pasta, pressionando só Enter. Para cada passo, marque o resultado e escreva o que o NVDA leu ou o que quer mudar. No fim, use Copiar resultado e cole no chat.</p>
+<p>O que mudou: o visualizador e o editor agora são uma coisa só. A área de texto da aba Código é o editor, sempre editável, com as sugestões e o Tab aceitando. A janela separada de edição não existe mais, e Ctrl+Shift+E apenas leva o foco ao editor. A árvore, Ctrl+P, Ctrl+F4, Ctrl+G, Ctrl+L, F9 e a depuração continuam na aba Código.</p>
+<p>Esta versão grava arquivos de verdade. Use um repositório de teste ou um arquivo cujas alterações você possa desfazer com o Git.</p>
+
+<form id="roteiro">
+<fieldset>
+<legend>Passo 1: Abrir pela árvore</legend>
+<p>Abra um repositório, pressione Alt+1, escolha um arquivo e pressione Enter. Esperado: o NVDA anuncia a abertura, o foco vai para o texto e o editor se chama “Editor de código: nome do arquivo”. Escape na árvore também volta ao editor. Diga se o NVDA ficou em modo de foco e se a leitura do texto está como na janela separada.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 2: Trocar de aba e voltar</legend>
+<p>Com um arquivo aberto e o cursor no meio dele, vá para a aba Build (Ctrl+Tab funciona também de dentro do editor) e volte para a aba Código. Pressione Ctrl+Shift+E. Esperado: o texto e a posição do cursor continuam iguais e o foco volta ao editor.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 3: Editar e salvar</legend>
+<p>Altere uma linha e pressione Ctrl+S. Esperado: um anúncio de salvamento, também visível no campo Último status. Pressione Ctrl+L e confira que o estado diz que não há alterações pendentes.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 4: Trocar de arquivo com alterações</legend>
+<p>Altere o arquivo sem salvar, vá à árvore com Alt+1 e abra outro arquivo. Esperado: diálogo com Salvar, Descartar alterações e Cancelar. Teste Cancelar (o texto alterado continua e dá para continuar digitando) e depois Descartar ou Salvar. Repita com Ctrl+P.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 5: Fechar o arquivo com Ctrl+F4</legend>
+<p>Sem alterações, pressione Ctrl+F4 dentro do editor. Esperado: “nome fechado. Nenhum arquivo aberto...” e o editor mostra essa mensagem. Abra de novo, altere e pressione Ctrl+F4: deve aparecer o diálogo de alterações não salvas.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 6: Sair do editor com Tab</legend>
+<p>No editor, com o modo padrão, pressione Shift+Tab. Esperado: o foco vai para a árvore de arquivos. Volte ao editor e pressione Tab: o foco sai do editor para o próximo controle da janela. Diga para onde o Tab levou e se prefere outro destino.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 7: Ir para linha e consultar posição</legend>
+<p>Pressione Ctrl+G, digite um número de linha e confirme. Esperado: o cursor vai para a linha e o NVDA anuncia. Pressione Ctrl+L. Esperado: linha, total de linhas, coluna, se há breakpoint, o arquivo, o estado e o modo de Tab.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 8: Breakpoint com F9</legend>
+<p>Numa linha de código Java, pressione F9. Esperado: o mesmo anúncio de breakpoint de antes; Ctrl+L informa que a linha tem breakpoint; F9 de novo remove. Se alguém puder olhar a tela, a margem do editor mostra um círculo vermelho na linha. Depois altere o arquivo sem salvar e pressione F9: o FADDA deve pedir para salvar antes, porque a linha do editor pode não corresponder à do arquivo em disco.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 9: Depuração</legend>
+<p>Conecte a depuração (F5) com um breakpoint e provoque a pausa. Esperado: o arquivo da pausa abre na linha certa, como no visualizador anterior, e Ctrl+L diz que a execução está pausada nesta linha. F10, F11 e F5 funcionam também com o foco dentro do editor. Se der, teste a pausa com outro arquivo alterado e não salvo: o FADDA deve avisar que não abriu o código da pausa por causa das alterações.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 10: Sugestões continuam</legend>
+<p>Digite o começo de uma palavra do arquivo. Esperado: a sugestão é lida e Tab aceita, como na versão anterior.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 11: Fechar o repositório e sair com alterações</legend>
+<p>Altere o arquivo sem salvar e pressione Ctrl+Shift+W dentro do editor. Esperado: o diálogo de alterações não salvas; Cancelar mantém o repositório aberto e o texto editável. Depois repita com Alt+F4 na janela do FADDA.</p>
+</fieldset>
+</form>
+<p><button type="button" id="copiar">Copiar resultado</button></p>
+<p id="situacao" role="status" aria-live="polite"></p>
+</main>
+
+<script>
+const formulario = document.getElementById('roteiro');
+formulario.querySelectorAll('fieldset').forEach((grupo, indice) => {
+  const numero = indice + 1;
+  const resultado = document.createElement('div');
+  resultado.setAttribute('role', 'radiogroup');
+  resultado.setAttribute('aria-label', `Resultado do passo ${numero}`);
+  ['Funcionou', 'Falhou', 'Não testado'].forEach((texto, posicao) => {
+    const rotulo = document.createElement('label');
+    const opcao = document.createElement('input');
+    opcao.type = 'radio';
+    opcao.name = `resultado${numero}`;
+    opcao.value = texto;
+    if (posicao === 2) opcao.checked = true;
+    rotulo.append(opcao, ` ${texto} `);
+    resultado.append(rotulo);
+  });
+  const rotuloDaObservacao = document.createElement('label');
+  rotuloDaObservacao.htmlFor = `observacao${numero}`;
+  rotuloDaObservacao.textContent = `Observação do passo ${numero}`;
+  const observacao = document.createElement('textarea');
+  observacao.id = `observacao${numero}`;
+  grupo.append(resultado, rotuloDaObservacao, observacao);
+});
+
+let copiando = false;
+
+async function copiarResultado() {
+  const linhas = ['Teste do editor unificado na aba Código'];
+  formulario.querySelectorAll('fieldset').forEach((grupo, indice) => {
+    const numero = indice + 1;
+    const titulo = grupo.querySelector('legend').textContent;
+    const marcado = grupo.querySelector('input:checked').value;
+    const observacao = grupo.querySelector('textarea').value.trim();
+    linhas.push(`${titulo}: ${marcado}${observacao ? '. ' + observacao : ''}`);
+  });
+  const texto = linhas.join('\n');
+  const situacao = document.getElementById('situacao');
+  document.getElementById('resultado-para-copiar')?.remove();
+  try {
+    await navigator.clipboard.writeText(texto);
+    situacao.textContent = 'Resultado copiado. Cole no chat.';
+    return;
+  } catch {
+  }
+  const area = document.createElement('textarea');
+  area.id = 'resultado-para-copiar';
+  area.value = texto;
+  area.setAttribute('aria-label', 'Resultado para copiar');
+  document.getElementById('copiar').after(area);
+  area.focus();
+  area.select();
+  let copiado = false;
+  try {
+    copiado = document.execCommand('copy');
+  } catch {
+  }
+  if (copiado) {
+    area.remove();
+    document.getElementById('copiar').focus();
+    situacao.textContent = 'Resultado copiado. Cole no chat.';
+  } else {
+    situacao.textContent = 'Não foi possível copiar automaticamente. O resultado está selecionado no campo Resultado para copiar. Pressione Ctrl+C e cole no chat.';
+  }
+}
+
+document.getElementById('copiar').addEventListener('click', async () => {
+  if (copiando) return;
+  copiando = true;
+  try {
+    await copiarResultado();
+  } finally {
+    copiando = false;
+  }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,29 @@
+<UserControl x:Class="AuxiliarDesenvolvimento.App.Editor.Views.PainelMonacoWebView2"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf">
+    <Grid>
+        <wv2:WebView2 x:Name="NavegadorEditor"
+                      Visibility="Collapsed"
+                      AutomationProperties.Name="Editor candidato Monaco em WebView2 (somente em memória, não salvo)"
+                      AutomationProperties.HelpText="Ctrl+M alterna Tab entre mover foco e inserir indentação. Ctrl+F busca. Ctrl+H substitui. Ctrl+G vai para linha. Ctrl+L informa posição e estado. Alt+S sai para os controles." />
+
+        <Border x:Name="PainelIndisponivel"
+                Padding="16"
+                Visibility="Visible">
+            <StackPanel MaxWidth="720" VerticalAlignment="Top">
+                <TextBlock Text="Monaco + WebView2 indisponível"
+                           FontSize="16"
+                           FontWeight="SemiBold"
+                           Margin="0,0,0,8" />
+                <TextBox x:Name="CampoDiagnostico"
+                         IsReadOnly="True"
+                         IsReadOnlyCaretVisible="True"
+                         TextWrapping="Wrap"
+                         MinHeight="90"
+                         VerticalScrollBarVisibility="Auto"
+                         AutomationProperties.Name="Diagnóstico do ambiente Monaco e WebView2" />
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Teste da árvore de arquivos (incremento 6)</title>
+<style>
+body { font-family: Segoe UI, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+fieldset { margin: 1.5rem 0; padding: 1rem; }
+legend { font-weight: bold; }
+textarea { width: 100%; min-height: 4rem; }
+code { background: #eee; padding: 0 .2rem; }
+</style>
+</head>
+<body>
+<main>
+<h1>Teste da árvore de arquivos (incremento 6)</h1>
+<p>Versão de teste: pasta <code>artefatos\FADDA-incremento6-arvore-de-arquivos-2</code> do repositório. Atualize a instalação da pasta padrão com o <code>atualizar.cmd</code> dessa pasta, pressionando só Enter. Para cada passo, marque o resultado e escreva o que o NVDA leu ou o que quer mudar. No fim, use Copiar resultado e cole no chat.</p>
+<p>Decisão D9, aplicada pela recomendação: a aba Código ganha a árvore Arquivos do repositório, à esquerda do código, como a janela Project do IntelliJ. Alt+1 leva à árvore, Enter abre o arquivo e Escape volta ao código. A busca com Ctrl+P continua igual.</p>
+
+<form id="roteiro">
+<fieldset>
+<legend>Passo 1: Alt+1 leva à árvore</legend>
+<p>Abra um repositório Java. Ainda na aba Build, pressione Alt+1. Esperado: a FADDA passa para a aba Código e o NVDA lê o primeiro item da árvore Arquivos do repositório, com o estado “recolhido” quando é uma pasta. Diga se o NVDA anuncia também o nome da árvore e o nível do item.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 2: Expandir, recolher e percorrer</legend>
+<p>Use seta para baixo e para cima para percorrer os itens. Numa pasta, pressione seta para a direita. Esperado: o NVDA anuncia “expandido”; outra seta para a direita vai ao primeiro item de dentro. Seta para a esquerda num arquivo volta à pasta dele; numa pasta expandida, recolhe. Enter numa pasta também expande e recolhe. Confira que as pastas vêm antes dos arquivos, em ordem alfabética.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 3: Pastas juntas</legend>
+<p>Procure as pastas de código do Java. Esperado: uma pasta que só tem outra pasta dentro aparece junto com ela, por exemplo <code>src/main</code> e depois <code>java/br/com/empresa</code>, como o IntelliJ mostra os pacotes. Diga se prefere assim, que poupa setas, ou uma pasta por nível, e se a leitura das barras pelo NVDA incomoda.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 4: Enter abre o arquivo</legend>
+<p>Num arquivo, pressione Enter. Esperado: o foco vai ao código, no início do arquivo, e o NVDA anuncia o nome do arquivo e quantas linhas ele tem. Confira que Ctrl+L, Ctrl+G e F9 continuam funcionando no código.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 5: Voltar à árvore no arquivo aberto</legend>
+<p>No código, pressione Alt+1. Esperado: o foco volta à árvore exatamente no arquivo aberto. Pressione Escape. Esperado: o foco volta ao código. Depois abra outro arquivo pelo Ctrl+P e pressione Alt+1. Esperado: a árvore abre as pastas e foca esse arquivo.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 6: Tab e arquivos novos</legend>
+<p>Na aba Código, use Tab e Shift+Tab. Esperado: a ordem é a árvore e depois o código, e a árvore recebe o foco no item selecionado. Crie um arquivo novo no repositório pelo Explorador ou pelo terminal, volte ao código com Escape e pressione Alt+1. Esperado: o arquivo novo aparece na árvore, e as pastas que você tinha expandido continuam expandidas.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 7: Fechar e reabrir</legend>
+<p>Feche o repositório com Ctrl+Shift+W, abra-o de novo e pressione Alt+1. Esperado: a árvore aparece recolhida, focada no primeiro item, sem arquivo aberto. Diga se prefere que a FADDA lembre as pastas expandidas entre aberturas.</p>
+</fieldset>
+</form>
+<p><button type="button" id="copiar">Copiar resultado</button></p>
+<p id="situacao" role="status" aria-live="polite"></p>
+</main>
+
+<script>
+const formulario = document.getElementById('roteiro');
+formulario.querySelectorAll('fieldset').forEach((grupo, indice) => {
+  const numero = indice + 1;
+  const resultado = document.createElement('div');
+  resultado.setAttribute('role', 'radiogroup');
+  resultado.setAttribute('aria-label', `Resultado do passo ${numero}`);
+  ['Funcionou', 'Falhou', 'Não testado'].forEach((texto, posicao) => {
+    const rotulo = document.createElement('label');
+    const opcao = document.createElement('input');
+    opcao.type = 'radio';
+    opcao.name = `resultado${numero}`;
+    opcao.value = texto;
+    if (posicao === 2) opcao.checked = true;
+    rotulo.append(opcao, ` ${texto} `);
+    resultado.append(rotulo);
+  });
+  const rotuloDaObservacao = document.createElement('label');
+  rotuloDaObservacao.htmlFor = `observacao${numero}`;
+  rotuloDaObservacao.textContent = `Observação do passo ${numero}`;
+  const observacao = document.createElement('textarea');
+  observacao.id = `observacao${numero}`;
+  grupo.append(resultado, rotuloDaObservacao, observacao);
+});
+
+let copiando = false;
+
+async function copiarResultado() {
+  const linhas = ['Teste da árvore de arquivos (incremento 6)'];
+  formulario.querySelectorAll('fieldset').forEach((grupo, indice) => {
+    const numero = indice + 1;
+    const titulo = grupo.querySelector('legend').textContent;
+    const marcado = grupo.querySelector('input:checked').value;
+    const observacao = grupo.querySelector('textarea').value.trim();
+    linhas.push(`${titulo}: ${marcado}${observacao ? '. ' + observacao : ''}`);
+  });
+  const texto = linhas.join('\n');
+  const situacao = document.getElementById('situacao');
+  document.getElementById('resultado-para-copiar')?.remove();
+  try {
+    await navigator.clipboard.writeText(texto);
+    situacao.textContent = 'Resultado copiado. Cole no chat.';
+    return;
+  } catch {
+  }
+  const area = document.createElement('textarea');
+  area.id = 'resultado-para-copiar';
+  area.value = texto;
+  area.setAttribute('aria-label', 'Resultado para copiar');
+  document.getElementById('copiar').after(area);
+  area.focus();
+  area.select();
+  let copiado = false;
+  try {
+    copiado = document.execCommand('copy');
+  } catch {
+  }
+  if (copiado) {
+    area.remove();
+    document.getElementById('copiar').focus();
+    situacao.textContent = 'Resultado copiado. Cole no chat.';
+  } else {
+    situacao.textContent = 'Não foi possível copiar automaticamente. O resultado está selecionado no campo Resultado para copiar. Pressione Ctrl+C e cole no chat.';
+  }
+}
+
+document.getElementById('copiar').addEventListener('click', async () => {
+  if (copiando) return;
+  copiando = true;
+  try {
+    await copiarResultado();
+  } finally {
+    copiando = false;
+  }
+});
+</script>
+</body>
+</html>

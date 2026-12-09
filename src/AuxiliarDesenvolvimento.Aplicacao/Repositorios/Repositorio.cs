@@ -1,3 +1,4 @@
+using AuxiliarDesenvolvimento.Aplicacao.Aplicacoes;
 using AuxiliarDesenvolvimento.Aplicacao.Builds;
 
 namespace AuxiliarDesenvolvimento.Aplicacao.Repositorios;
@@ -7,7 +8,10 @@ public sealed record Repositorio(
     string NomeOriginal,
     string CaminhoLocal,
     FerramentaDeBuild? FerramentaDeBuild,
-    ConfiguracaoDeDebug ConfiguracaoDeDebug);
+    ConfiguracaoDeDebug ConfiguracaoDeDebug,
+    string? CaminhoDoContextPath = null,
+    string? PerfilDoSpring = null,
+    IReadOnlyList<VariavelDeAmbiente>? VariaveisDeAmbiente = null);
 
 public sealed record ConfiguracaoDeDebug(int Porta)
 {

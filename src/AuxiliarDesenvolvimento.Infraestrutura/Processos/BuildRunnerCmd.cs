@@ -26,6 +26,41 @@ public sealed partial class BuildRunnerCmd(ExecutorDeProcessos executor) : IBuil
         }
         """;
 
+    private const string ExecucaoDaAplicacaoGradle = """
+        def propriedades = gradle.startParameter.projectProperties
+        def perfil = propriedades.faddaPerfilDoSpring
+        def porta = propriedades.faddaPortaDeDepuracao
+        if (porta) {
+            gradle.taskGraph.whenReady { grafo ->
+                grafo.allTasks.findAll { it.name == 'bootRun' && it instanceof JavaExec }.each { it.debug = false }
+            }
+        }
+        if (perfil || porta) {
+            allprojects {
+                tasks.withType(JavaExec).configureEach { tarefa ->
+                    if (tarefa.name != 'bootRun') {
+                        return
+                    }
+                    tarefa.doFirst { execucao ->
+                        if (perfil) {
+                            def argumentos = (execucao.args ?: []) + execucao.argumentProviders.collectMany { it.asArguments().toList() }
+                            execucao.argumentProviders.clear()
+                            execucao.args = argumentos.findAll { !it.startsWith('--spring.profiles.active=') } +
+                                ['--spring.profiles.active=' + perfil]
+                        }
+                        if (porta) {
+                            def argumentosDaJvm = (execucao.jvmArgs ?: []) + execucao.jvmArgumentProviders.collectMany { it.asArguments().toList() }
+                            execucao.jvmArgumentProviders.clear()
+                            execucao.jvmArgs = argumentosDaJvm.findAll {
+                                !(it.startsWith('-agentlib:jdwp') || it.startsWith('-Xrunjdwp') || it == '-Xdebug')
+                            } + ['-agentlib:jdwp=transport=dt_socket,server=y,suspend=y,address=127.0.0.1:' + porta]
+                        }
+                    }
+                }
+            }
+        }
+        """;
+
     public async Task<ResultadoDoProcesso> ExecutarAsync(string raiz, ComandoDeBuild comando, IProgress<LinhaDeSaida> saida, CancellationToken cancelamento)
     {
         if (raiz.StartsWith(@"\\", StringComparison.Ordinal))
@@ -41,28 +76,28 @@ public sealed partial class BuildRunnerCmd(ExecutorDeProcessos executor) : IBuil
                 "O comando de build contém um wrapper ou argumentos incompatíveis com o cmd.exe.");
         }
 
-        if (!comando.SelecionaProjetoGradle)
+        return comando.Preparacao switch
         {
-            return await ExecutarWrapperAsync(raiz, comando.Wrapper, comando.Argumentos, saida, cancelamento);
-        }
-
-        return await TestarClasseNoGradleAsync(raiz, comando, saida, cancelamento);
+            PreparacaoDoGradle.SelecaoDeTeste => await ExecutarComInicializacaoAsync(raiz, comando, SelecaoDeTesteGradle, "a seleção de teste", saida, cancelamento),
+            PreparacaoDoGradle.ExecucaoDaAplicacao => await ExecutarComInicializacaoAsync(raiz, comando, ExecucaoDaAplicacaoGradle, "a execução da aplicação", saida, cancelamento),
+            _ => await ExecutarWrapperAsync(raiz, comando.Wrapper, comando.Argumentos, comando.Ambiente, saida, cancelamento),
+        };
     }
 
-    private async Task<ResultadoDoProcesso> TestarClasseNoGradleAsync(
-        string raiz, ComandoDeBuild comando, IProgress<LinhaDeSaida> saida, CancellationToken cancelamento)
+    private async Task<ResultadoDoProcesso> ExecutarComInicializacaoAsync(
+        string raiz, ComandoDeBuild comando, string script, string finalidade, IProgress<LinhaDeSaida> saida, CancellationToken cancelamento)
     {
         var inicializacao = Path.Combine(Path.GetTempPath(), $"auxiliar-{Guid.NewGuid():N}.init.gradle");
         if (!ArgumentoPermitido().IsMatch(inicializacao))
         {
-            return ResultadoDoProcesso.NaoIniciado("O caminho temporário não pode ser usado para selecionar o projeto no Gradle.");
+            return ResultadoDoProcesso.NaoIniciado($"O caminho temporário não pode ser usado para preparar {finalidade} no Gradle.");
         }
 
         try
         {
-            await File.WriteAllTextAsync(inicializacao, SelecaoDeTesteGradle, cancelamento);
+            await File.WriteAllTextAsync(inicializacao, script, cancelamento);
             return await ExecutarWrapperAsync(
-                raiz, comando.Wrapper, ["--init-script", inicializacao, .. comando.Argumentos], saida, cancelamento);
+                raiz, comando.Wrapper, ["--init-script", inicializacao, .. comando.Argumentos], comando.Ambiente, saida, cancelamento);
         }
         catch (OperationCanceledException) when (cancelamento.IsCancellationRequested)
         {
@@ -70,7 +105,7 @@ public sealed partial class BuildRunnerCmd(ExecutorDeProcessos executor) : IBuil
         }
         catch (Exception erro) when (erro is IOException or UnauthorizedAccessException)
         {
-            return ResultadoDoProcesso.NaoIniciado($"Não foi possível preparar a seleção de teste no Gradle: {erro.Message}");
+            return ResultadoDoProcesso.NaoIniciado($"Não foi possível preparar {finalidade} no Gradle: {erro.Message}");
         }
         finally
         {
@@ -85,14 +120,19 @@ public sealed partial class BuildRunnerCmd(ExecutorDeProcessos executor) : IBuil
     }
 
     private Task<ResultadoDoProcesso> ExecutarWrapperAsync(
-        string raiz, string wrapper, IReadOnlyList<string> parametros, IProgress<LinhaDeSaida> saida, CancellationToken cancelamento)
+        string raiz,
+        string wrapper,
+        IReadOnlyList<string> parametros,
+        IReadOnlyDictionary<string, string>? ambiente,
+        IProgress<LinhaDeSaida> saida,
+        CancellationToken cancelamento)
     {
         var argumentos = string.Join(' ', parametros.Select(argumento =>
             argumento.Contains(' ') ? $"\"{argumento}\"" : argumento));
         var cmd = Path.Combine(Environment.SystemDirectory, "cmd.exe");
-        return executor.ExecutarLinhaDeComandoAsync(cmd, $"/d /v:off /s /c \"\".\\{wrapper}\" {argumentos}\"", raiz, saida, cancelamento);
+        return executor.ExecutarLinhaDeComandoAsync(cmd, $"/d /v:off /s /c \"\".\\{wrapper}\" {argumentos}\"", raiz, saida, cancelamento, ambiente);
     }
 
-    [GeneratedRegex(@"\A[\p{L}\p{N}\p{M}_\-.:$=/\\, ]+\z")]
+    [GeneratedRegex(@"\A[\p{L}\p{N}\p{M}_\-.:$=/\\, #]+\z")]
     private static partial Regex ArgumentoPermitido();
 }

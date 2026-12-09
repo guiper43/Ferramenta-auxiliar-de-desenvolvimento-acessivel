@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Teste do menu Alt+M e da abertura na árvore</title>
+<style>
+body { font-family: Segoe UI, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+fieldset { margin: 1.5rem 0; padding: 1rem; }
+legend { font-weight: bold; }
+textarea { width: 100%; min-height: 4rem; }
+code { background: #eee; padding: 0 .2rem; }
+</style>
+</head>
+<body>
+<main>
+<h1>Teste do menu Alt+M e da abertura na árvore</h1>
+<p>Versão de teste: a publicação atual em <code>artefatos\FADDA</code>, substituída mantendo a sua pasta <code>dados</code>. Feche o FADDA aberto e abra o <code>FADDA.exe</code> dessa pasta. Marque o resultado de cada passo e use Copiar resultado no fim.</p>
+<p>O que mudou: ao abrir um repositório, o foco vai direto à árvore de arquivos, na aba Código, que agora é a primeira. Alt+2, Alt+3 e Alt+4 vão às abas Build, Debug e Sincronização. Alt+M abre o menu com Executar aplicação, Executar debug, Executar todos os testes, Executar somente essa classe de teste e, com o cursor num método de teste, Executar somente o método; depois os submenus Build e Execução e debug. Os botões de estado do build continuam valendo (passos do roteiro anterior, <code>docs\roteiros\botoes-de-build.html</code>).</p>
+
+<form id="roteiro">
+<fieldset>
+<legend>Passo 1: Abrir na árvore</legend>
+<p>Abra um repositório pela lista. Esperado: o NVDA lê a árvore de arquivos com o item focado, sem passar pela aba Build. Ctrl+Tab percorre Código, Build, Debug e Sincronização nessa ordem.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 2: Atalhos das abas</legend>
+<p>Pressione Alt+2, Alt+3 e Alt+4, a partir da árvore e de dentro do editor. Esperado: o foco vai para a aba Build, Debug e Sincronização, com a leitura do nome da aba. Alt+1 volta à árvore.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 3: Menu Alt+M</legend>
+<p>Pressione Alt+M, também com o foco no editor. Esperado: o menu abre no primeiro item, Executar aplicação, com o atalho lido. As setas para cima e para baixo percorrem Executar debug, Executar todos os testes, Executar somente essa classe de teste e os submenus Build e Execução e debug. Escape fecha o menu e devolve o foco ao ponto de onde ele foi aberto, inclusive ao editor. Com o menu aberto, os atalhos globais ficam suspensos até fechá-lo.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 4: Ações pelo menu</legend>
+<p>Pelo menu, acione Executar todos os testes e, durante o build, abra o menu de novo. Esperado: o item passa a se chamar Parar todos os testes, lido como item de menu comum, sem marcado ou não marcado; acioná-lo de novo com Enter cancela o build. Faça o mesmo com Executar aplicação, que passa a Parar execução da aplicação, com o atalho lido como Ctrl+F2 em vez de Shift+F10.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 5: Submenus Build e Execução e debug</legend>
+<p>Abra o submenu Build (seta para a direita, ou B com o menu aberto) e o submenu Execução e debug (E com o menu aberto). Esperado: em Build, clean install, os demais builds, Ferramenta de build e perfil do Spring (leva à aba Build, no seletor de ferramenta), log do build, sincronização e ContextPath. Em Execução e debug, Parar aplicação, Ver saída da aplicação, Variáveis de ambiente, os comandos de depuração com seus atalhos e Porta de debug (leva ao campo na aba Debug). Diga se falta alguma configuração ou se algo deveria estar no menu principal.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 6: Classe e método de teste pelo editor</legend>
+<p>Abra uma classe de teste (por exemplo, com Ctrl+O) e ponha o cursor dentro de um método de teste. Pressione Alt+M. Esperado: depois de Executar somente essa classe de teste aparece Executar somente o método, com o nome do método. Acione-o: o build anuncia o test do método e roda só ele. Durante o teste, abra o menu de novo: o item do método passa a Parar o teste do método, e o da classe continua Executar somente essa classe de teste; acionar o item do método de novo cancela. Com o cursor fora de um método, o item do método não aparece. Executar somente essa classe de teste roda a classe aberta; com um arquivo que não é de teste, abre a lista de classes como antes.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 7: Nome da aba e teclas de acesso</legend>
+<p>Na aba Debug, Passar por cima agora usa Alt+P, porque Alt+M abre o menu. Alternativa: renomear a aba Código para Arquivos. Diga na observação se prefere o novo nome.</p>
+</fieldset>
+
+</form>
+<p><button type="button" id="copiar">Copiar resultado</button></p>
+<p id="situacao" role="status" aria-live="polite"></p>
+</main>
+
+<script>
+const formulario = document.getElementById('roteiro');
+formulario.querySelectorAll('fieldset').forEach((grupo, indice) => {
+  const numero = indice + 1;
+  const resultado = document.createElement('div');
+  resultado.setAttribute('role', 'radiogroup');
+  resultado.setAttribute('aria-label', `Resultado do passo ${numero}`);
+  ['Funcionou', 'Falhou', 'Não testado'].forEach((texto, posicao) => {
+    const rotulo = document.createElement('label');
+    const opcao = document.createElement('input');
+    opcao.type = 'radio';
+    opcao.name = `resultado${numero}`;
+    opcao.value = texto;
+    if (posicao === 2) opcao.checked = true;
+    rotulo.append(opcao, ` ${texto} `);
+    resultado.append(rotulo);
+  });
+  const rotuloDaObservacao = document.createElement('label');
+  rotuloDaObservacao.htmlFor = `observacao${numero}`;
+  rotuloDaObservacao.textContent = `Observação do passo ${numero}`;
+  const observacao = document.createElement('textarea');
+  observacao.id = `observacao${numero}`;
+  grupo.append(resultado, rotuloDaObservacao, observacao);
+});
+
+let copiando = false;
+
+async function copiarResultado() {
+  const linhas = ['Teste do menu Alt+M e da abertura na árvore'];
+  formulario.querySelectorAll('fieldset').forEach((grupo, indice) => {
+    const numero = indice + 1;
+    const titulo = grupo.querySelector('legend').textContent;
+    const marcado = grupo.querySelector('input:checked').value;
+    const observacao = grupo.querySelector('textarea').value.trim();
+    linhas.push(`${titulo}: ${marcado}${observacao ? '. ' + observacao : ''}`);
+  });
+  const texto = linhas.join('\n');
+  const situacao = document.getElementById('situacao');
+  document.getElementById('resultado-para-copiar')?.remove();
+  try {
+    await navigator.clipboard.writeText(texto);
+    situacao.textContent = 'Resultado copiado. Cole no chat.';
+    return;
+  } catch {
+  }
+  const area = document.createElement('textarea');
+  area.id = 'resultado-para-copiar';
+  area.value = texto;
+  area.setAttribute('aria-label', 'Resultado para copiar');
+  document.getElementById('copiar').after(area);
+  area.focus();
+  area.select();
+  let copiado = false;
+  try {
+    copiado = document.execCommand('copy');
+  } catch {
+  }
+  if (copiado) {
+    area.remove();
+    document.getElementById('copiar').focus();
+    situacao.textContent = 'Resultado copiado. Cole no chat.';
+  } else {
+    situacao.textContent = 'Não foi possível copiar automaticamente. O resultado está selecionado no campo Resultado para copiar. Pressione Ctrl+C e cole no chat.';
+  }
+}
+
+document.getElementById('copiar').addEventListener('click', async () => {
+  if (copiando) return;
+  copiando = true;
+  try {
+    await copiarResultado();
+  } finally {
+    copiando = false;
+  }
+});
+</script>
+</body>
+</html>

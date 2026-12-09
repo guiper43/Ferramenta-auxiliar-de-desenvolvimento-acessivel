@@ -17,20 +17,21 @@
 - Antes de editar, confira a branch, o estado do Git e o diff. Preserve mudanças do usuário e inclua no commit apenas arquivos ou trechos da entrega.
 - Ao alterar código, execute o build e os testes pertinentes disponíveis no checkout e revise o diff com a skill `code-reviewer`.
 
-## Colaboração e entrega para uso
-
-- No fluxo acordado com o usuário, o Claude implementa o código e o Codex auxilia na documentação, especificação e revisão. O Codex não altera diretamente o código; segue o fluxo de revisão conjunta com o Claude.
-- A cada fase entregue, mantenha um único local fixo para a instalação de uso do usuário. Não obrigue o usuário a procurar o executável em pastas com nomes de fase ou versão. Pacotes de publicação e históricos podem continuar versionados, separados da instalação de uso.
-- Atualize a instalação fixa pelo fluxo de atualização que preserva os cadastros, as configurações e o script de sincronização conforme as regras do projeto. Não apague nem sobrescreva indiscriminadamente a pasta em uso. O caminho definitivo ainda deve ser combinado com o usuário.
-- Antes dos ajustes da versão inicial após a fase 6, consulte as [decisões de interface e uso](docs/decisoes-pos-fase6.md), distinguindo requisitos confirmados de detalhes pendentes.
 
 ## Colaboração entre agentes
 
 - Claude implementa o código e executa build e testes. O Codex auxilia na especificação, documentação e revisão, sem alterar diretamente o código neste fluxo.
 - Antes de iniciar ou retomar uma entrega, após trocar de branch e antes de revisão ou commit, leia a skill [revisao-multi-ia](.agents/skills/revisao-multi-ia/SKILL.md). Inclua essa leitura no contexto de cada agente delegado; revisores executam apenas a etapa recebida, sem delegação recursiva.
 - Toda feature ou correção de código exige revisão do Codex antes do commit. A sequência é Sol médio, Gemini Neon sob necessidade e Astra estável mais atual disponível em médio para questões persistentes, conforme os critérios da skill. Um achado corrigível não exige escalonamento automático.
-- Se houver impedimento técnico, informe o usuário e registre a revisão como pendente no plano. Outro modelo não elimina essa pendência. Nenhum parecer substitui o aceite do usuário com NVDA.
+- Se houver impedimento técnico, informe o usuário e registre a revisão como pendente no plano. Outro modelo só a substitui pelas [revisões de reserva](.agents/skills/revisao-multi-ia/SKILL.md#revisões-de-reserva) da skill, com a decisão do usuário registrada. Nenhum parecer substitui o aceite do usuário com NVDA.
 - Use `code-reviewer` para os critérios técnicos e a skill de coordenação para chamadas, independência, correções e escalonamento. Preserve o trabalho em andamento e identifique os pareceres.
+
+## Substituição de versões locais
+
+- Manter uma única publicação do FADDA para uso e testes, em destino de nome fixo (`artefatos\FADDA`, com `FADDA.zip` e `FADDA-roteiro-de-teste.html`). Toda versão nova publicada para teste ou uso substitui diretamente a anterior nesse destino, depois do build e dos testes automatizados. Não criar pastas, executáveis ou arquivos compactados com o nome da fase, do incremento ou da alteração.
+- Gerar a publicação em pasta temporária fora de `artefatos` e só então trocar o conteúdo do destino fixo. Remover em seguida os arquivos temporários da entrega. A recuperação de uma versão anterior é feita recompilando o commit correspondente pelo Git, não por pastas antigas. A substituição não equivale ao aceite com NVDA: o commit de mudanças de interface continua aguardando a escuta do usuário.
+- Antes de substituir ou remover uma publicação, identificar e preservar dados, configurações, logs e evidências de teste do usuário; conferir os caminhos absolutos e limitar a limpeza às publicações geradas do FADDA. Não apagar repositórios, worktrees, código-fonte ou arquivos externos como parte dessa regra. Se houver aplicativo em execução ou falha na atualização, preservar a versão funcional e informar o impedimento.
+- Registrar a versão atual e os resultados das validações nos documentos existentes, mantendo o histórico em Git e na documentação, sem depender de pastas antigas de executáveis. Não manter backups permanentes de publicações substituídas, salvo solicitação explícita do usuário.
 
 ## Skills compartilhadas
 

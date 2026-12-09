@@ -4,6 +4,7 @@ public enum TipoDeExecucao
 {
     Build,
     Sincronizacao,
+    Aplicacao,
 }
 
 public enum SituacaoDaExecucao
@@ -54,6 +55,14 @@ public sealed class Execucao(Guid idDoRepositorio, string nomeDoRepositorio, Tip
 
     public string? Comando { get; } = comando;
 
+    public DateTimeOffset Inicio { get; } = DateTimeOffset.Now;
+
+    public DateTimeOffset? Termino { get; private set; }
+
+    private volatile string? logNoRepositorio;
+
+    public string? MensagemDoLog => logNoRepositorio;
+
     public ResumoDaExecucao Resumo => resumo;
 
     public bool EmExecucao => Resumo.Situacao == SituacaoDaExecucao.EmExecucao;
@@ -91,5 +100,11 @@ public sealed class Execucao(Guid idDoRepositorio, string nomeDoRepositorio, Tip
         return true;
     }
 
-    public void Concluir(ResumoDaExecucao final) => resumo = final;
+    public void Concluir(ResumoDaExecucao final)
+    {
+        Termino = DateTimeOffset.Now;
+        resumo = final;
+    }
+
+    public void RegistrarLogNoRepositorio(string mensagem) => logNoRepositorio = mensagem;
 }

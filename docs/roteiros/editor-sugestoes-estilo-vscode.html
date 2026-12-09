@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Teste do editor no estilo VS Code: modo aplicativo e sugestões</title>
+<style>
+body { font-family: Segoe UI, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+fieldset { margin: 1.5rem 0; padding: 1rem; }
+legend { font-weight: bold; }
+textarea { width: 100%; min-height: 4rem; }
+code { background: #eee; padding: 0 .2rem; }
+</style>
+</head>
+<body>
+<main>
+<h1>Teste do editor no estilo VS Code: modo aplicativo e sugestões</h1>
+<p>Versão de teste: pasta <code>artefatos\FADDA-editor-sugestoes-estilo-vscode</code> do repositório. Atualize a instalação da pasta padrão com o <code>atualizar.cmd</code> dessa pasta, pressionando só Enter. Para cada passo, marque o resultado e escreva o que o NVDA leu ou o que quer mudar. No fim, use Copiar resultado e cole no chat.</p>
+<p>O que mudou: a área do editor agora se apresenta ao NVDA como aplicativo, como no VS Code, para o leitor ficar no modo de foco em vez de tratar o editor como página web. As sugestões do Monaco passam a ser anunciadas pelo FADDA, e Tab aceita a sugestão mesmo no modo em que Tab move o foco. As sugestões vêm das palavras do próprio arquivo; ainda não há inteligência de Java.</p>
+<p>Esta versão grava arquivos de verdade. Use um repositório de teste ou um arquivo cujas alterações você possa desfazer com o Git.</p>
+
+<form id="roteiro">
+<fieldset>
+<legend>Passo 1: Modo do NVDA ao entrar no editor</legend>
+<p>Abra um arquivo na aba Código e pressione Ctrl+Shift+E. Quando o foco for para o texto, preste atenção ao que o NVDA anuncia. Esperado: não há som nem anúncio de troca para modo de navegação, e setas, Home, End e Ctrl+setas leem linha, palavra e caractere como antes. Compare com o VS Code: diga se o comportamento ficou igual, melhor ou pior que na versão anterior e o que ainda muda na forma de o leitor trabalhar.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 2: Comandos do NVDA dentro do editor</legend>
+<p>No texto, use os comandos de leitura do NVDA que você costuma usar (por exemplo Insert+Seta para cima para ler a linha, Insert+Tab para o foco e Insert+F7). Diga se algum deixou de funcionar ou passou a se comportar diferente.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 3: Sugestão aparece ao digitar</legend>
+<p>Numa linha em branco, comece a digitar uma palavra que já existe no arquivo (três letras bastam). Esperado: o NVDA fala, uma única vez, algo como “Sugestão: palavra, 1 de 3. Tab aceita, setas percorrem, Escape fecha.”. Diga se a fala veio duplicada, se atrapalhou o eco das letras digitadas ou se demorou.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 4: Percorrer as sugestões</legend>
+<p>Com a lista aberta, use Seta para baixo e Seta para cima. Esperado: cada item é lido como “palavra, 2 de 3”, sem repetir a instrução. Diga se o NVDA leu também o item de outro jeito (leitura dupla).</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 5: Aceitar com Tab</legend>
+<p>Com uma sugestão escolhida, pressione Tab. Esperado: a palavra é completada no texto, o NVDA fala “Sugestão aceita: palavra.” e o foco continua no editor. Confira com a leitura da linha que a palavra ficou certa.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 6: Fechar a lista e sair com Tab</legend>
+<p>Comece a digitar outra palavra para abrir a lista e pressione Escape. Esperado: a lista fecha e o texto fica como estava. Pressione Tab. Esperado: como antes, Tab sai do editor e o foco vai para Último status. Shift+Tab com a lista aberta também sai do editor, indo para Modo de Tab.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 7: Pedir sugestões com Ctrl+Espaço</legend>
+<p>No meio de uma palavra, pressione Ctrl+Espaço. Esperado: a lista abre e o NVDA anuncia a primeira sugestão. Numa palavra que não existe no arquivo, Ctrl+Espaço não tem o que sugerir e Tab continua saindo do editor.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 8: Enter com a lista aberta</legend>
+<p>Com a lista aberta, pressione Enter. No VS Code, Enter também aceita a sugestão; aqui o comportamento é o mesmo do Monaco, e por isso a instrução só cita Tab. Diga se prefere que Enter sempre faça uma nova linha.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 9: Sugestões com o modo Tab insere indentação</legend>
+<p>Pressione Ctrl+M para Tab inserir indentação, abra uma lista de sugestões e pressione Tab. Esperado: Tab aceita a sugestão; sem lista aberta, Tab indenta. Pressione Ctrl+M de novo para voltar ao padrão.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 10: Salvar e fechar continuam funcionando</legend>
+<p>Depois de aceitar algumas sugestões, pressione Ctrl+S e confira o anúncio de salvamento. Faça outra alteração, pressione Alt+F4 e confirme que o diálogo de alterações não salvas aparece como antes.</p>
+</fieldset>
+</form>
+<p><button type="button" id="copiar">Copiar resultado</button></p>
+<p id="situacao" role="status" aria-live="polite"></p>
+</main>
+
+<script>
+const formulario = document.getElementById('roteiro');
+formulario.querySelectorAll('fieldset').forEach((grupo, indice) => {
+  const numero = indice + 1;
+  const resultado = document.createElement('div');
+  resultado.setAttribute('role', 'radiogroup');
+  resultado.setAttribute('aria-label', `Resultado do passo ${numero}`);
+  ['Funcionou', 'Falhou', 'Não testado'].forEach((texto, posicao) => {
+    const rotulo = document.createElement('label');
+    const opcao = document.createElement('input');
+    opcao.type = 'radio';
+    opcao.name = `resultado${numero}`;
+    opcao.value = texto;
+    if (posicao === 2) opcao.checked = true;
+    rotulo.append(opcao, ` ${texto} `);
+    resultado.append(rotulo);
+  });
+  const rotuloDaObservacao = document.createElement('label');
+  rotuloDaObservacao.htmlFor = `observacao${numero}`;
+  rotuloDaObservacao.textContent = `Observação do passo ${numero}`;
+  const observacao = document.createElement('textarea');
+  observacao.id = `observacao${numero}`;
+  grupo.append(resultado, rotuloDaObservacao, observacao);
+});
+
+let copiando = false;
+
+async function copiarResultado() {
+  const linhas = ['Teste do editor no estilo VS Code: modo aplicativo e sugestões'];
+  formulario.querySelectorAll('fieldset').forEach((grupo, indice) => {
+    const numero = indice + 1;
+    const titulo = grupo.querySelector('legend').textContent;
+    const marcado = grupo.querySelector('input:checked').value;
+    const observacao = grupo.querySelector('textarea').value.trim();
+    linhas.push(`${titulo}: ${marcado}${observacao ? '. ' + observacao : ''}`);
+  });
+  const texto = linhas.join('\n');
+  const situacao = document.getElementById('situacao');
+  document.getElementById('resultado-para-copiar')?.remove();
+  try {
+    await navigator.clipboard.writeText(texto);
+    situacao.textContent = 'Resultado copiado. Cole no chat.';
+    return;
+  } catch {
+  }
+  const area = document.createElement('textarea');
+  area.id = 'resultado-para-copiar';
+  area.value = texto;
+  area.setAttribute('aria-label', 'Resultado para copiar');
+  document.getElementById('copiar').after(area);
+  area.focus();
+  area.select();
+  let copiado = false;
+  try {
+    copiado = document.execCommand('copy');
+  } catch {
+  }
+  if (copiado) {
+    area.remove();
+    document.getElementById('copiar').focus();
+    situacao.textContent = 'Resultado copiado. Cole no chat.';
+  } else {
+    situacao.textContent = 'Não foi possível copiar automaticamente. O resultado está selecionado no campo Resultado para copiar. Pressione Ctrl+C e cole no chat.';
+  }
+}
+
+document.getElementById('copiar').addEventListener('click', async () => {
+  if (copiando) return;
+  copiando = true;
+  try {
+    await copiarResultado();
+  } finally {
+    copiando = false;
+  }
+});
+</script>
+</body>
+</html>

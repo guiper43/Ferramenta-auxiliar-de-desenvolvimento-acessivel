@@ -1,3 +1,5 @@
+> Organização em 6 de dezembro de 2026: os protótipos de visualizador e JDI da fase 0 foram removidos da árvore atual, pois foram substituídos pelo aplicativo em src/. Os caminhos e comandos de prototipos/ abaixo são registros históricos; consulte o commit b685870 para recuperar esses arquivos. Não são instruções executáveis no checkout atual.
+
 # Plano de implementação inicial
 
 ## Ajustes acordados após a fase 6
@@ -325,6 +327,57 @@ Branch: `feature/visualizador-de-codigo`
 4. F9 para marcar ou remover breakpoint com anúncio, mantendo os breakpoints no ViewModel mesmo sem sessão de debug.
 5. Indicação de breakpoint e de linha pausada com símbolo e texto na margem, nunca apenas por cor.
 
+### Resultados da fase 3
+
+Implementada na branch `feature/visualizador-de-codigo`, criada a partir de `main`, em 3 de dezembro de 2026.
+
+| Entrega | Especificação | Evidência |
+| --- | --- | --- |
+| Aba Código, Ctrl+5, com o `TextBox` somente leitura validado na fase 0 e margem de números de linha desenhada fora da árvore de acessibilidade | Seção 6 | `PainelDeCodigo` e `MargemDeLinhas`. Verificado pela UI Automation. |
+| Ctrl+P busca arquivos do repositório selecionado por nome ou caminho relativo | Seção 6 | `BuscaDeArquivos` e `ArquivosDeCodigo`, com testes. A lista vem de `git ls-files`, sem `.git` e `node_modules` em qualquer nível e sem `target` e `build`, exceto dentro de uma raiz de fontes `src/<conjunto>/<java, kotlin, groovy, scala ou resources>`, para não esconder pacotes Java chamados `build`. A ordem é caminho igual, nome igual, nome que começa pelo termo, nome que contém o termo e caminho que contém o termo. O diálogo mostra até 200 resultados e informa quantos existem. |
+| Leitura do arquivo | Seção 6 | `LeitorDeCodigoNoDisco`: UTF-8 com ou sem BOM, UTF-16 com BOM e Latin-1 quando o arquivo não é UTF-8. Recusa arquivo binário e acima de 4 MiB, e recusa caminho fora do repositório, inclusive por link simbólico ou junção. |
+| Ctrl+G vai para a linha e Ctrl+L anuncia linha, coluna, breakpoint, pausa e caminho | Seção 6 | `TextoDeCodigo` calcula linha e coluna pelo conteúdo, com as mesmas quebras de linha do `TextBox`, sem depender do layout da aba. |
+| F9 marca ou remove o breakpoint com anúncio | Seção 6 | `PontosDeParada`, por repositório e arquivo, mantidos durante a sessão do aplicativo, sem sessão de debug. |
+| Breakpoint e linha pausada indicados na margem pelos símbolos `●` e `►`, sem depender de cor | Seção 6 | `MargemDeLinhas`. A linha pausada é recebida por `CodigoViewModel.IndicarPausa`, acionado pela fase 5. |
+
+**Verificação pela UI Automation**, com uma cópia do aplicativo e este repositório cadastrado:
+
+- Ctrl+P abriu `Buscar arquivo em ferramenta` com o foco no filtro. O filtro `CodigoTests` mostrou `1 de 107 arquivos.`, Seta para baixo levou ao item e Enter abriu o arquivo com o foco no editor `Código: CodigoTests.cs` e o status `CodigoTests.cs aberto, 198 linhas.`.
+- O `TextPattern` leu a linha do cursor. Ctrl+G com 20 levou à linha 20. Ctrl+L anunciou `Linha 20, coluna 1, sem breakpoint.` e o caminho; F9 anunciou `Breakpoint marcado na linha 20.`, e Ctrl+L passou a informar `com breakpoint`.
+- Ctrl+2 e depois Ctrl+5 devolveram o foco ao editor na mesma posição. Uma linha fora do intervalo no Ctrl+G mostrou o aviso, e Escape devolveu o foco ao editor.
+- A árvore do painel tem só o editor e as barras de rolagem: a margem não aparece. Tab sai do editor para Último status e Ctrl+1 volta ao repositório.
+
+**Revisão independente do Codex.** A primeira rodada apontou quatro achados de gravidade média, todos corrigidos com testes:
+
+- Um link simbólico ou uma junção listados pelo Git podiam exibir arquivo fora do repositório. A abertura resolve o destino final de cada parte do caminho.
+- Trocar de repositório enquanto o Git listava os arquivos podia abrir o arquivo do repositório anterior. A busca é descartada com anúncio quando a seleção muda.
+- A exceção por pasta `src` deixava passar saídas de build de módulos agrupados sob `src`. A exceção passou a exigir uma raiz de fontes reconhecida.
+- Com mais de 200 resultados, o caminho relativo digitado por inteiro podia ficar de fora. O caminho exato passou a ser o primeiro.
+
+Na conferência, o Codex apontou mais três pontos. Dois foram corrigidos: a busca também é descartada quando Localizar repositório troca a pasta do mesmo cadastro durante a listagem, e o Ctrl+G descarta o salto quando outro arquivo termina de abrir enquanto o diálogo está aberto. O terceiro ficou como limite conhecido, abaixo.
+
+**Escuta com NVDA.** Realizada pelo usuário em 3 de dezembro de 2026, com o roteiro interativo. Todos os passos funcionaram:
+
+| Passo | Resultado |
+| --- | --- |
+| 1. Abrir arquivo com Ctrl+P | Funcionou como esperado. |
+| 2. Leitura por linha e caractere | Funcionou com setas, Ctrl+setas laterais, Home e End, sem leitura de números de linha. |
+| 3. Ir para linha com Ctrl+G | Funcionou e recusou linhas fora do intervalo. |
+| 4. Localização com Ctrl+L | Funcionou. |
+| 5. Breakpoint com F9 | Funcionou. |
+| 6. Troca de aba e retorno com Ctrl+5 | Funcionou, com a posição preservada. |
+| 7. Tab, Shift+Tab e Ctrl+1 | Funcionou. |
+| 8. Último status | Funcionou. |
+
+A indicação da linha pausada e o retorno ao ponto de parada serão ouvidos na fase 5.
+
+**Limites conhecidos:**
+
+- Breakpoints não são gravados em disco e se perdem ao fechar o aplicativo. Não acompanham edições do arquivo feitas fora do aplicativo.
+- A busca relê a lista do Git a cada Ctrl+P. Em repositórios muito grandes pode haver espera antes do diálogo abrir.
+- Os links são verificados antes da leitura, e o arquivo é aberto de novo pelo nome. Trocar uma pasta do checkout por uma junção nesse intervalo de milissegundos ainda permitiria ler um arquivo externo. Como o aplicativo roda localmente com a conta do próprio usuário, isso não dá acesso a nada que ele já não tenha.
+- O projeto App não tem testes automatizados. Os fluxos do `CodigoViewModel`, incluindo os descartes por seleção ou arquivo trocados, são cobertos pela UI Automation e pela revisão, não por testes de unidade.
+
 ## Fase 4: processo auxiliar Java
 
 Branch: `feature/depurador-java`
@@ -334,6 +387,79 @@ Branch: `feature/depurador-java`
 3. Breakpoints pendentes com `ClassPrepareRequest.addSourceNameFilter`. Use o nome do arquivo no filtro e confirme o caminho do fonte para distinguir arquivos homônimos. Considere as classes internas e as demais classes declaradas no mesmo arquivo.
 4. Variáveis de objetos expandidas sob demanda por identificador de objeto, sem enviar a árvore inteira.
 5. Testes JUnit com uma aplicação Java de exemplo iniciada em modo debug.
+
+### Resultados da fase 4
+
+Implementada na branch `feature/depurador-java`, criada a partir de `feature/visualizador-de-codigo`, em 3 de dezembro de 2026. O Maven 3.9.16 foi instalado em `%LOCALAPPDATA%\Programs\apache-maven-3.9.16`, depois de conferir o SHA-512 publicado pela Apache. O projeto traz o Maven Wrapper com o SHA-256 da mesma distribuição, então outra máquina compila com `src\depurador-java\mvnw.cmd -B clean package`, que baixa e confere o Maven na primeira execução. O resultado é `target\depurador-java.jar`, com o Gson embutido, executado com `java -jar` usando um JDK 21.
+
+**Protocolo.** Uma mensagem JSON por linha, em UTF-8. Todo comando pode trazer `id`, devolvido na resposta direta e no erro correspondente.
+
+| Comando | Campos | Resposta |
+| --- | --- | --- |
+| `conectar` | `host`, `porta` | `conectado` com `jvm`. Só aceita `localhost` ou endereço literal de loopback, sem consulta de DNS para outros nomes. |
+| `definirBreakpoint` | `arquivo`, `linha` | `breakpointPendente`, `breakpointAtivo` com `classe` e `metodo`, ou `breakpointIndisponivel` com `motivo`. Aceito antes de conectar. |
+| `removerBreakpoint` | `arquivo`, `linha` | `breakpointRemovido`. |
+| `continuar`, `passarPor`, `entrar`, `sair` | | `retomado` com `motivo`, seguido de `parado` nos passos. |
+| `pausar` | | `parado` com motivo `pausa`, na thread `main`, na primeira thread com código fora da plataforma ou, sem ela, na primeira thread com quadros. Se nenhuma puder ser apresentada, a aplicação é retomada e o `erro` traz o `id`. |
+| `obterPilha` | | `pilha` com `quadros`: `indice`, `classe`, `metodo`, `arquivo`, `linha`. |
+| `obterVariaveis` | `quadro` | `variaveis` com `nome`, `tipo`, `valor` e `objetoId` quando expansível, e `informacaoLocalAusente`. |
+| `expandirObjeto` | `objetoId` | `objeto` com `campos`; vetores trazem `tamanho` e até 100 elementos. |
+| `desconectar` | | `desconectado`, e o processo termina. A aplicação depurada continua em execução. |
+
+Eventos espontâneos: `parado`, com `motivo` (`breakpoint`, `passo` ou `pausa`), `thread` e `local` com `classe`, `metodo`, `arquivo` e `linha`; `desconectado` quando a aplicação termina; e `erro`, com `comando`, `id` e `mensagem`. O `arquivo` do `local` é o caminho do fonte informado pela JVM, como `br/exemplo/Tardia.java`. A fase 5 o resolve dentro do repositório.
+
+**Decisões:**
+
+- O breakpoint é identificado pelo caminho relativo do arquivo no repositório. A observação usa o nome do arquivo com `addSourceNameFilter`, e cada classe preparada só é aceita quando seu caminho de fonte termina o caminho do breakpoint. Isso separa arquivos homônimos e cobre classes internas, anônimas e as demais classes do mesmo arquivo.
+- Uma linha é indisponível quando está dentro do intervalo de um método carregado e não tem código. O breakpoint continua observado: se uma classe anônima ou local carregada depois tiver código na linha, ele passa a ativo.
+- Breakpoints e passos suspendem só a thread do evento, para não travar outros atendimentos de uma aplicação Spring Boot. Uma segunda thread que chega a um breakpoint durante a pausa fica suspensa em fila e é apresentada depois do `continuar`.
+- Os passos ignoram classes `java.*`, `javax.*`, `jdk.*`, `sun.*` e `com.sun.*`.
+- Cada passo pertence à thread que o iniciou. Se outra thread estiver em fila ou parar em breakpoint antes do fim do passo, ela é apresentada com `passoInterrompido` trazendo o nome da thread do passo, cuja requisição é cancelada; um evento de passo que chegue depois do cancelamento é ignorado e a thread segue em execução.
+- Os identificadores de objetos valem apenas na pausa em que foram exibidos. Depois de continuar, expandir um objeto antigo responde que a aplicação não está pausada.
+- Textos são resumidos em 200 caracteres. Tipos numéricos embrulhados mostram o valor e enums mostram o nome da constante, sem invocar métodos na JVM depurada.
+
+**Revisão independente do Codex.** Cinco achados:
+
+- Alto: um passo podia apresentar a parada de outra thread como se fosse o resultado do passo, e a requisição do passo continuava armada. Corrigido como descrito nas decisões, com teste de duas threads. A repetição da suíte revelou a corrida residual de um evento de passo já gerado antes do cancelamento, também corrigida; dez execuções seguidas passaram.
+- Médio: respostas diretas não devolviam o `id`. Corrigido em todos os comandos, com teste.
+- Médio: uma desconexão concorrente podia deixar o processo esperando a entrada. `desconectar` agora sempre responde `desconectado` e encerra o laço, mesmo se a JVM já tiver fechado a conexão.
+- Alto, tratado na fase 5: dois módulos com o mesmo caminho de pacote, como `a/src/main/java/br/Util.java` e `b/src/main/java/br/Util.java`, não são distinguíveis dentro da JVM, que identifica a classe pelo pacote. Quem sabe que o caminho é compartilhado é o aplicativo, que tem a lista de arquivos do repositório. Na fase 5, F9 avisa quando o caminho do pacote existe em mais de um módulo, e a resolução da parada informa a ambiguidade.
+- Médio, tratado na fase 5: linhas de `package`, `import`, comentário ou em branco fora de métodos ficariam pendentes para sempre, porque o auxiliar não tem o fonte. O aplicativo tem, e na fase 5 recusa o F9 nessas linhas.
+
+**Segunda rodada do Codex.** Três achados sobre as correções, todos corrigidos:
+
+- O passo era reconhecido pela thread, então um evento de passo antigo da mesma thread podia ser tomado pelo passo novo. Agora o evento só vale quando sua requisição é a `StepRequest` do passo ativo.
+- Uma falha ao ler o quadro da thread durante `pausar` deixava a JVM suspensa sem resposta. A pausa agora é desfeita e o `erro` traz o `id`; o mesmo vale para paradas em fila cuja thread não pode mais ser lida.
+- Uma parada em fila de um breakpoint removido ainda era apresentada depois do `continuar`. Ela agora é descartada e a thread retomada, com teste.
+
+A repetição da suíte mostrou que `pausar` podia falhar com uma thread ainda iniciando. A escolha da thread agora ignora as que não podem ser lidas e, se a `main` ainda não roda código da aplicação, usa a primeira thread com quadros.
+
+**Terceira rodada do Codex.** Dois achados, corrigidos:
+
+- Alto: o leitor de eventos podia já ter retirado da fila da JDI a parada de um breakpoint quando `removerBreakpoint` e `continuar` chegavam antes dele. A parada seria anunciada depois da remoção. Agora o evento só vira pausa se a requisição ainda estiver registrada; caso contrário, o conjunto de eventos é retomado. A corrida depende da ordem de bloqueio entre threads e não tem teste determinístico; a verificação na fila interna continua coberta pelo teste anterior.
+- Médio: um campo numérico como `1e2147483648` lançava `NumberFormatException` fora do tratamento e encerrava o auxiliar. Os números agora são convertidos com faixa e integralidade exatas, e qualquer falha vira `erro` com o `id`, com teste de expoente, valor acima de `int` e número fracionário.
+
+**Quarta rodada do Codex.** As duas correções anteriores foram confirmadas. Novo achado alto, corrigido: o conector `dt_socket` da JDI aplica o prazo de 5 segundos só à conexão TCP. Uma porta local que aceitasse o socket sem responder ao handshake JDWP travaria o auxiliar, inclusive para `desconectar`. A conexão agora usa uma `Connection` própria da SPI pública da JDI, com o mesmo prazo no handshake, na criação da JVM virtual e na leitura do nome e da versão. Ao expirar, o socket é fechado e o `erro` traz o `id`. Depois de conectada, a leitura deixa de ter prazo. Um teste existente fica 6 segundos ocioso antes da parada para provar que a sessão continua viva.
+
+**Quinta rodada do Codex.** Dois achados altos sobre a correção anterior, corrigidos:
+
+- O prazo por leitura do socket era renovado a cada fragmento recebido, e a liberação acontecia antes de registrar os breakpoints pendentes. Agora um único prazo, contado desde o início do `conectar`, fecha o socket ao expirar, a menos que a conexão já tenha sido confirmada como pronta. A confirmação acontece só depois de registrar os breakpoints pendentes. Se a falha ocorrer nesse registro, a sessão é encerrada com `desconectado` e o `erro` traz o `id`; o aplicativo inicia um novo auxiliar para tentar de novo. Esse caminho não tem teste próprio, porque exigiria um servidor JDWP falso que respondesse às primeiras consultas; ele usa o mesmo fechamento por prazo coberto pelos testes.
+- Um tamanho de pacote enviado pela porta era usado para alocar memória sem limite. Pacotes acima de 64 MiB fecham a conexão como falha de protocolo.
+
+**Sexta rodada do Codex.** Dois achados médios, corrigidos:
+
+- O fechamento agendado podia chegar depois de `confirmarPronta`, que então aceitava uma conexão já fora do prazo. A confirmação agora compara o instante atual com o limite absoluto e recusa a conexão vencida.
+- O resumo de um texto pedia à JVM o conteúdo inteiro antes de cortar em 200 caracteres. Um texto acima do limite de 64 MiB derrubaria a sessão. Agora, nas JVMs 9 ou mais novas, o resumo lê só os primeiros 200 caracteres do vetor interno da `String` (`value` em `byte[]` com `coder`). Outras estruturas usam a leitura completa, então JVMs 8 ou mais antigas continuam sujeitas ao limite.
+
+**Sétima rodada do Codex.** Dois achados médios sobre a leitura parcial, corrigidos: o decodificador UTF-16 juntava um substituto isolado ao caractere seguinte, e o ramo de `char[]` ignorava `offset` e `count` das JVMs antigas. Cada par de bytes agora vira uma unidade `char` na ordem nativa, a reticência depende do tamanho real do texto, e o ramo de `char[]` foi removido em favor da leitura completa. O teste cobre um substituto isolado seguido de texto e um emoji atravessando o limite de 200 caracteres.
+
+**Oitava rodada do Codex.** Um achado médio, corrigido: na saída em UTF-8, o substituto isolado e o emoji cortado no limite viravam `?`, indistinguível de um ponto de interrogação real. O corte agora recua um caractere para não partir um par, e um substituto genuinamente isolado aparece como o texto `D83D`. O cliente de teste passa cada linha pela mesma codificação UTF-8 da saída real.
+
+**Nona rodada do Codex.** Dois achados médios, corrigidos: valores `char`, inclusive elementos de `char[]`, ainda saíam como `?` quando eram substitutos, e o corte descartava um substituto isolado na posição 200. Os `char` agora usam a mesma marcação `XXXX`, e o resumo lê 201 unidades para recuar só quando a posição 200 inicia um par completo. O teste cobre um `char[]` com um par e uma interrogação literal e um substituto isolado na posição 200.
+
+**Décima rodada do Codex.** As correções da nona rodada foram confirmadas. Um achado médio foi aceito como limite conhecido: um substituto isolado e o texto literal `D83D` produzem o mesmo resumo. A correção completa exigiria escapar toda barra invertida, e caminhos do Windows e expressões regulares passariam a ser lidos pelo NVDA com barras duplicadas. O resumo é uma prévia legível, não uma cópia exata do valor, e a ambiguidade só aparece com texto malformado ao lado de um escape literal idêntico.
+
+**Testes.** 16 testes JUnit compilam uma aplicação de exemplo com `-g` e a iniciam com JDWP em porta aleatória de `127.0.0.1`: recusa fora do loopback, porta sem JVM, comando inválido, parada com pilha, variáveis, objeto, enum, passo e remoção, continuação com descarte dos objetos, desconexão com a aplicação viva, breakpoint pendente que ativa ao carregar a classe, vetor expandido, linha indisponível, arquivos homônimos, entrar e sair, pausa, compilação sem variáveis locais, encerramento da aplicação, `id` nas respostas diretas, passo interrompido por outra thread , parada em fila descartada depois de remover o breakpoint, número fora da faixa, texto de 70 milhões de caracteres e texto em UTF-16 resumidos, e quatro servidores falsos: um que não responde, um que responde só ao handshake, um que envia o handshake em fragmentos além do prazo e um que anuncia pacote acima do limite. Cada falha tem de chegar dentro do prazo, com o `id`. A suíte passou em 15 execuções seguidas antes da terceira rodada e em mais 10 depois de cada rodada seguinte e também pelo wrapper, sem avisos do compilador.
 
 ## Fase 5: integração da depuração na interface
 
@@ -347,6 +473,58 @@ Branch: `feature/sessao-de-debug`
 
 Critério de saída: o roteiro de debug acessível dos critérios de aceite, do início ao fim, com teclado e NVDA.
 
+### Resultados da fase 5
+
+Implementada na branch `feature/sessao-de-debug`, criada a partir de `feature/depurador-java`, em 3 de dezembro de 2026.
+
+**Entrega:**
+
+- `DepuradorJavaPorProcesso` inicia `java -jar depurador\depurador-java.jar` com o `java.exe` de `JAVA_HOME`, ou o `java` do `PATH`. Cada resposta é associada ao comando pelo `id`, com prazo de 30 segundos. Os eventos chegam na thread da interface antes da resposta correspondente. Se o processo terminar, os comandos pendentes falham e a sessão é encerrada com as últimas linhas do erro padrão. Sem Java instalado, a mensagem pede um JDK 21 e a variável `JAVA_HOME`.
+- O projeto de infraestrutura compila o auxiliar Java com o Maven Wrapper quando os fontes mudam e copia o JAR para `depurador\` na saída e na publicação.
+- `SessaoDeDepuracao` controla os estados desconectada, conectando, em execução e pausada. Ao conectar, envia os breakpoints do repositório e resume quantos ficaram ativos, pendentes ou indisponíveis. Ao continuar ou avançar, a pausa é retirada antes de enviar o comando, para que uma nova parada que chegue durante o comando não seja apagada.
+- F9 recusa linhas fora de `src/main/java` ou `src/test/java`, em branco, de comentário, `package` e `import`. Avisa quando o caminho do pacote existe em mais de um módulo. Conectado, informa se o breakpoint ficou ativo no método, pendente até a classe ser carregada ou indisponível. Ctrl+L inclui o estado do breakpoint e se a execução está pausada na linha.
+- A aba Debug tem o campo Porta, os botões Conectar, Desconectar, Continuar, Pausar, Passar por cima, Entrar no método, Sair do método e Ir ao ponto de parada, o campo Situação do debug, a lista Pilha de chamadas e a árvore Variáveis. A porta é salva no repositório.
+- Atalhos globais: F5 conecta ou continua, Shift+F5 desconecta, F6 pausa, F10 passa por cima, F11 entra, Shift+F11 sai e Ctrl+J vai ao ponto de parada. Um atalho fora do estado certo explica o motivo em vez de ficar em silêncio.
+- Ao parar, o aplicativo abre o arquivo na aba Código com o foco na linha e anuncia o motivo, o arquivo, a linha, o método e a thread. Quando o local não é resolvido, explica se o código é da plataforma Java, se o arquivo não está no repositório ou se existe em mais de um módulo.
+- Enter em um quadro da pilha abre o arquivo na linha do quadro. A seleção de um quadro carrega as variáveis dele. Objetos e vetores expandem sob demanda com a seta para a direita. Ao continuar, a pilha e as variáveis são limpas.
+
+**Revisão independente do Codex.** Quatro achados, corrigidos:
+
+- Alto: a sessão passava a em execução antes de terminar de enviar os breakpoints salvos. Um F9 nesse intervalo podia remover um ponto que o laço de envio ainda ia definir. Agora a sessão continua em conectando até a lista enviada ao auxiliar coincidir com a lista atual, repetindo remoções e definições até estabilizar. F9 nesse intervalo só altera a lista local, que é reconciliada em seguida.
+- Alto: se continuar ou avançar falhasse, a interface ficava em execução com a JVM ainda pausada. Agora a pausa anterior é restaurada e reanunciada, a menos que outra parada tenha chegado. Um comando sem resposta em 30 segundos encerra o processo auxiliar, o que fecha a conexão, retoma a JVM e encerra a sessão.
+- Médio: a leitura do arquivo ao parar podia terminar depois de continuar ou desconectar e ainda trocar o arquivo, mover o foco e anunciar a parada antiga. A abertura agora confere a geração da pausa antes de exibir o código, e nada é anunciado ou consultado se a pausa mudou.
+- Médio: fechar a janela não encerrava o processo auxiliar com prazo. O fechamento agora aguarda o descarte da sessão, que fecha a entrada do auxiliar e o termina à força depois de 3 segundos.
+
+**Segunda rodada do Codex.** Quatro achados sobre as correções, corrigidos:
+
+- Alto: fechar sem sessão chamava `Close` dentro do próprio `Closing`. O fechamento agora cancela os pedidos repetidos durante o descarte e fecha pelo `Dispatcher` depois do retorno.
+- Alto: a sincronização ainda podia definir um ponto removido depois do cálculo do lote. Cada ponto é conferido na lista local logo antes do envio, e o teste exige que o ponto removido nunca seja definido.
+- Médio: um prazo esgotado era tratado como recusa e restaurava a pausa. O contrato expõe `Ativo`, e a perda do auxiliar encerra a sessão em vez de restaurar a pausa.
+- Médio: o foco e o cursor agendados no `Dispatcher` ainda podiam aplicar uma pausa antiga. A posição solicitada carrega a validação da geração até esses callbacks.
+
+**Terceira rodada do Codex.** As quatro correções anteriores foram confirmadas. Dois achados novos, corrigidos:
+
+- Alto: uma conexão podia começar enquanto o aplicativo fechava, e o processo auxiliar novo escaparia do descarte com prazo. A sessão agora marca o fechamento antes do primeiro `await` e recusa conectar, inclusive quando a listagem do Git termina depois do pedido de fechamento.
+- Médio: ao trocar de quadro, a árvore de variáveis mantinha os valores do quadro anterior até a nova consulta, e uma falha deixava esses valores sob a nova seleção. A árvore agora é limpa assim que a seleção muda.
+
+**Quarta rodada do Codex.** As duas correções anteriores foram confirmadas em parte. Dois achados, corrigidos:
+
+- Alto: uma conexão já em andamento podia enviar os breakpoints ao auxiliar depois de o fechamento ter encerrado a entrada dele, e a exceção do fluxo fechado escaparia. A sessão confere o fechamento depois da resposta da conexão, e o envio trata fluxo fechado como auxiliar encerrado. O semáforo de escrita deixa de ser descartado, para que um envio tardio não falhe fora do tratamento.
+- Médio: a falha de uma consulta de variáveis ou de pilha obsoleta ainda era anunciada. O anúncio agora só acontece se a pausa e o quadro ainda forem os atuais.
+
+**Quinta rodada do Codex.** As duas correções anteriores foram confirmadas. Dois achados, corrigidos:
+
+- Alto: uma falha ao gravar a porta de debug escapava do comando Conectar e podia derrubar o aplicativo. A falha agora é anunciada e a conexão não é tentada. Esse caminho não tem teste automatizado, porque o projeto não tem testes dos view models.
+- Médio: se a aplicação depurada encerrasse a conexão logo depois de conectar, o aplicativo ainda anunciava a conexão como bem-sucedida. A sessão confere se o auxiliar ainda é o dela antes de devolver o resultado, com teste.
+
+**Sexta rodada do Codex.** As duas correções anteriores foram confirmadas. Um achado médio, corrigido: com o arquivo aberto na aba Código, recompilar depois de editar e conectar de novo fazia a parada usar o texto antigo em memória, e o cursor podia cair em outra instrução. A navegação da depuração agora relê o arquivo no disco e só troca o texto exibido quando ele mudou. O F9 continua validando a linha pelo texto exibido, que é atualizado na primeira parada nesse arquivo ou ao reabri-lo com Ctrl+P.
+
+**Testes automatizados.** 147 testes da aplicação, entre eles a resolução do fonte, as regras de breakpoint e a sessão com um depurador simulado: estados, breakpoints antes e depois de conectar, remoção durante o envio inicial, paradas resolvidas, ausentes, ambíguas e da plataforma, nova parada durante o comando de retomada, falha ao retomar e encerramento pela aplicação e pelo fechamento. 50 testes de infraestrutura, com 3 de ponta a ponta usando o JAR real e uma aplicação Java com JDWP em porta aleatória: parada, pilha, variáveis, expansão de vetor, passo, pausa e desconexão com a aplicação viva.
+
+**Roteiro com UI Automation.** Um script envia as teclas ao aplicativo compilado, ligado a uma aplicação Java com JDWP na porta 5077, e lê o foco e o último status pela UI Automation. Os 27 passos passaram: F10 desconectado explica que não há sessão, F5 conecta, F9 recusa a linha de `import`, a parada no breakpoint coloca o foco na linha, Ctrl+L, os botões habilitados em cada estado, foco no item da pilha, variáveis do quadro `main`, expansão de `historico`, Enter no quadro, Ctrl+J, F10, Shift+F11, F11, remoção do breakpoint, F5 continuar, F6 pausar em `Thread.sleep`, Shift+F5 com a aplicação ainda em execução e o fechamento da janela conectada, sem deixar o processo auxiliar vivo. O script revelou e levou à correção do foco que ficava na lista e na árvore em vez do item, de anúncios repetidos na ordem errada, da corrida entre a resposta do passo e a nova parada e do texto da pausa em código da plataforma.
+
+**Escuta com NVDA.** Realizada pelo usuário em 3 de dezembro de 2026 com o roteiro interativo, sobre uma cópia da publicação da fase 5 ligada a uma aplicação Java de pedidos com JDWP na porta 5005. Os 14 passos funcionaram: a aba Debug desconectada, a conexão com F5, a marcação do breakpoint, a parada ao disparar a requisição, a pilha de chamadas, as variáveis do quadro, a troca de quadro, Enter no quadro com Ctrl+J, entrar e passar por cima, sair do método com a inspeção do pedido, a remoção do breakpoint seguida de continuar, o atalho fora do estado, a pausa e a desconexão. Isso atende ao critério de saída da fase.
+
 ## Fase 6: distribuição
 
 Branch: `feature/distribuicao-portatil`
@@ -355,6 +533,53 @@ Branch: `feature/distribuicao-portatil`
 2. Atualização que preserva a pasta `dados`.
 3. Execução completa dos critérios de aceite em uma máquina limpa.
 
+### Resultados da fase 6
+
+Itens 1 e 2 implementados na branch `feature/distribuicao-portatil`, criada a partir de `feature/sessao-de-debug`, em 4 de dezembro de 2026. Decisões do usuário: a atualização é feita por um script incluído no pacote; entre o script de sincronização instalado e o do pacote, fica o mais novo; o JDK continua vindo de `JAVA_HOME` ou do `PATH`, sem configuração própria.
+
+**Entrega:**
+
+- `distribuicao\publicar.ps1` executa o `dotnet publish` self-contained `win-x64` em `artefatos\AuxiliarDesenvolvimento-<versão>`, confere o executável, o JAR do depurador e o script de sincronização, inclui `atualizar.cmd`, `atualizar.ps1` e `LEIA-ME.txt`, grava `versao.txt` e `manifesto.txt` com a lista de arquivos e gera o zip. A versão vem de `git describe --always --dirty` ou de `-Versao`. Uma pasta de saída que já exista é recusada sem alteração, porque pode estar em uso como instalação, e o zip é montado em `.zip.tmp` antes de substituir o anterior.
+- `atualizar.cmd` chama o `atualizar.ps1` com `-ExecutionPolicy Bypass` e, aberto com duplo clique, pede a pasta em uso e espera uma tecla antes de fechar. O `atualizar.ps1` roda da pasta extraída e atualiza a pasta em uso no lugar. Antes de qualquer escrita, ele:
+  - resolve os caminhos curtos 8.3 com `GetLongPathName` e recusa pastas iguais ou uma dentro da outra;
+  - recusa a pasta sem o executável e recusa a atualização se o executável ou o JAR do depurador estiverem abertos, testando a abertura exclusiva, o que independe da grafia do caminho;
+  - obtém um bloqueio exclusivo em `.atualizacao.lock`, apagado ao fechar, contra duas atualizações simultâneas;
+  - valida os manifestos: recusa caminhos absolutos, componentes vazios ou terminados em ponto ou espaço, que o Windows normaliza, e entradas em `dados`, e trata `/` e `\` como iguais. O manifesto novo precisa listar o executável, o JAR e o script, e coincidir exatamente com os arquivos do pacote;
+  - recusa junções, links simbólicos e conflitos entre arquivo e pasta nos caminhos que vai gravar ou remover. Arquivos do OneDrive, que também têm o atributo de ponto de nova análise, são aceitos;
+  - no modo de linguagem restrito, explica em português que não pode continuar.
+- A atualização copia os arquivos do pacote, remove apenas os listados no manifesto anterior que saíram do novo, grava o manifesto novo por último e nunca toca em `dados`. Sem manifesto anterior, nada é removido. Uma falha no meio informa o motivo, e repetir a atualização conclui o trabalho.
+- O script de sincronização do pacote só substitui o instalado quando é estritamente mais novo pelo `$generatorVersion`, lido pelo prefixo numérico para aceitar sufixos como `4.0.3+local`. A troca usa `File.Replace` com o instalado em `scripts\build-copilot-context.anterior.ps1` e restaura o original se o principal sumir numa falha. Quando o instalado é igual com outro conteúdo, mais novo ou não comparável, ele é mantido, e o do pacote vai para `scripts\build-copilot-context.pacote.ps1`. A mensagem final informa a versão anterior e a nova do aplicativo, as contagens e o destino do script.
+- `LEIA-ME.txt` traz os requisitos, a primeira instalação, a atualização passo a passo e o que fazer quando a política do computador bloquear o atualizador. O README explica a publicação.
+
+**Revisão independente do Codex.** Sete rodadas com `/codex:adversarial-review --scope working-tree`, pelo script do plugin `codex@openai-codex` 1.0.6.
+
+- Primeira rodada, seis achados, corrigidos: a republicação apagava uma saída com `dados`; junções podiam desviar cópias e exclusões; repetir depois de uma troca interrompida podia destruir o backup do script; uma pasta no lugar de um arquivo gerava falso sucesso; a detecção do depurador por linha de comando falhava com caminhos 8.3; uma versão `4.0.3+local` não era comparável e o script do usuário era trocado.
+- Segunda rodada, seis achados, corrigidos: um manifesto sem o executável o apagava; `dados.\` passava pela validação; a republicação ainda apagava instalações sem `dados`, e agora qualquer saída existente é recusada; uma falha parcial do `ReplaceFile` podia destruir o backup, e os nomes `.anterior` e `.pacote` foram separados; a resolução do caminho longo enumerava ancestrais e quebrava na raiz da unidade; uma versão fora do intervalo do `System.Version` interrompia a atualização no meio.
+- Terceira rodada, cinco achados. Quatro corrigidos: o manifesto precisa coincidir com os arquivos do pacote; bloqueio contra atualizações simultâneas; normalização das barras; mensagem própria para o modo de linguagem restrito. O quinto ficou como limite conhecido: se o `ReplaceFile` falhar no meio e a cópia de restauração também falhar, a reexecução instala o script do pacote. A cópia local continua em `.anterior.ps1` e pode ser reinstalada pelo aplicativo. O Codex concordou na rodada seguinte.
+- Quarta rodada, dois achados médios, corrigidos: arquivos do OneDrive eram recusados como junções, e a checagem passou a usar `LinkType`; a orientação de cópia manual no modo restrito passou a preservar também a pasta `scripts`.
+- Quinta rodada, um achado médio, corrigido: a mensagem do modo restrito sugeria Instalar nova versão do script, que também falha sob essa política.
+- Sexta rodada, um achado médio, corrigido: o LEIA-ME não orientava quem tem o atualizador bloqueado por uma política de assinatura.
+- Sétima rodada: a correção foi confirmada. Um achado médio foi recusado. Sob uma GPO `AllSigned`, um script de sincronização do pacote sem assinatura bloquearia a sincronização. Isso vale para o script embutido hoje, com ou sem o atualizador, e já está em Política de execução nos pontos em aberto. A solução é assinar os scripts na publicação, se a política for confirmada, e não verificar assinaturas no atualizador.
+
+**Testes automatizados.** 147 testes da aplicação e 81 de infraestrutura, sendo 31 da atualização, que executam o `atualizar.ps1` real no Windows PowerShell 5.1 sobre pastas temporárias com espaços e acentos: preservação de `dados` e de arquivos fora do manifesto, remoção de obsoletos, ausência de manifesto anterior, as decisões sobre o script de sincronização, recusas por pasta sem executável, sobreposição, entradas inválidas, arquivos obrigatórios ausentes ou fora do manifesto, junção, pasta no lugar de arquivo, executável ou JAR abertos, processo vivo, atualização simultânea e modo restrito.
+
+**Verificação manual.** `publicar.ps1 -Versao teste-fase6` gerou a pasta com 413 arquivos e um zip de 64 MB. Uma cópia da publicação usada nas fases anteriores, sem manifesto e com `dados`, foi atualizada pelo `atualizar.cmd` várias vezes: `dados\repositorios.json` ficou idêntico byte a byte, o aplicativo abriu depois e a atualização levou 3 segundos. Com o aplicativo aberto e com um `java -jar` real segurando o JAR, a atualização foi recusada sem alterar nada. O destino informado com o nome curto `GUILHE~1.MAN` foi resolvido para o caminho longo. O `publicar.ps1` recusou a pasta de saída existente.
+
+**Pendente:**
+
+- Escuta com NVDA do `atualizar.cmd` por duplo clique: o pedido da pasta, a mensagem de sucesso, uma mensagem de erro e a pausa final.
+- Item 3: critérios de aceite completos em uma máquina limpa, a partir do zip.
+- Comportamento do aplicativo sob `ConstrainedLanguage` ou `AllSigned` por GPO, que afeta a sincronização e a validação de Instalar nova versão do script. Isso já existia antes desta fase.
+
+## Ajustes para a versão inicial após a fase 6
+
+Branch `feature/ajustes-versao-inicial`, criada a partir de `feature/distribuicao-portatil`. O planejamento, as decisões D1 a D7 e o registro completo de cada incremento, com escopo, validações e rodadas de revisão, estão no [plano dos ajustes pós-fase 6](plano-ajustes-pos-fase6.md). Resumo em 5 de dezembro de 2026:
+
+- **Incremento 1, Build com seleção da ferramenta.** Commit `44804f5`. Caixa Ferramenta de build como primeiro controle, botões com o comando real em inglês e ajuda em português, Cancelar build visível só durante o build e anúncio de início no clique. Build sem avisos e testes aprovados, exceto a falha ambiental conhecida de `GitCliTests`. Codex sem achados procedentes na última rodada. UI Automation e escuta com NVDA pendentes; roteiro em `docs/roteiros/incremento1-build.html`.
+- **Incremento 2, Navegação por repositório.** Lista de repositórios como entrada, ambiente do repositório aberto com abas nativas, Fechar repositório com Ctrl+Shift+W e confirmação do que será cancelado. Fechamento cancela e aguarda build, sincronização, listagem de classes e depuração, com prazo único de 30 segundos. Build sem avisos, 168 testes de aplicação aprovados e UI Automation do fluxo de abrir e fechar aprovada. Sete rodadas do Codex com GPT-6.2-Sol em esforço médio; a última sem achados procedentes. Escuta com NVDA pendente; roteiro em `docs/roteiros/incremento2-navegacao.html`.
+- **Execução da aplicação Spring Boot.** Shift+F10 executa e Shift+F9 depura pelo `mvnw spring-boot:run`, com perfil do Spring escolhido na aba Build e Ctrl+F2 para parar. O depurador conecta sozinho e libera o início só depois dos breakpoints. Build sem avisos e testes aprovados; cinco rodadas do Codex com GPT-6.2-Sol em esforço médio, a última sem bloqueantes e com um achado baixo aceito. UI Automation e escuta com NVDA pendentes; registro em [planejamento da execução da aplicação](planejamento-execucao-da-aplicacao.md) e roteiro em `docs/roteiros/execucao-da-aplicacao.html`.
+- **Incrementos 3 a 5.** ContextPath existente, instalação em local fixo e logs de build ainda não implementados. O incremento 5 aguarda os `.bat` do Sicredi (D6).
+
 ## Pontos em aberto na especificação
 
 - **Configurações globais.** A pasta de publicação passou a ser o OneDrive do usuário e o script passou a ser embutido, então `dados\configuracoes.json` deixou de existir. O caminho do JDK, quando chegar a fase de debug, volta a precisar de um lugar para ser guardado.
@@ -362,4 +587,41 @@ Branch: `feature/distribuicao-portatil`
 - **Omissão silenciosa no script.** Corrigida na cópia local do script em 2 de dezembro de 2026. Quando o arquivo não é encontrado e o caminho tem 260 caracteres ou mais, ele entra em `$skipped` com o motivo e aparece no `08_SECURITY_REPORT.txt` e na contagem `other skipped` da saída. Arquivos rastreados que foram apagados continuam ignorados sem registro, como antes. A sincronização ainda termina com código 0, então o aplicativo mantém a verificação prévia que bloqueia a sincronização. A correção precisa chegar à versão distribuída do script para proteger quem o executa manualmente.
 - **Caminhos longos no Windows.** Ligar `LongPathsEnabled` exige administrador e não foi testado. O Windows PowerShell 5.1 pode continuar limitado mesmo com a opção ligada, então a proteção não depende dela.
 - **Política de execução.** O `-ExecutionPolicy Bypass` resolve a política local, mas uma política definida por GPO em `MachinePolicy` ou `UserPolicy` prevalece sobre ele. Nas máquinas da equipe, isso precisa ser verificado com `Get-ExecutionPolicy -List`. Se a GPO exigir `AllSigned`, o script precisará ser assinado.
-- **Localização do JDK.** A depuração exige um JDK com o módulo `jdk.jdi`. A proposta é usar `JAVA_HOME` e permitir sobrescrever o caminho nas configurações globais.
+- **Localização do JDK.** A depuração exige um JDK com o módulo `jdk.jdi`. Decidido com o usuário em 4 de dezembro de 2026: a primeira versão usa `JAVA_HOME` ou o `java` do `PATH`, sem configuração própria. O `LEIA-ME.txt` do pacote informa o requisito.
+
+## Próximas features planejadas: editor e chat com Copilot
+
+O [editor de código acessível](planejamento-editor-de-codigo.md) e o [chat com Copilot SDK](estudo-chat-copilot-sdk.md) são entregas futuras, sem inclusão automática na versão inicial de trabalho. O estudo do chat registra integração .NET, acessibilidade, contexto do editor, consumo e opções de reserva Microsoft 365, incluindo diferenças entre conta corporativa e pessoal.
+
+Sequência planejada: C0, viabilidade e elegibilidade das contas; C1, chat WPF acessível; C2, contexto escolhido do editor; C3, controle de consumo e reserva explícita; C4, aplicação de sugestões após edição segura; C5, distribuição e aceite. Os critérios completos e dependências estão no estudo. C0 pode anteceder o editor; C1/C2 dependem do ciclo de repositório pós-fase 6; C4 depende de E1/E2 do editor. Nenhuma etapa C foi implementada ou testada nesta pesquisa.
+
+### Aprofundamento do chat em 6 de dezembro de 2026
+
+O [plano de chat, sessões e reserva](planejamento-chat-e-sessoes-copilot.md) detalha C0a/C0b (GitHub e elegibilidade Microsoft), C1a/C1b (persistência, navegação, streaming e retomada), C2 (contexto), C3a/C3b (reserva inicial e uso), C4 (sugestões futuras) e C5 (distribuição e NVDA). A primeira versão pretendida inclui guardar e alternar conversas, recuperar rascunhos e oferecer reserva Microsoft elegível. Não misturar a sessão de um serviço com a de outro. Sem elegibilidade, o chat GitHub constitui entrega parcial a aceitar explicitamente. Nenhuma etapa foi implementada nesta pesquisa.
+
+### Prioridade antes do chat — 7 de dezembro de 2026
+
+Após a integração do editor em andamento, entregar Ctrl+O para abrir arquivo, preservar a árvore existente e adicionar ao lado dela o botão Pesquisar arquivos. Reutilizar a busca por nome/caminho do repositório e a proteção de alterações pendentes. Este incremento precede C0 do Copilot; [critérios de aceite no plano do editor](planejamento-editor-de-codigo.md#próximo-incremento-antes-do-copilot-abertura-e-pesquisa-de-arquivos). Estado: planejado.
+
+O escopo anterior ao Copilot inclui também navegação entre declarações com Alt+Up/Down, inspirada no IntelliJ, após Ctrl+O e o botão de pesquisa. Implementar sobre a estrutura do arquivo atual e validar que não altera o conteúdo. Conferir a dependência de provedor de símbolos/parser Java conforme os [critérios do editor](planejamento-editor-de-codigo.md#complemento-do-mesmo-incremento-navegação-entre-declarações).
+
+### Evoluções Java registradas — 7 de dezembro de 2026
+
+Planejar J1 (lista de símbolos e anúncio do método atual), J2 (seleção estrutural e recolhimento), J3 (orientação contextual de breakpoints preservando JDI), J4 (contexto de método/classe integrado a C2 do chat) e J5 (navegação semântica, inicialmente Ctrl+Alt+B para ir às implementações). Escopo, dependências e aceite no [plano do editor](planejamento-editor-de-codigo.md#evoluções-java-após-a-navegação-estrutural).
+
+Tree-sitter é a base de estrutura local para J1–J4; Ctrl+Alt+B exige resolução semântica e homologação de servidor, com JDT LS como candidato. Essas evoluções não bloqueiam automaticamente o chat e não pertencem todas ao incremento imediato Ctrl+O/Alt+Up/Down. Manter distribuição por usuário e privilégios mínimos. Estado: planejado, sem implementação nesta atualização.
+
+### Próxima entrega da frente alternativa — 8 de dezembro de 2026
+
+Ctrl+O, pesquisa de arquivos e navegação Java Alt+Up/Down foram integrados na principal em `bbeb544`, com aceite manual ainda pendente. Próximo incremento escolhido: **J1 — Estrutura acessível do arquivo Java**, com lista pesquisável de declarações, salto direto e contexto de classe/método na consulta de posição. Reutilizar o worker existente, sem nova infraestrutura. [Escopo e critérios de aceite](planejamento-editor-de-codigo.md#próxima-entrega-da-frente-alternativa-j1--estrutura-acessível).
+
+A nova implementação deve partir do commit integrado, reconciliando primeiro a worktree antiga. J2–J5 continuam evoluções posteriores; a outra frente do Claude mantém seu escopo próprio. Nenhum código foi alterado ao registrar esta escolha.
+
+
+### J1 — Estrutura Java em worktree separada
+
+Implementado e revisado na branch `feature/estrutura-java-acessivel`, baseada em `bbeb544`, preservando a frente principal. Estrutura pesquisável (Ctrl+F12), assinaturas/hierarquia e contexto Java no Ctrl+L. O Claude corrigiu os achados da revisão complementar e do Sol; o mesmo Sol médio confirmou as correções e o ajuste final sem novos achados. Build sem avisos/erros; 214 testes do editor e 303 da aplicação aprovados (517). Registro das rodadas, limites e roteiro no [planejamento do editor](planejamento-editor-de-codigo.md#execução-de-j1-na-worktree-alternativa).
+
+A validação no WebView2 real e a escuta com NVDA continuam pendentes; assinaturas muito extensas são abreviadas e diferenças no trecho omitido exigem pesquisa específica ou leitura na linha. Sem commit, integração ou publicação de J1; o commit da interface aguarda a escuta do usuário conforme `AGENTS.md`.
+
+**Migração para a worktree principal — 8 de dezembro de 2026.** A pedido do usuário, as mudanças de J1 foram trazidas para a branch `feature/ajustes-versao-inicial`, sobre `c013233` (suporte a Gradle e revisões de reserva). O código entrou por mesclagem de três vias sem conflito; o `MainWindow.xaml` reúne o texto de ajuda do Gradle e as mudanças de J1. A worktree antiga `feature/navegacao-codigo-java` não tinha nada além do já integrado em `bbeb544`. Na principal: build sem avisos, Aplicação 307/307, Editor 214/214 e Infraestrutura 153/153. Publicado em `artefatos\FADDA` como `c013233-estrutura-java`, com o roteiro `docs/roteiros/estrutura-java.html`. Escuta com NVDA pendente; sem commit.

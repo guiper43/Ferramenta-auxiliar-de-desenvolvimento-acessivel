@@ -1,4 +1,5 @@
 using System.Windows;
+using AuxiliarDesenvolvimento.Aplicacao.Aplicacoes;
 using AuxiliarDesenvolvimento.Aplicacao;
 using AuxiliarDesenvolvimento.Aplicacao.Builds;
 using AuxiliarDesenvolvimento.Aplicacao.Execucoes;
@@ -14,11 +15,21 @@ public interface IDialogos
 
     string? EscolherScript(string titulo);
 
-    string? ConfirmarCadastro(PropostaDeCadastro proposta, Func<string, Resultado<string>> calcularDestino);
+    EscolhaDoCadastro? ConfirmarCadastro(PropostaDeCadastro proposta, Func<string, string?, Resultado<string>> calcularDestino);
+
+    EscolhaDeContextPath? ConfigurarContextPath(string nomeDoRepositorio, string? caminhoAtual, Func<string?, Resultado<string>> avaliar);
 
     ClasseDeTeste? EscolherClasseDeTeste(string nomeDoRepositorio, IReadOnlyList<ClasseDeTeste> classes);
 
+    string? EscolherArquivo(string nomeDoRepositorio, IReadOnlyList<string> arquivos);
+
+    int? EscolherLinha(int totalDeLinhas, int linhaAtual);
+
+    IReadOnlyList<VariavelDeAmbiente>? EditarVariaveisDeAmbiente(string nomeDoRepositorio, IReadOnlyList<VariavelDeAmbiente> atuais);
+
     bool Confirmar(string titulo, string mensagem);
+
+    int? Escolher(string titulo, string mensagem, IReadOnlyList<string> opcoes);
 
     void MostrarLog(Execucao execucao);
 }
@@ -50,10 +61,22 @@ public sealed class DialogosWpf : IDialogos
         return dialogo.ShowDialog(JanelaAtiva()) == true ? dialogo.FileName : null;
     }
 
-    public string? ConfirmarCadastro(PropostaDeCadastro proposta, Func<string, Resultado<string>> calcularDestino)
+    public EscolhaDoCadastro? ConfirmarCadastro(PropostaDeCadastro proposta, Func<string, string?, Resultado<string>> calcularDestino)
     {
         var dialogo = new DialogoDeCadastro(proposta, calcularDestino) { Owner = JanelaAtiva() };
-        return dialogo.ShowDialog() == true ? dialogo.NomeEscolhido : null;
+        return dialogo.ShowDialog() == true ? dialogo.Escolha : null;
+    }
+
+    public EscolhaDeContextPath? ConfigurarContextPath(string nomeDoRepositorio, string? caminhoAtual, Func<string?, Resultado<string>> avaliar)
+    {
+        var dialogo = new DialogoDeContextPath(nomeDoRepositorio, caminhoAtual, avaliar) { Owner = JanelaAtiva() };
+        return dialogo.ShowDialog() == true ? dialogo.Escolha : null;
+    }
+
+    public IReadOnlyList<VariavelDeAmbiente>? EditarVariaveisDeAmbiente(string nomeDoRepositorio, IReadOnlyList<VariavelDeAmbiente> atuais)
+    {
+        var dialogo = new DialogoDeVariaveisDeAmbiente(nomeDoRepositorio, atuais) { Owner = JanelaAtiva() };
+        return dialogo.ShowDialog() == true ? dialogo.Variaveis : null;
     }
 
     public ClasseDeTeste? EscolherClasseDeTeste(string nomeDoRepositorio, IReadOnlyList<ClasseDeTeste> classes)
@@ -62,9 +85,27 @@ public sealed class DialogosWpf : IDialogos
         return dialogo.ShowDialog() == true ? dialogo.ClasseEscolhida : null;
     }
 
+    public string? EscolherArquivo(string nomeDoRepositorio, IReadOnlyList<string> arquivos)
+    {
+        var dialogo = new DialogoDeBuscaDeArquivo(nomeDoRepositorio, arquivos) { Owner = JanelaAtiva() };
+        return dialogo.ShowDialog() == true ? dialogo.ArquivoEscolhido : null;
+    }
+
+    public int? EscolherLinha(int totalDeLinhas, int linhaAtual)
+    {
+        var dialogo = new DialogoIrParaLinha(totalDeLinhas, linhaAtual) { Owner = JanelaAtiva() };
+        return dialogo.ShowDialog() == true ? dialogo.LinhaEscolhida : null;
+    }
+
     public bool Confirmar(string titulo, string mensagem) =>
         MessageBox.Show(JanelaAtiva(), mensagem, titulo, MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No)
             == MessageBoxResult.Yes;
+
+    public int? Escolher(string titulo, string mensagem, IReadOnlyList<string> opcoes)
+    {
+        var dialogo = new DialogoDeEscolha(titulo, mensagem, opcoes) { Owner = JanelaAtiva() };
+        return dialogo.ShowDialog() == true ? dialogo.Escolhida : null;
+    }
 
     public void MostrarLog(Execucao execucao)
     {

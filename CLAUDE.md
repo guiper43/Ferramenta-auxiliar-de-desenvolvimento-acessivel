@@ -2,10 +2,9 @@
 
 @AGENTS.md
 
-As regras de colaboração com o Codex e de entrega em uma instalação de uso com caminho fixo estão em `AGENTS.md`, na seção Colaboração e entrega para uso. Aplique-as em cada fase. Consulte também as [decisões após a fase 6](docs/decisoes-pos-fase6.md) antes da próxima implementação.
-
 ## Integração com o Claude Code
 
+- Ao publicar uma versão para teste ou uso, aplicar a regra [Substituição de versões locais](AGENTS.md#substituição-de-versões-locais): toda versão nova substitui diretamente `artefatos\FADDA`, preservando os dados do usuário, sem pasta com o nome da alteração. A política completa permanece em `AGENTS.md`, importado acima.
 - Use as entradas em `.claude/skills` para descobrir as skills. Cada entrada indica onde ler as instruções canônicas antes de executar a tarefa.
 - Quando uma revisão independente for delegada, forneça ao agente `.claude/agents/code-reviewer.md` o diff, a branch base e os resultados de validação disponíveis.
 

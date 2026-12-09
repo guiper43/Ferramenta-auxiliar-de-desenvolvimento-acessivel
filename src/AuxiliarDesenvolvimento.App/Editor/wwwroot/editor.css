@@ -1,0 +1,43 @@
+html, body, #container {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: #ffffff;
+  color: #111111;
+}
+
+.marca-breakpoint {
+  background-color: #c50f1f;
+  border-radius: 50%;
+  margin-left: 4px;
+  width: 12px !important;
+  height: 12px !important;
+  margin-top: 4px;
+}
+
+.marca-pausa {
+  background-color: #8a5a00;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+  margin-left: 4px;
+  width: 12px !important;
+  height: 12px !important;
+  margin-top: 4px;
+}
+
+.linha-pausada {
+  background-color: #fff4ce;
+}
+
+.somente-leitor {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

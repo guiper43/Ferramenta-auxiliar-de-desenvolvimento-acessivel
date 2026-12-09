@@ -2,3 +2,8 @@ bin/
 obj/
 publicacao/
 *.class
+target/
+artefatos/
+
+node_modules/
+.npm-cache/
