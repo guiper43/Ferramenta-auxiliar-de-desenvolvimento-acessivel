@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Threading;
+using AuxiliarDesenvolvimento.Aplicacao.Builds;
 using AuxiliarDesenvolvimento.App.Editor;
 using AuxiliarDesenvolvimento.App.Servicos;
 using AuxiliarDesenvolvimento.App.ViewModels;
@@ -41,6 +42,25 @@ public partial class PainelDeCodigo : UserControl, ISuperficieDoEditor, IDestino
     public event EventHandler? PesquisaDeArquivoSolicitada;
 
     public bool EditorComFoco => Painel.EditorComFoco || Painel.IsKeyboardFocusWithin;
+
+    public ClasseDeTeste? ClasseDeTesteNoEditor() =>
+        viewModel?.Editor.Documento is { } documento ? ClasseDeTeste.DoArquivo(documento.CaminhoRelativo) : null;
+
+    public async Task<ClasseDeTeste?> MetodoDeTesteNoCursorAsync(CancellationToken cancelamento)
+    {
+        if (viewModel?.Editor.Documento is not { } documento || ClasseDeTesteNoEditor() is not { } classe)
+        {
+            return null;
+        }
+
+        var estrutura = await Painel.ConsultarEstruturaAsync(string.Empty, cancelamento);
+        if (!ReferenceEquals(documento, viewModel?.Editor.Documento))
+        {
+            return null;
+        }
+
+        return classe.NoMetodo(estrutura?.Itens?.FirstOrDefault(item => item.Id == estrutura.IdAtual));
+    }
 
     private CodigoViewModel ViewModel => viewModel ?? throw new InvalidOperationException("O painel de código não foi conectado.");
 

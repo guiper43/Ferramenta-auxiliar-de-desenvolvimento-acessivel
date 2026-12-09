@@ -107,7 +107,7 @@ public static class ComandosDeBuild
 
     public static string Descrever(FerramentaDeBuild ferramenta, AcaoDeBuild acao, ClasseDeTeste? classe = null) =>
         acao == AcaoDeBuild.TestarClasse
-            ? $"test da classe {classe?.NomeSimples}"
+            ? classe?.Metodo is { } metodo ? $"test do método {metodo} da classe {classe.NomeSimples}" : $"test da classe {classe?.NomeSimples}"
             : NomeDoComando(ferramenta, acao);
 
     private static string[] ArgumentosDoMaven(AcaoDeBuild acao, ClasseDeTeste? classe) => acao switch
@@ -123,7 +123,7 @@ public static class ComandosDeBuild
     private static string[] ArgumentosDeTesteDoMaven(ClasseDeTeste classe)
     {
         string[] projeto = classe.Modulo.Length == 0 ? [] : ["-pl", $"./{classe.Modulo}"];
-        return ["-B", .. projeto, $"-Dtest={classe.NomeQualificado}", "-Dsurefire.failIfNoSpecifiedTests=true", "test"];
+        return ["-B", .. projeto, $"-Dtest={classe.FiltroDoMaven}", "-Dsurefire.failIfNoSpecifiedTests=true", "test"];
     }
 
     private static string[] ArgumentosDoGradle(AcaoDeBuild acao, ClasseDeTeste? classe) => acao switch
@@ -137,7 +137,7 @@ public static class ComandosDeBuild
         [
             "--console=plain",
             $"-PauxiliarPastaDeTeste={(classe!.Modulo.Length == 0 ? "." : classe.Modulo)}",
-            $"-PauxiliarClasseDeTeste={classe.NomeQualificado}",
+            $"-PauxiliarClasseDeTeste={classe.FiltroDoGradle}",
         ],
     };
 }

@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Teste dos botões de build como botões de estado</title>
+<style>
+body { font-family: Segoe UI, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+fieldset { margin: 1.5rem 0; padding: 1rem; }
+legend { font-weight: bold; }
+textarea { width: 100%; min-height: 4rem; }
+code { background: #eee; padding: 0 .2rem; }
+</style>
+</head>
+<body>
+<main>
+<h1>Teste dos botões de build como botões de estado</h1>
+<p>Versão de teste: a publicação atual em <code>artefatos\FADDA</code>, substituída mantendo a sua pasta <code>dados</code>. Feche o FADDA aberto e abra o <code>FADDA.exe</code> dessa pasta. Marque o resultado de cada passo e use Copiar resultado no fim.</p>
+<p>O que mudou: os botões de build da aba Build (clean install, install, testes e os demais) agora são botões de estado, como Executar aplicação. O botão do build em andamento fica pressionado; pressioná-lo de novo cancela o build. Por isso o botão Cancelar build saiu da aba.</p>
+
+<form id="roteiro">
+<fieldset>
+<legend>Passo 1: Botão pressionado durante o build</legend>
+<p>Na aba Build, acione um build demorado (por exemplo Executar clean install). Esperado: o NVDA lê o botão como pressionado enquanto o build roda e, ao terminar, como não pressionado. Os outros botões de build continuam não pressionados.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 2: Pressionar de novo cancela</legend>
+<p>Durante o build, pressione de novo o mesmo botão. Esperado: o build é cancelado com anúncio do cancelamento e o botão volta a não pressionado.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 3: Outro botão durante o build</legend>
+<p>Durante um build, pressione outro botão de build. Esperado: aviso que nomeia o build em andamento e diz como cancelá-lo; o botão pressionado não muda e nada novo começa.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 4: Fim do build</legend>
+<p>Deixe um build terminar e, logo em seguida, pressione o mesmo botão. Esperado: o botão volta a não pressionado assim que o build termina; se pressionado enquanto o log ainda é gravado, o anúncio diz que o build já terminou, sem falar em cancelamento.</p>
+</fieldset>
+
+</form>
+<p><button type="button" id="copiar">Copiar resultado</button></p>
+<p id="situacao" role="status" aria-live="polite"></p>
+</main>
+
+<script>
+const formulario = document.getElementById('roteiro');
+formulario.querySelectorAll('fieldset').forEach((grupo, indice) => {
+  const numero = indice + 1;
+  const resultado = document.createElement('div');
+  resultado.setAttribute('role', 'radiogroup');
+  resultado.setAttribute('aria-label', `Resultado do passo ${numero}`);
+  ['Funcionou', 'Falhou', 'Não testado'].forEach((texto, posicao) => {
+    const rotulo = document.createElement('label');
+    const opcao = document.createElement('input');
+    opcao.type = 'radio';
+    opcao.name = `resultado${numero}`;
+    opcao.value = texto;
+    if (posicao === 2) opcao.checked = true;
+    rotulo.append(opcao, ` ${texto} `);
+    resultado.append(rotulo);
+  });
+  const rotuloDaObservacao = document.createElement('label');
+  rotuloDaObservacao.htmlFor = `observacao${numero}`;
+  rotuloDaObservacao.textContent = `Observação do passo ${numero}`;
+  const observacao = document.createElement('textarea');
+  observacao.id = `observacao${numero}`;
+  grupo.append(resultado, rotuloDaObservacao, observacao);
+});
+
+let copiando = false;
+
+async function copiarResultado() {
+  const linhas = ['Teste dos botões de build como botões de estado'];
+  formulario.querySelectorAll('fieldset').forEach((grupo, indice) => {
+    const numero = indice + 1;
+    const titulo = grupo.querySelector('legend').textContent;
+    const marcado = grupo.querySelector('input:checked').value;
+    const observacao = grupo.querySelector('textarea').value.trim();
+    linhas.push(`${titulo}: ${marcado}${observacao ? '. ' + observacao : ''}`);
+  });
+  const texto = linhas.join('\n');
+  const situacao = document.getElementById('situacao');
+  document.getElementById('resultado-para-copiar')?.remove();
+  try {
+    await navigator.clipboard.writeText(texto);
+    situacao.textContent = 'Resultado copiado. Cole no chat.';
+    return;
+  } catch {
+  }
+  const area = document.createElement('textarea');
+  area.id = 'resultado-para-copiar';
+  area.value = texto;
+  area.setAttribute('aria-label', 'Resultado para copiar');
+  document.getElementById('copiar').after(area);
+  area.focus();
+  area.select();
+  let copiado = false;
+  try {
+    copiado = document.execCommand('copy');
+  } catch {
+  }
+  if (copiado) {
+    area.remove();
+    document.getElementById('copiar').focus();
+    situacao.textContent = 'Resultado copiado. Cole no chat.';
+  } else {
+    situacao.textContent = 'Não foi possível copiar automaticamente. O resultado está selecionado no campo Resultado para copiar. Pressione Ctrl+C e cole no chat.';
+  }
+}
+
+document.getElementById('copiar').addEventListener('click', async () => {
+  if (copiando) return;
+  copiando = true;
+  try {
+    await copiarResultado();
+  } finally {
+    copiando = false;
+  }
+});
+</script>
+</body>
+</html>

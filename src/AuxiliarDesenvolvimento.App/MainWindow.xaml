@@ -112,6 +112,7 @@
         <Grid x:Name="AmbienteDoRepositorio" Grid.Row="0" Grid.ColumnSpan="2" Visibility="{Binding TemRepositorioAberto, Converter={StaticResource VisivelSeVerdadeiro}}">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
             <Grid.ColumnDefinitions>
@@ -119,11 +120,55 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
-            <TextBlock Grid.Row="0" Grid.Column="0" Text="{Binding RepositorioAberto.Nome}" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" />
-            <Button x:Name="BotaoFecharRepositorio" Grid.Row="0" Grid.Column="1" Content="Fechar repositório" Click="AoClicarEmFecharRepositorio" Style="{StaticResource BotaoDeAcao}" Margin="12,0,0,0" AutomationProperties.HelpText="Ctrl+Shift+W. Volta à lista de repositórios." />
+            <Menu x:Name="MenuDoRepositorio" Grid.Row="0" Grid.ColumnSpan="2" Margin="0,0,0,8" AutomationProperties.Name="Menu do repositório">
+                <MenuItem x:Name="ItemMenu" Header="_Menu" SubmenuOpened="AoAbrirMenu" SubmenuClosed="AoFecharMenu" AutomationProperties.HelpText="Alt+M. Executar a aplicação, o debug e os testes; submenus Build e Execução e debug.">
+                    <views:ItemDeMenuDeEstado RotuloParado="E_xecutar aplicação" RotuloEmExecucao="Parar e_xecução da aplicação" AtalhoParado="Shift+F10" AtalhoEmExecucao="Ctrl+F2" AutomationProperties.HelpText="Enquanto a aplicação roda, o item passa a Parar execução da aplicação." Command="{Binding Aplicacao.AlternarExecucaoCommand}" EmExecucao="{Binding Aplicacao.ExecutandoNormal, Mode=OneWay}" />
+                    <views:ItemDeMenuDeEstado RotuloParado="Executar _debug" RotuloEmExecucao="Parar o _debug" AtalhoParado="Shift+F9" AtalhoEmExecucao="Ctrl+F2" AutomationProperties.HelpText="Executa a aplicação em modo debug e conecta o depurador. Enquanto roda, o item passa a Parar o debug." Command="{Binding Aplicacao.AlternarDepuracaoCommand}" EmExecucao="{Binding Aplicacao.DepurandoAplicacao, Mode=OneWay}" />
+                    <views:ItemDeMenuDeEstado RotuloParado="Executar _todos os testes" RotuloEmExecucao="Parar _todos os testes" Command="{Binding Execucoes.ExecutarBuildCommand}" CommandParameter="{Binding Execucoes.AcoesDeBuild[3].Acao}" EmExecucao="{Binding Execucoes.AcoesDeBuild[3].EmExecucao, Mode=OneWay}" AutomationProperties.HelpText="{Binding Execucoes.AcoesDeBuild[3].AjudaDoMenu}" />
+                    <views:ItemDeMenuDeEstado x:Name="ItemTestarClasse" RotuloParado="Executar somente essa _classe de teste" RotuloEmExecucao="Parar o teste da _classe" Command="{Binding Execucoes.TestarSelecaoCommand}" EmExecucao="{Binding Execucoes.TestandoClasse, Mode=OneWay}" AutomationProperties.HelpText="Executa a classe de teste aberta no editor; se o arquivo aberto não for uma classe de teste, abre a lista de classes. Enquanto roda, o item passa a Parar o teste da classe." />
+                    <views:ItemDeMenuDeEstado x:Name="ItemTestarMetodo" Visibility="Collapsed" Command="{Binding Execucoes.TestarSelecaoCommand}" EmExecucao="{Binding Execucoes.TestandoMetodo, Mode=OneWay}" AutomationProperties.HelpText="Executa só o método de teste em que está o cursor do editor. Enquanto um método roda, o item passa a Parar o teste desse método." />
+                    <Separator />
+                    <MenuItem Header="_Build">
+                        <views:ItemDeMenuDeEstado RotuloParado="{Binding Execucoes.AcoesDeBuild[0].Conteudo}" RotuloEmExecucao="{Binding Execucoes.AcoesDeBuild[0].ConteudoEmExecucao}" Command="{Binding Execucoes.ExecutarBuildCommand}" CommandParameter="{Binding Execucoes.AcoesDeBuild[0].Acao}" EmExecucao="{Binding Execucoes.AcoesDeBuild[0].EmExecucao, Mode=OneWay}" AutomationProperties.HelpText="{Binding Execucoes.AcoesDeBuild[0].AjudaDoMenu}" />
+                        <views:ItemDeMenuDeEstado RotuloParado="{Binding Execucoes.AcoesDeBuild[1].Conteudo}" RotuloEmExecucao="{Binding Execucoes.AcoesDeBuild[1].ConteudoEmExecucao}" Command="{Binding Execucoes.ExecutarBuildCommand}" CommandParameter="{Binding Execucoes.AcoesDeBuild[1].Acao}" EmExecucao="{Binding Execucoes.AcoesDeBuild[1].EmExecucao, Mode=OneWay}" AutomationProperties.HelpText="{Binding Execucoes.AcoesDeBuild[1].AjudaDoMenu}" />
+                        <views:ItemDeMenuDeEstado RotuloParado="{Binding Execucoes.AcoesDeBuild[2].Conteudo}" RotuloEmExecucao="{Binding Execucoes.AcoesDeBuild[2].ConteudoEmExecucao}" Command="{Binding Execucoes.ExecutarBuildCommand}" CommandParameter="{Binding Execucoes.AcoesDeBuild[2].Acao}" EmExecucao="{Binding Execucoes.AcoesDeBuild[2].EmExecucao, Mode=OneWay}" AutomationProperties.HelpText="{Binding Execucoes.AcoesDeBuild[2].AjudaDoMenu}" />
+                        <views:ItemDeMenuDeEstado RotuloParado="{Binding Execucoes.AcoesDeBuild[4].Conteudo}" RotuloEmExecucao="{Binding Execucoes.AcoesDeBuild[4].ConteudoEmExecucao}" Command="{Binding Execucoes.ExecutarBuildCommand}" CommandParameter="{Binding Execucoes.AcoesDeBuild[4].Acao}" EmExecucao="{Binding Execucoes.AcoesDeBuild[4].EmExecucao, Mode=OneWay}" AutomationProperties.HelpText="{Binding Execucoes.AcoesDeBuild[4].AjudaDoMenu}" />
+                        <Separator />
+                        <MenuItem Header="_Ferramenta de build e perfil do Spring..." Click="AoEscolherFerramentaEPerfil" />
+                        <MenuItem Header="Ver lo_g do build" Command="{Binding Execucoes.VerLogDoBuildCommand}" />
+                        <Separator />
+                        <MenuItem Header="_Sincronizar codebase" Command="{Binding Execucoes.SincronizarCommand}" />
+                        <MenuItem Header="Ca_ncelar sincronização" Command="{Binding Execucoes.CancelarSincronizacaoCommand}" />
+                        <MenuItem Header="Ver log da sincroni_zação" Command="{Binding Execucoes.VerLogDaSincronizacaoCommand}" />
+                        <MenuItem Header="Configurar Context_Path..." Command="{Binding Execucoes.ConfigurarContextPathCommand}" />
+                        <MenuItem Header="Instalar nova versão do scrip_t..." Command="{Binding Execucoes.InstalarNovaVersaoDoScriptCommand}" />
+                    </MenuItem>
+                    <MenuItem Header="_Execução e debug">
+                        <MenuItem Header="Pa_rar aplicação" InputGestureText="Ctrl+F2" Command="{Binding Aplicacao.PararCommand}" />
+                        <MenuItem Header="_Ver saída da aplicação" Command="{Binding Aplicacao.VerSaidaCommand}" />
+                        <MenuItem Header="Variáv_eis de ambiente..." Command="{Binding Aplicacao.ConfigurarVariaveisCommand}" />
+                        <Separator />
+                        <MenuItem Header="_Conectar" InputGestureText="F5" Command="{Binding Depuracao.ConectarCommand}" />
+                        <MenuItem Header="_Desconectar" InputGestureText="Shift+F5" Command="{Binding Depuracao.DesconectarCommand}" />
+                        <MenuItem Header="Con_tinuar" InputGestureText="F5" Command="{Binding Depuracao.ContinuarCommand}" />
+                        <MenuItem Header="P_ausar" InputGestureText="F6" Command="{Binding Depuracao.PausarCommand}" />
+                        <MenuItem Header="_Passar por cima" InputGestureText="F10" Command="{Binding Depuracao.PassarPorCommand}" />
+                        <MenuItem Header="E_ntrar no método" InputGestureText="F11" Command="{Binding Depuracao.EntrarCommand}" />
+                        <MenuItem Header="_Sair do método" InputGestureText="Shift+F11" Command="{Binding Depuracao.SairCommand}" />
+                        <MenuItem Header="_Ir ao ponto de parada" InputGestureText="Ctrl+J" Command="{Binding Depuracao.IrAoPontoDeParadaCommand}" />
+                        <Separator />
+                        <MenuItem Header="P_orta de debug..." Click="AoEscolherPortaDeDebug" />
+                    </MenuItem>
+                </MenuItem>
+            </Menu>
+            <TextBlock Grid.Row="1" Grid.Column="0" Text="{Binding RepositorioAberto.Nome}" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" />
+            <Button x:Name="BotaoFecharRepositorio" Grid.Row="1" Grid.Column="1" Content="Fechar repositório" Click="AoClicarEmFecharRepositorio" Style="{StaticResource BotaoDeAcao}" Margin="12,0,0,0" AutomationProperties.HelpText="Ctrl+Shift+W. Volta à lista de repositórios." />
 
-            <views:AbasDoRepositorio x:Name="Abas" Grid.Row="1" Grid.ColumnSpan="2" Margin="0,12,0,0" AutomationProperties.Name="Funções do repositório">
-                <TabItem x:Name="AbaBuild" Header="Build" AutomationProperties.HelpText="Shift+F10 executa a aplicação, Shift+F9 depura e Ctrl+F2 para.">
+            <views:AbasDoRepositorio x:Name="Abas" Grid.Row="2" Grid.ColumnSpan="2" Margin="0,12,0,0" AutomationProperties.Name="Funções do repositório">
+                <TabItem x:Name="AbaCodigo" Header="Código" AutomationProperties.HelpText="Alt+1 vai à árvore de arquivos. Alt+M abre o menu; Alt+2, Alt+3 e Alt+4 vão às abas Build, Debug e Sincronização. Ctrl+O ou Pesquisar arquivos abre um arquivo do repositório. Alt+Seta para cima e Alt+Seta para baixo percorrem declarações Java no editor. Ctrl+F12 abre a estrutura pesquisável do arquivo Java. Ctrl+L informa a posição e o contexto Java do cursor. Ctrl+Shift+E vai ao editor.">
+                    <views:PainelDeCodigo x:Name="PainelDeCodigo" DataContext="{Binding Codigo}" Margin="12" />
+                </TabItem>
+                <TabItem x:Name="AbaBuild" Header="Build" AutomationProperties.HelpText="Alt+2. Shift+F10 executa a aplicação, Shift+F9 depura e Ctrl+F2 para.">
                     <Grid Style="{StaticResource ConteudoDaAba}">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
@@ -151,13 +196,12 @@
                         </StackPanel>
 
                         <WrapPanel Grid.Row="1" Grid.ColumnSpan="2">
-                            <Button Content="{Binding Execucoes.AcoesDeBuild[0].Conteudo}" Command="{Binding Execucoes.ExecutarBuildCommand}" CommandParameter="{Binding Execucoes.AcoesDeBuild[0].Acao}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.Name="{Binding Execucoes.AcoesDeBuild[0].NomeAcessivel}" AutomationProperties.HelpText="{Binding Execucoes.AcoesDeBuild[0].Ajuda}" />
-                            <Button Content="{Binding Execucoes.AcoesDeBuild[1].Conteudo}" Command="{Binding Execucoes.ExecutarBuildCommand}" CommandParameter="{Binding Execucoes.AcoesDeBuild[1].Acao}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.Name="{Binding Execucoes.AcoesDeBuild[1].NomeAcessivel}" AutomationProperties.HelpText="{Binding Execucoes.AcoesDeBuild[1].Ajuda}" />
-                            <Button Content="{Binding Execucoes.AcoesDeBuild[2].Conteudo}" Command="{Binding Execucoes.ExecutarBuildCommand}" CommandParameter="{Binding Execucoes.AcoesDeBuild[2].Acao}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.Name="{Binding Execucoes.AcoesDeBuild[2].NomeAcessivel}" AutomationProperties.HelpText="{Binding Execucoes.AcoesDeBuild[2].Ajuda}" />
-                            <Button Content="{Binding Execucoes.AcoesDeBuild[3].Conteudo}" Command="{Binding Execucoes.ExecutarBuildCommand}" CommandParameter="{Binding Execucoes.AcoesDeBuild[3].Acao}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.Name="{Binding Execucoes.AcoesDeBuild[3].NomeAcessivel}" AutomationProperties.HelpText="{Binding Execucoes.AcoesDeBuild[3].Ajuda}" />
-                            <Button Content="{Binding Execucoes.AcoesDeBuild[4].Conteudo}" Command="{Binding Execucoes.ExecutarBuildCommand}" CommandParameter="{Binding Execucoes.AcoesDeBuild[4].Acao}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.Name="{Binding Execucoes.AcoesDeBuild[4].NomeAcessivel}" AutomationProperties.HelpText="{Binding Execucoes.AcoesDeBuild[4].Ajuda}" />
-                            <Button Content="{Binding Execucoes.AcoesDeBuild[5].Conteudo}" Command="{Binding Execucoes.ExecutarBuildCommand}" CommandParameter="{Binding Execucoes.AcoesDeBuild[5].Acao}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.Name="{Binding Execucoes.AcoesDeBuild[5].NomeAcessivel}" AutomationProperties.HelpText="{Binding Execucoes.AcoesDeBuild[5].Ajuda}" />
-                            <Button x:Name="BotaoCancelarBuild" Content="Ca_ncelar build" Visibility="{Binding Execucoes.BuildEmExecucao, Converter={StaticResource VisivelSeVerdadeiro}}" Command="{Binding Execucoes.CancelarBuildCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" />
+                            <views:BotaoDeEstado Content="{Binding Execucoes.AcoesDeBuild[0].Conteudo}" IsChecked="{Binding Execucoes.AcoesDeBuild[0].EmExecucao, Mode=OneWay}" Command="{Binding Execucoes.ExecutarBuildCommand}" CommandParameter="{Binding Execucoes.AcoesDeBuild[0].Acao}" Style="{StaticResource BotaoDeEstadoDeAcao}" AutomationProperties.Name="{Binding Execucoes.AcoesDeBuild[0].NomeAcessivel}" AutomationProperties.HelpText="{Binding Execucoes.AcoesDeBuild[0].Ajuda}" />
+                            <views:BotaoDeEstado Content="{Binding Execucoes.AcoesDeBuild[1].Conteudo}" IsChecked="{Binding Execucoes.AcoesDeBuild[1].EmExecucao, Mode=OneWay}" Command="{Binding Execucoes.ExecutarBuildCommand}" CommandParameter="{Binding Execucoes.AcoesDeBuild[1].Acao}" Style="{StaticResource BotaoDeEstadoDeAcao}" AutomationProperties.Name="{Binding Execucoes.AcoesDeBuild[1].NomeAcessivel}" AutomationProperties.HelpText="{Binding Execucoes.AcoesDeBuild[1].Ajuda}" />
+                            <views:BotaoDeEstado Content="{Binding Execucoes.AcoesDeBuild[2].Conteudo}" IsChecked="{Binding Execucoes.AcoesDeBuild[2].EmExecucao, Mode=OneWay}" Command="{Binding Execucoes.ExecutarBuildCommand}" CommandParameter="{Binding Execucoes.AcoesDeBuild[2].Acao}" Style="{StaticResource BotaoDeEstadoDeAcao}" AutomationProperties.Name="{Binding Execucoes.AcoesDeBuild[2].NomeAcessivel}" AutomationProperties.HelpText="{Binding Execucoes.AcoesDeBuild[2].Ajuda}" />
+                            <views:BotaoDeEstado Content="{Binding Execucoes.AcoesDeBuild[3].Conteudo}" IsChecked="{Binding Execucoes.AcoesDeBuild[3].EmExecucao, Mode=OneWay}" Command="{Binding Execucoes.ExecutarBuildCommand}" CommandParameter="{Binding Execucoes.AcoesDeBuild[3].Acao}" Style="{StaticResource BotaoDeEstadoDeAcao}" AutomationProperties.Name="{Binding Execucoes.AcoesDeBuild[3].NomeAcessivel}" AutomationProperties.HelpText="{Binding Execucoes.AcoesDeBuild[3].Ajuda}" />
+                            <views:BotaoDeEstado Content="{Binding Execucoes.AcoesDeBuild[4].Conteudo}" IsChecked="{Binding Execucoes.AcoesDeBuild[4].EmExecucao, Mode=OneWay}" Command="{Binding Execucoes.ExecutarBuildCommand}" CommandParameter="{Binding Execucoes.AcoesDeBuild[4].Acao}" Style="{StaticResource BotaoDeEstadoDeAcao}" AutomationProperties.Name="{Binding Execucoes.AcoesDeBuild[4].NomeAcessivel}" AutomationProperties.HelpText="{Binding Execucoes.AcoesDeBuild[4].Ajuda}" />
+                            <views:BotaoDeEstado Content="{Binding Execucoes.AcoesDeBuild[5].Conteudo}" IsChecked="{Binding Execucoes.AcoesDeBuild[5].EmExecucao, Mode=OneWay}" Command="{Binding Execucoes.ExecutarBuildCommand}" CommandParameter="{Binding Execucoes.AcoesDeBuild[5].Acao}" Style="{StaticResource BotaoDeEstadoDeAcao}" AutomationProperties.Name="{Binding Execucoes.AcoesDeBuild[5].NomeAcessivel}" AutomationProperties.HelpText="{Binding Execucoes.AcoesDeBuild[5].Ajuda}" />
                             <Button Content="Ver lo_g do build" Command="{Binding Execucoes.VerLogDoBuildCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" />
                         </WrapPanel>
 
@@ -186,42 +230,7 @@
                         <TextBox x:Name="CampoSituacaoDaAplicacao" Grid.Row="5" Grid.Column="1" Text="{Binding Aplicacao.Situacao, Mode=OneWay}" Style="{StaticResource CampoSomenteLeitura}" AutomationProperties.Name="Situação da aplicação" />
                     </Grid>
                 </TabItem>
-
-                <TabItem x:Name="AbaSincronizacao" Header="Sincronização">
-                    <Grid Style="{StaticResource ConteudoDaAba}">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="*" />
-                        </Grid.RowDefinitions>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-
-                        <WrapPanel Grid.Row="0" Grid.ColumnSpan="3">
-                            <Button Content="Sincronizar _codebase" Command="{Binding Execucoes.SincronizarCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" />
-                            <Button x:Name="BotaoCancelarSincronizacao" Content="Ca_ncelar sincronização" Visibility="{Binding Execucoes.SincronizacaoEmExecucao, Converter={StaticResource VisivelSeVerdadeiro}}" Command="{Binding Execucoes.CancelarSincronizacaoCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" />
-                            <Button Content="Ver log da s_incronização" Command="{Binding Execucoes.VerLogDaSincronizacaoCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" />
-                            <Button Content="Configurar Conte_xtPath" Command="{Binding Execucoes.ConfigurarContextPathCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Escolhe entre o destino automático no OneDrive e um ContextPath existente para este repositório." />
-                        </WrapPanel>
-
-                        <Label Grid.Row="1" Grid.Column="0" Content="Situação da sincronização:" Target="{Binding ElementName=CampoSituacaoDaSincronizacao}" />
-                        <TextBox x:Name="CampoSituacaoDaSincronizacao" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding Execucoes.SituacaoDaSincronizacao, Mode=OneWay}" Style="{StaticResource CampoSomenteLeitura}" AutomationProperties.Name="Situação da sincronização" />
-
-                        <Label Grid.Row="2" Grid.Column="0" Content="Pasta de publicação:" Target="{Binding ElementName=CampoPastaDePublicacao}" VerticalAlignment="Center" Margin="0,8,0,0" />
-                        <TextBox x:Name="CampoPastaDePublicacao" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,8,0,0" Text="{Binding PastaDePublicacao, Mode=OneWay}" Style="{StaticResource CampoSomenteLeitura}" AutomationProperties.Name="Pasta de publicação" AutomationProperties.HelpText="OneDrive do usuário atual, usado no destino automático: cada repositório publica em nome-original-context-path. Um repositório com ContextPath existente publica na pasta escolhida, informada na situação." />
-
-                        <Label Grid.Row="3" Grid.Column="0" Content="Script de sincronização:" Target="{Binding ElementName=CampoScript}" VerticalAlignment="Center" Margin="0,8,0,0" />
-                        <TextBox x:Name="CampoScript" Grid.Row="3" Grid.Column="1" Margin="0,8,0,0" Text="{Binding Execucoes.ScriptDeSincronizacao, Mode=OneWay}" Style="{StaticResource CampoSomenteLeitura}" AutomationProperties.Name="Script de sincronização" />
-                        <Button Grid.Row="3" Grid.Column="2" Content="Instalar nova versão do scrip_t" Command="{Binding Execucoes.InstalarNovaVersaoDoScriptCommand}" Padding="10,6" Margin="12,8,0,0" />
-                    </Grid>
-                </TabItem>
-
-                <TabItem x:Name="AbaDebug" Header="Debug" AutomationProperties.HelpText="F5 conecta ou continua, F6 pausa, F10 passa por cima, F11 entra, Shift+F11 sai, Shift+F5 desconecta, Ctrl+J vai ao ponto de parada.">
+                <TabItem x:Name="AbaDebug" Header="Debug" AutomationProperties.HelpText="Alt+3. F5 conecta ou continua, F6 pausa, F10 passa por cima, F11 entra, Shift+F11 sai, Shift+F5 desconecta, Ctrl+J vai ao ponto de parada.">
                     <Grid Style="{StaticResource ConteudoDaAba}" DataContext="{Binding Depuracao}">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
@@ -245,7 +254,7 @@
                         <WrapPanel Grid.Row="1" Grid.ColumnSpan="2">
                             <Button Content="Co_ntinuar" Command="{Binding ContinuarCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="F5" />
                             <Button Content="P_ausar" Command="{Binding PausarCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="F6" />
-                            <Button Content="Passar por ci_ma" Command="{Binding PassarPorCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="F10" />
+                            <Button Content="_Passar por cima" Command="{Binding PassarPorCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="F10" />
                             <Button Content="_Entrar no método" Command="{Binding EntrarCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="F11" />
                             <Button Content="Sai_r do método" Command="{Binding SairCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Shift+F11" />
                             <Button Content="_Ir ao ponto de parada" Command="{Binding IrAoPontoDeParadaCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Ctrl+J. Abre o arquivo da parada na aba Código, na linha pausada." />
@@ -294,9 +303,38 @@
                         </TreeView>
                     </Grid>
                 </TabItem>
+                <TabItem x:Name="AbaSincronizacao" Header="Sincronização" AutomationProperties.HelpText="Alt+4.">
+                    <Grid Style="{StaticResource ConteudoDaAba}">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
 
-                <TabItem x:Name="AbaCodigo" Header="Código" AutomationProperties.HelpText="Alt+1 vai à árvore de arquivos. Ctrl+O ou Pesquisar arquivos abre um arquivo do repositório. Alt+Seta para cima e Alt+Seta para baixo percorrem declarações Java no editor. Ctrl+F12 abre a estrutura pesquisável do arquivo Java. Ctrl+L informa a posição e o contexto Java do cursor. Ctrl+Shift+E vai ao editor.">
-                    <views:PainelDeCodigo x:Name="PainelDeCodigo" DataContext="{Binding Codigo}" Margin="12" />
+                        <WrapPanel Grid.Row="0" Grid.ColumnSpan="3">
+                            <Button Content="Sincronizar _codebase" Command="{Binding Execucoes.SincronizarCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" />
+                            <Button x:Name="BotaoCancelarSincronizacao" Content="Ca_ncelar sincronização" Visibility="{Binding Execucoes.SincronizacaoEmExecucao, Converter={StaticResource VisivelSeVerdadeiro}}" Command="{Binding Execucoes.CancelarSincronizacaoCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" />
+                            <Button Content="Ver log da s_incronização" Command="{Binding Execucoes.VerLogDaSincronizacaoCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" />
+                            <Button Content="Configurar Conte_xtPath" Command="{Binding Execucoes.ConfigurarContextPathCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Escolhe entre o destino automático no OneDrive e um ContextPath existente para este repositório." />
+                        </WrapPanel>
+
+                        <Label Grid.Row="1" Grid.Column="0" Content="Situação da sincronização:" Target="{Binding ElementName=CampoSituacaoDaSincronizacao}" />
+                        <TextBox x:Name="CampoSituacaoDaSincronizacao" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding Execucoes.SituacaoDaSincronizacao, Mode=OneWay}" Style="{StaticResource CampoSomenteLeitura}" AutomationProperties.Name="Situação da sincronização" />
+
+                        <Label Grid.Row="2" Grid.Column="0" Content="Pasta de publicação:" Target="{Binding ElementName=CampoPastaDePublicacao}" VerticalAlignment="Center" Margin="0,8,0,0" />
+                        <TextBox x:Name="CampoPastaDePublicacao" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,8,0,0" Text="{Binding PastaDePublicacao, Mode=OneWay}" Style="{StaticResource CampoSomenteLeitura}" AutomationProperties.Name="Pasta de publicação" AutomationProperties.HelpText="OneDrive do usuário atual, usado no destino automático: cada repositório publica em nome-original-context-path. Um repositório com ContextPath existente publica na pasta escolhida, informada na situação." />
+
+                        <Label Grid.Row="3" Grid.Column="0" Content="Script de sincronização:" Target="{Binding ElementName=CampoScript}" VerticalAlignment="Center" Margin="0,8,0,0" />
+                        <TextBox x:Name="CampoScript" Grid.Row="3" Grid.Column="1" Margin="0,8,0,0" Text="{Binding Execucoes.ScriptDeSincronizacao, Mode=OneWay}" Style="{StaticResource CampoSomenteLeitura}" AutomationProperties.Name="Script de sincronização" />
+                        <Button Grid.Row="3" Grid.Column="2" Content="Instalar nova versão do scrip_t" Command="{Binding Execucoes.InstalarNovaVersaoDoScriptCommand}" Padding="10,6" Margin="12,8,0,0" />
+                    </Grid>
                 </TabItem>
             </views:AbasDoRepositorio>
         </Grid>

@@ -21,6 +21,18 @@ public sealed partial class ExecucoesViewModel : ObservableObject
     private readonly Dictionary<Guid, EscolhaPendente> escolhasPendentes = [];
     private static readonly TimeSpan PrazoDaListagemDeClasses = TimeSpan.FromSeconds(60);
     private readonly HashSet<(Guid, TipoDeExecucao)> operacoesEmAndamento = [];
+    private readonly Dictionary<Guid, AcaoDeBuild> acoesEmExecucao = [];
+    private readonly HashSet<Guid> buildsConcluidos = [];
+    private readonly Dictionary<Guid, ClasseDeTeste> testesEmExecucao = [];
+
+    [ObservableProperty]
+    private bool testandoClasse;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TestandoMetodo))]
+    private ClasseDeTeste? metodoEmExecucao;
+
+    public bool TestandoMetodo => MetodoEmExecucao is not null;
     private Task gravacaoDaFerramenta = Task.CompletedTask;
     private bool configurandoContextPath;
     private Task<string?> gravacaoDoContextPath = Task.FromResult<string?>(null);
@@ -48,6 +60,7 @@ public sealed partial class ExecucoesViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ExecutarBuildCommand))]
+    [NotifyCanExecuteChangedFor(nameof(TestarSelecaoCommand))]
     private FerramentaDeBuild? ferramentaSelecionada;
 
     [ObservableProperty]
@@ -58,9 +71,6 @@ public sealed partial class ExecucoesViewModel : ObservableObject
 
     [ObservableProperty]
     private string situacaoDoBuild = string.Empty;
-
-    [ObservableProperty]
-    private bool buildEmExecucao;
 
     [ObservableProperty]
     private string situacaoDaSincronizacao = string.Empty;
@@ -86,7 +96,7 @@ public sealed partial class ExecucoesViewModel : ObservableObject
         this.dialogos = dialogos;
         this.notificador = notificador;
         central.ExecucaoIniciada += (_, _) => AtualizarSituacoes();
-        central.ExecucaoConcluida += (_, _) => AtualizarSituacoes();
+        central.ExecucaoConcluida += (_, execucao) => AoConcluir(execucao);
         AtualizarAcoesDeBuild();
     }
 
@@ -101,7 +111,9 @@ public sealed partial class ExecucoesViewModel : ObservableObject
     {
         ambiente = aberto;
         AtualizarSituacoes();
+        AtualizarEstadoDasAcoes();
         ExecutarBuildCommand.NotifyCanExecuteChanged();
+        TestarSelecaoCommand.NotifyCanExecuteChanged();
     }
 
     public void AtualizarSituacoes()
@@ -110,7 +122,6 @@ public sealed partial class ExecucoesViewModel : ObservableObject
         if (IdAberto is not { } id || cadastro.Buscar(id) is not { } repositorio)
         {
             MostrarFerramenta(null);
-            BuildEmExecucao = false;
             SincronizacaoEmExecucao = false;
             AjudaDaFerramenta = "Nenhum repositório selecionado.";
             SituacaoDoBuild = "Nenhum repositório selecionado.";
@@ -125,23 +136,98 @@ public sealed partial class ExecucoesViewModel : ObservableObject
         var ultimoComando = build?.Comando is { } comando ? $" Comando: {comando}." : string.Empty;
         var ultimoLog = build?.MensagemDoLog is { } log ? $" {log}" : string.Empty;
         SituacaoDoBuild = $"{Descrever(build, "Nenhum build executado nesta sessão.")}{ultimoComando}{ultimoLog} Ferramenta: {DescreverFerramenta(repositorio, ferramenta)} Log do build: {LogDeBuild.UltimoNoRepositorio}, no repositório.";
-        BuildEmExecucao = build?.EmExecucao == true;
         var sincronizacao = central.Obter(id, TipoDeExecucao.Sincronizacao);
         SituacaoDaSincronizacao = $"{Descrever(sincronizacao, "Sincronização não executada nesta sessão.")} Destino: {DescreverDestino(repositorio)}";
         SincronizacaoEmExecucao = sincronizacao?.EmExecucao == true;
     }
 
     [RelayCommand(AllowConcurrentExecutions = true, CanExecute = nameof(PodeExecutarBuild))]
-    private async Task ExecutarBuildAsync(AcaoDeBuild? acao)
+    private Task ExecutarBuildAsync(AcaoDeBuild? acao) => acao is { } escolhida ? ExecutarAcaoAsync(escolhida, null, exigeMesmoTeste: false) : Task.CompletedTask;
+
+    [RelayCommand(AllowConcurrentExecutions = true, CanExecute = nameof(PodeExecutarBuild))]
+    private Task TestarSelecaoAsync(ClasseDeTeste? selecao) => ExecutarAcaoAsync(AcaoDeBuild.TestarClasse, selecao, exigeMesmoTeste: true);
+
+    private async Task ExecutarAcaoAsync(AcaoDeBuild acao, ClasseDeTeste? selecao, bool exigeMesmoTeste)
     {
-        if (acao is null || FerramentaSelecionada is not { } ferramenta || ambiente is not { } aberto || Selecionado() is not { } repositorio)
+        if (FerramentaSelecionada is not { } ferramenta || ambiente is not { Fechando: false } aberto || Selecionado() is not { } repositorio)
         {
             return;
         }
 
-        await ExecutarUmaPorVezAsync(repositorio, TipoDeExecucao.Build, () => acao == AcaoDeBuild.TestarClasse
-            ? TestarClasseAsync(repositorio, aberto)
-            : IniciarBuildAsync(repositorio, ferramenta, acao.Value));
+        if (acoesEmExecucao.TryGetValue(repositorio.Id, out var emExecucao))
+        {
+            var testeEmExecucao = testesEmExecucao.GetValueOrDefault(repositorio.Id);
+            var nome = testeEmExecucao is null
+                ? AcoesDeBuild.First(item => item.Acao == emExecucao).NomeAcessivel
+                : ComandosDeBuild.Descrever(ferramenta, emExecucao, testeEmExecucao);
+            if (buildsConcluidos.Contains(repositorio.Id))
+            {
+                notificador.Informar($"{nome} de {repositorio.NomeOriginal} já terminou e está gravando o log.");
+            }
+            else if (emExecucao == acao && (!exigeMesmoTeste || MesmoTeste(testeEmExecucao, selecao)))
+            {
+                notificador.Informar(central.Cancelar(repositorio.Id, TipoDeExecucao.Build).Mensagem);
+            }
+            else
+            {
+                notificador.Informar($"Já existe um build de {repositorio.NomeOriginal} em andamento: {nome}. Acione o mesmo comando de novo para cancelá-lo.");
+            }
+
+            AtualizarEstadoDasAcoes();
+            return;
+        }
+
+        buildsConcluidos.Remove(repositorio.Id);
+        acoesEmExecucao[repositorio.Id] = acao;
+        if (selecao is not null)
+        {
+            testesEmExecucao[repositorio.Id] = selecao;
+        }
+
+        AtualizarEstadoDasAcoes();
+        try
+        {
+            await ExecutarUmaPorVezAsync(repositorio, TipoDeExecucao.Build, () => acao == AcaoDeBuild.TestarClasse && selecao is null
+                ? TestarClasseAsync(repositorio, aberto)
+                : IniciarBuildAsync(repositorio, ferramenta, acao, selecao));
+        }
+        finally
+        {
+            acoesEmExecucao.Remove(repositorio.Id);
+            testesEmExecucao.Remove(repositorio.Id);
+            buildsConcluidos.Remove(repositorio.Id);
+            AtualizarEstadoDasAcoes();
+            ExecutarBuildCommand.NotifyCanExecuteChanged();
+            TestarSelecaoCommand.NotifyCanExecuteChanged();
+        }
+    }
+
+    private void AoConcluir(Execucao execucao)
+    {
+        if (execucao.Tipo == TipoDeExecucao.Build && acoesEmExecucao.ContainsKey(execucao.IdDoRepositorio))
+        {
+            buildsConcluidos.Add(execucao.IdDoRepositorio);
+        }
+
+        AtualizarSituacoes();
+        AtualizarEstadoDasAcoes();
+    }
+
+    private static bool MesmoTeste(ClasseDeTeste? emExecucao, ClasseDeTeste? selecao) =>
+        emExecucao?.Metodo is null ? selecao?.Metodo is null : emExecucao == selecao;
+
+    private void AtualizarEstadoDasAcoes()
+    {
+        var id = IdAberto;
+        var emExecucao = id is { } aberto && !buildsConcluidos.Contains(aberto) && acoesEmExecucao.TryGetValue(aberto, out var acao) ? acao : (AcaoDeBuild?)null;
+        foreach (var acaoDeBuild in AcoesDeBuild)
+        {
+            acaoDeBuild.DefinirEmExecucao(acaoDeBuild.Acao == emExecucao);
+        }
+
+        var teste = emExecucao == AcaoDeBuild.TestarClasse ? testesEmExecucao.GetValueOrDefault(id!.Value) : null;
+        TestandoClasse = emExecucao == AcaoDeBuild.TestarClasse && teste?.Metodo is null;
+        MetodoEmExecucao = teste?.Metodo is null ? null : teste;
     }
 
     private async Task IniciarBuildAsync(Repositorio repositorio, FerramentaDeBuild ferramenta, AcaoDeBuild acao, ClasseDeTeste? classe = null)
@@ -171,7 +257,7 @@ public sealed partial class ExecucoesViewModel : ObservableObject
     }
 
     private bool PodeExecutarBuild() =>
-        FerramentaSelecionada is not null && IdAberto is { } id && !escolhasPendentes.ContainsKey(id);
+        FerramentaSelecionada is not null && IdAberto is { } id && (!escolhasPendentes.ContainsKey(id) || acoesEmExecucao.ContainsKey(id));
 
     [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task SincronizarAsync()
@@ -275,9 +361,6 @@ public sealed partial class ExecucoesViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void CancelarBuild() => Cancelar(TipoDeExecucao.Build);
-
-    [RelayCommand]
     private void CancelarSincronizacao() => Cancelar(TipoDeExecucao.Sincronizacao);
 
     private void Cancelar(TipoDeExecucao tipo)
@@ -354,6 +437,8 @@ public sealed partial class ExecucoesViewModel : ObservableObject
             return;
         }
 
+        testesEmExecucao[repositorio.Id] = classe;
+        AtualizarEstadoDasAcoes();
         await IniciarBuildAsync(atual, ferramenta, AcaoDeBuild.TestarClasse, classe);
     }
 
@@ -362,6 +447,7 @@ public sealed partial class ExecucoesViewModel : ObservableObject
         var quantidadeAnterior = escolhasPendentes.TryGetValue(id, out var existente) ? existente.Quantidade : 0;
         escolhasPendentes[id] = new EscolhaPendente(ferramenta, quantidadeAnterior + 1);
         ExecutarBuildCommand.NotifyCanExecuteChanged();
+        TestarSelecaoCommand.NotifyCanExecuteChanged();
         await Task.WhenAny(gravacaoAnterior);
         try
         {
@@ -379,6 +465,7 @@ public sealed partial class ExecucoesViewModel : ObservableObject
         {
             ConcluirEscolhaPendente(id);
             ExecutarBuildCommand.NotifyCanExecuteChanged();
+            TestarSelecaoCommand.NotifyCanExecuteChanged();
             AtualizarSituacoes();
         }
     }
@@ -482,6 +569,8 @@ public sealed partial class ExecucoesViewModel : ObservableObject
         {
             acao.Atualizar(FerramentaSelecionada);
         }
+
+        AtualizarEstadoDasAcoes();
     }
 
     private void MostrarFerramenta(FerramentaDeBuild? ferramenta)

@@ -133,6 +133,6 @@ public sealed partial class BuildRunnerCmd(ExecutorDeProcessos executor) : IBuil
         return executor.ExecutarLinhaDeComandoAsync(cmd, $"/d /v:off /s /c \"\".\\{wrapper}\" {argumentos}\"", raiz, saida, cancelamento, ambiente);
     }
 
-    [GeneratedRegex(@"\A[\p{L}\p{N}\p{M}_\-.:$=/\\, ]+\z")]
+    [GeneratedRegex(@"\A[\p{L}\p{N}\p{M}_\-.:$=/\\, #]+\z")]
     private static partial Regex ArgumentoPermitido();
 }

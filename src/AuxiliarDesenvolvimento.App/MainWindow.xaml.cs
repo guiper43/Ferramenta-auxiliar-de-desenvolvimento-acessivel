@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
+using AuxiliarDesenvolvimento.Aplicacao.Builds;
 using AuxiliarDesenvolvimento.App.Servicos;
 using AuxiliarDesenvolvimento.App.ViewModels;
 using CommunityToolkit.Mvvm.Input;
@@ -22,7 +23,14 @@ public partial class MainWindow : Window
         anunciador.DefinirDestinoComFoco(PainelDeCodigo);
         DataContext = viewModel;
         viewModel.FocoNaListaSolicitado += (_, item) => FocarNaLista(item);
-        viewModel.AmbienteAberto += (_, _) => FocarNaAbaBuild();
+        viewModel.AmbienteAberto += (_, _) =>
+        {
+            EsquecerRetornoDoMenu();
+            DescartarTestesDoMenu();
+            AbrirNaArvore();
+        };
+        MenuDoRepositorio.PreviewGotKeyboardFocus += (_, e) => CapturarRetornoDoMenu(e.OldFocus as UIElement);
+        MenuDoRepositorio.IsKeyboardFocusWithinChanged += (_, _) => EsquecerRetornoAoSairDoMenu();
         viewModel.Codigo.PosicaoSolicitada += (_, posicao) => PosicionarNoCodigo(posicao);
         PainelDeCodigo.Conectar(viewModel.Codigo);
         PainelDeCodigo.AtalhoGlobalAcionado += (_, atalho) => TratarAtalhoDoEditor(atalho);
@@ -30,7 +38,6 @@ public partial class MainWindow : Window
         PainelDeCodigo.PesquisaDeArquivoSolicitada += (_, _) => _ = PesquisarArquivoAsync();
         ListaDaPilha.GotKeyboardFocus += (_, e) => FocarItemDaPilha(e);
         ArvoreDeVariaveis.GotKeyboardFocus += (_, e) => FocarPrimeiraVariavel(e);
-        BotaoCancelarBuild.IsVisibleChanged += (_, _) => DevolverFocoAoOcultar(BotaoCancelarBuild, CampoSituacaoDoBuild);
         BotaoCancelarSincronizacao.IsVisibleChanged += (_, _) => DevolverFocoAoOcultar(BotaoCancelarSincronizacao, CampoSituacaoDaSincronizacao);
         BotaoPararAplicacao.IsVisibleChanged += (_, _) => DevolverFocoAoOcultar(BotaoPararAplicacao, CampoSituacaoDaAplicacao);
         Loaded += async (_, _) => await viewModel.CarregarCommand.ExecuteAsync(null);
@@ -74,25 +81,206 @@ public partial class MainWindow : Window
     {
         var focoAnterior = Keyboard.FocusedElement as UIElement;
         var fechado = await ViewModel.FecharRepositorioAsync();
-        if (!fechado && focoAnterior is { IsVisible: true })
+        if (fechado)
         {
-            focoAnterior.Focus();
+            EsquecerRetornoDoMenu();
+            DescartarTestesDoMenu();
+        }
+        else if (!(focoAnterior is { IsVisible: true, IsEnabled: true } && focoAnterior.Focus()))
+        {
+            DevolverFoco(false, null);
         }
 
         return fechado;
     }
 
-    private void FocarNaAbaBuild()
+    private void AbrirNaArvore()
     {
-        Abas.SelectedItem = AbaBuild;
-        Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+        Abas.SelectedItem = AbaCodigo;
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
         {
-            if (ViewModel.TemRepositorioAberto)
+            if (!ViewModel.TemRepositorioAberto || !ReferenceEquals(Abas.SelectedItem, AbaCodigo))
             {
-                AbaBuild.Focus();
+                return;
+            }
+
+            AbaCodigo.Focus();
+            _ = PainelDeCodigo.FocarArvoreAsync();
+        });
+    }
+
+    private void FocarNaAba(TabItem aba, Control? controle = null)
+    {
+        Abas.SelectedItem = aba;
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+        {
+            if (!ViewModel.TemRepositorioAberto || !ReferenceEquals(Abas.SelectedItem, aba))
+            {
+                return;
+            }
+
+            if (controle is { IsEnabled: true, IsVisible: true })
+            {
+                controle.Focus();
+            }
+            else
+            {
+                aba.Focus();
             }
         });
     }
+
+    private void AbrirMenu()
+    {
+        if (!ViewModel.TemRepositorioAberto || ItemMenu.IsSubmenuOpen || !ViewModel.Codigo.AmbienteAtivo(ViewModel.Codigo.AmbienteAtual))
+        {
+            return;
+        }
+
+        ItemMenu.Focus();
+        CapturarRetornoDoMenu(Keyboard.FocusedElement as UIElement);
+        ItemMenu.IsSubmenuOpen = true;
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+        {
+            if (ViewModel.TemRepositorioAberto && ItemMenu.IsSubmenuOpen && ItemMenu.ItemContainerGenerator.ContainerFromIndex(0) is MenuItem primeiro)
+            {
+                primeiro.Focus();
+            }
+        });
+    }
+
+    private void AoAbrirMenu(object sender, RoutedEventArgs e)
+    {
+        if (ReferenceEquals(e.OriginalSource, ItemMenu))
+        {
+            _ = AtualizarTestesDoMenuAsync();
+        }
+    }
+
+    private async Task AtualizarTestesDoMenuAsync()
+    {
+        var consulta = ++consultaDosTestesDoMenu;
+        ExibirTestesDoMenu(PainelDeCodigo.ClasseDeTesteNoEditor(), null);
+        using var prazo = new CancellationTokenSource(PrazoDosTestesDoMenu);
+        var metodo = await PainelDeCodigo.MetodoDeTesteNoCursorAsync(prazo.Token);
+        if (consulta == consultaDosTestesDoMenu && ViewModel.TemRepositorioAberto && ItemMenu.IsSubmenuOpen)
+        {
+            ExibirTestesDoMenu(PainelDeCodigo.ClasseDeTesteNoEditor(), metodo);
+        }
+    }
+
+    private void DescartarTestesDoMenu()
+    {
+        consultaDosTestesDoMenu++;
+        ExibirTestesDoMenu(null, null);
+    }
+
+    private void ExibirTestesDoMenu(ClasseDeTeste? classe, ClasseDeTeste? metodo)
+    {
+        var exibido = ViewModel.Execucoes.MetodoEmExecucao ?? metodo;
+        ItemTestarClasse.CommandParameter = classe;
+        ItemTestarMetodo.CommandParameter = exibido;
+        var nome = exibido?.Metodo?.Replace("_", "__", StringComparison.Ordinal);
+        ItemTestarMetodo.RotuloParado = nome is null ? null : $"Executar somente o _método {nome}";
+        ItemTestarMetodo.RotuloEmExecucao = nome is null ? null : $"Parar o teste do _método {nome}";
+        ItemTestarMetodo.Visibility = exibido is null ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void AoFecharMenu(object sender, RoutedEventArgs e)
+    {
+        if (!ReferenceEquals(e.OriginalSource, ItemMenu))
+        {
+            return;
+        }
+
+        var editor = editorAntesDoMenu;
+        var foco = focoAntesDoMenu;
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+        {
+            if (ItemMenu.IsSubmenuOpen)
+            {
+                return;
+            }
+
+            var focado = Keyboard.FocusedElement as UIElement;
+            var semFoco = focado is null || MenuDoRepositorio.IsAncestorOf(focado);
+            if (ViewModel.TemRepositorioAberto && IsActive && semFoco)
+            {
+                DevolverFoco(editor, foco);
+            }
+
+            EsquecerRetornoDoMenu();
+            DescartarTestesDoMenu();
+        });
+    }
+
+    private void EsquecerRetornoAoSairDoMenu()
+    {
+        if (MenuForaDeUso())
+        {
+            Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+            {
+                if (MenuForaDeUso())
+                {
+                    EsquecerRetornoDoMenu();
+                }
+            });
+        }
+    }
+
+    private bool MenuForaDeUso() => !MenuDoRepositorio.IsKeyboardFocusWithin && !ItemMenu.IsSubmenuOpen;
+
+    private void CapturarRetornoDoMenu(UIElement? origem)
+    {
+        if (MenuForaDeUso())
+        {
+            EsquecerRetornoDoMenu();
+        }
+
+        if (retornoDoMenuCapturado || origem is not null && MenuDoRepositorio.IsAncestorOf(origem))
+        {
+            return;
+        }
+
+        retornoDoMenuCapturado = true;
+        editorAntesDoMenu = PainelDeCodigo.EditorComFoco;
+        focoAntesDoMenu = origem;
+    }
+
+    private void EsquecerRetornoDoMenu()
+    {
+        retornoDoMenuCapturado = false;
+        editorAntesDoMenu = false;
+        focoAntesDoMenu = null;
+    }
+
+    private void DevolverFoco(bool editor, UIElement? foco)
+    {
+        if (!ViewModel.TemRepositorioAberto)
+        {
+            return;
+        }
+
+        if (editor && ReferenceEquals(Abas.SelectedItem, AbaCodigo))
+        {
+            PainelDeCodigo.FocarEditor();
+            return;
+        }
+
+        if (foco is { IsVisible: true, IsEnabled: true } && !MenuDoRepositorio.IsAncestorOf(foco) && foco.Focus())
+        {
+            return;
+        }
+
+        if (Abas.SelectedItem is TabItem aba)
+        {
+            aba.Focus();
+        }
+    }
+
+    private void AoEscolherFerramentaEPerfil(object sender, RoutedEventArgs e) => FocarNaAba(AbaBuild, SeletorDeFerramenta);
+
+    private void AoEscolherPortaDeDebug(object sender, RoutedEventArgs e) => FocarNaAba(AbaDebug, CampoPortaDeDebug);
 
     private void DevolverFocoAoOcultar(Button botao, Control destino)
     {
@@ -131,10 +319,21 @@ public partial class MainWindow : Window
         }
     }
 
+    private bool editorAntesDoMenu;
+    private static readonly TimeSpan PrazoDosTestesDoMenu = TimeSpan.FromSeconds(1);
+    private bool retornoDoMenuCapturado;
+    private int consultaDosTestesDoMenu;
+    private UIElement? focoAntesDoMenu;
+
     private MainWindowViewModel ViewModel => (MainWindowViewModel)DataContext;
 
     private void AoPressionarTecla(object sender, KeyEventArgs e)
     {
+        if (ItemMenu.IsSubmenuOpen)
+        {
+            return;
+        }
+
         PainelDeCodigo.CancelarFocoAposAbertura();
         var tecla = e.Key == Key.System ? e.SystemKey : e.Key;
         if (TratarAtalho(Keyboard.Modifiers, tecla, e.IsRepeat))
@@ -145,6 +344,11 @@ public partial class MainWindow : Window
 
     private void TratarAtalhoDoEditor(string atalho)
     {
+        if (ItemMenu.IsSubmenuOpen)
+        {
+            return;
+        }
+
         if (atalho is "Ctrl+Tab" or "Ctrl+Shift+Tab")
         {
             TrocarDeAba(atalho == "Ctrl+Tab" ? 1 : -1);
@@ -158,6 +362,10 @@ public partial class MainWindow : Window
             "Ctrl+Shift+W" => (ModifierKeys.Control | ModifierKeys.Shift, Key.W),
             "Ctrl+Shift+E" => (ModifierKeys.Control | ModifierKeys.Shift, Key.E),
             "Alt+1" => (ModifierKeys.Alt, Key.D1),
+            "Alt+2" => (ModifierKeys.Alt, Key.D2),
+            "Alt+3" => (ModifierKeys.Alt, Key.D3),
+            "Alt+4" => (ModifierKeys.Alt, Key.D4),
+            "Alt+M" => (ModifierKeys.Alt, Key.M),
             "F5" => (ModifierKeys.None, Key.F5),
             "Shift+F9" => (ModifierKeys.Shift, Key.F9),
             "Shift+F10" => (ModifierKeys.Shift, Key.F10),
@@ -175,6 +383,14 @@ public partial class MainWindow : Window
             TratarAtalho(valor.Modificadores, valor.Tecla, repeticao: false);
         }
     }
+
+    private TabItem? AbaDoAtalho(Key tecla) => tecla switch
+    {
+        Key.D2 => AbaBuild,
+        Key.D3 => AbaDebug,
+        Key.D4 => AbaSincronizacao,
+        _ => null,
+    };
 
     private void TrocarDeAba(int direcao)
     {
@@ -202,6 +418,26 @@ public partial class MainWindow : Window
         if (modificadores == (ModifierKeys.Control | ModifierKeys.Shift) && tecla == Key.E)
         {
             ExibirCodigo(PainelDeCodigo.FocarEditor);
+            return true;
+        }
+
+        if (modificadores == ModifierKeys.Alt && AbaDoAtalho(tecla) is { } aba)
+        {
+            if (!repeticao)
+            {
+                FocarNaAba(aba);
+            }
+
+            return true;
+        }
+
+        if (modificadores == ModifierKeys.Alt && tecla == Key.M)
+        {
+            if (!repeticao)
+            {
+                AbrirMenu();
+            }
+
             return true;
         }
 

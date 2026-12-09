@@ -185,6 +185,22 @@ public sealed class ProcessosTests : IDisposable
     }
 
     [Fact]
+    public async Task BuildPassaOMetodoDeTesteDoMaven()
+    {
+        var raiz = pasta.Combinar("repo");
+        Directory.CreateDirectory(raiz);
+        await File.WriteAllTextAsync(Path.Combine(raiz, ComandosDeBuild.WrapperDoMaven),
+            "@echo argumentos %*\r\n@exit /b 0\r\n");
+        var comando = ComandosDeBuild.Montar(FerramentaDeBuild.Maven, AcaoDeBuild.TestarClasse,
+            new ClasseDeTeste("br.empresa.CalculoTest", "", "deve_somar"));
+
+        var resultado = await new BuildRunnerCmd(executor).ExecutarAsync(raiz, comando, saida, CancellationToken.None);
+
+        Assert.Equal(ResultadoDoProcesso.Encerrado(0), resultado);
+        Assert.Contains(saida.Linhas, linha => linha.Texto.Contains(" -Dtest=br.empresa.CalculoTest#deve_somar ", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task BuildRecusaArgumentoQueOInterpretadorAlteraria()
     {
         var comando = ComandosDeBuild.Montar(FerramentaDeBuild.Gradle, AcaoDeBuild.TestarClasse,

@@ -11,23 +11,42 @@ public sealed partial class AcaoDeBuildViewModel(AcaoDeBuild acao) : ObservableO
     private string conteudo = string.Empty;
 
     [ObservableProperty]
+    private string conteudoEmExecucao = string.Empty;
+
+    [ObservableProperty]
     private string nomeAcessivel = string.Empty;
 
     [ObservableProperty]
     private string ajuda = OrientacaoSemFerramenta;
 
+    [ObservableProperty]
+    private string ajudaDoMenu = OrientacaoSemFerramenta;
+
     public AcaoDeBuild Acao { get; } = acao;
+
+    [ObservableProperty]
+    private bool emExecucao;
+
+    public void DefinirEmExecucao(bool valor) => EmExecucao = valor;
 
     public void Atualizar(FerramentaDeBuild? ferramenta)
     {
         var exibida = ferramenta ?? FerramentaDeBuild.Gradle;
-        var rotulo = $"Executar {ComandosDeBuild.NomeDoComando(exibida, Acao)}";
-        Conteudo = ComTeclaDeAcesso(rotulo, exibida);
-        NomeAcessivel = rotulo;
-        Ajuda = ferramenta is { } escolhida ? ComandosDeBuild.Explicar(escolhida, Acao) : OrientacaoSemFerramenta;
+        var comando = ComandosDeBuild.NomeDoComando(exibida, Acao);
+        var comandoComTecla = ComTeclaDeAcesso(comando, exibida);
+        Conteudo = $"Executar {comandoComTecla}";
+        ConteudoEmExecucao = $"Parar {comandoComTecla}";
+        NomeAcessivel = $"Executar {comando}";
+        var explicacao = ferramenta is { } escolhida ? ComandosDeBuild.Explicar(escolhida, Acao) : null;
+        Ajuda = explicacao is null
+            ? OrientacaoSemFerramenta
+            : $"{explicacao} Fica pressionado enquanto o build roda; acionar de novo cancela o build.";
+        AjudaDoMenu = explicacao is null
+            ? OrientacaoSemFerramenta
+            : $"{explicacao} Enquanto o build roda, o item passa a começar por Parar; acionar de novo cancela o build.";
     }
 
-    private string ComTeclaDeAcesso(string rotulo, FerramentaDeBuild ferramenta)
+    private string ComTeclaDeAcesso(string comando, FerramentaDeBuild ferramenta)
     {
         var (palavra, posicaoNaPalavra) = (ferramenta, Acao) switch
         {
@@ -41,7 +60,7 @@ public sealed partial class AcaoDeBuildViewModel(AcaoDeBuild acao) : ObservableO
             (_, AcaoDeBuild.Testar) => ("test", 0),
             _ => ("classe", 2),
         };
-        var inicioDaPalavra = rotulo.IndexOf(palavra, StringComparison.Ordinal);
-        return inicioDaPalavra < 0 ? rotulo : rotulo.Insert(inicioDaPalavra + posicaoNaPalavra, "_");
+        var inicioDaPalavra = comando.IndexOf(palavra, StringComparison.Ordinal);
+        return inicioDaPalavra < 0 ? comando : comando.Insert(inicioDaPalavra + posicaoNaPalavra, "_");
     }
 }

@@ -1,8 +1,9 @@
 using System.Text.RegularExpressions;
+using AuxiliarDesenvolvimento.Aplicacao.Codigo.Editor;
 
 namespace AuxiliarDesenvolvimento.Aplicacao.Builds;
 
-public sealed partial record ClasseDeTeste(string NomeQualificado, string Modulo)
+public sealed partial record ClasseDeTeste(string NomeQualificado, string Modulo, string? Metodo = null)
 {
     private static readonly string[] PastasDeTeste = ["src/test/java/", "src/test/kotlin/"];
     private static readonly string[] SufixosDeTeste = ["Test", "Tests", "IT", "TestCase"];
@@ -10,6 +11,23 @@ public sealed partial record ClasseDeTeste(string NomeQualificado, string Modulo
     public string NomeSimples => NomeQualificado[(NomeQualificado.LastIndexOf('.') + 1)..];
 
     public string Descricao => Modulo.Length == 0 ? NomeQualificado : $"{NomeQualificado}, módulo {Modulo}";
+
+    public string FiltroDoMaven => Metodo is null ? NomeQualificado : $"{NomeQualificado}#{Metodo}";
+
+    public string FiltroDoGradle => Metodo is null ? NomeQualificado : $"{NomeQualificado}.{Metodo}";
+
+    public static ClasseDeTeste? DoArquivo(string arquivoRelativo) => Extrair([arquivoRelativo]).SingleOrDefault();
+
+    public ClasseDeTeste? NoMetodo(DeclaracaoJava? declaracao)
+    {
+        if (declaracao is not { Tipo: "Método" } || declaracao.Caminho != NomeSimples)
+        {
+            return null;
+        }
+
+        var nome = declaracao.Assinatura.Split('(')[0];
+        return NomeDeClasseValido().IsMatch(nome) && !nome.Contains('.') ? this with { Metodo = nome } : null;
+    }
 
     public static IReadOnlyList<ClasseDeTeste> Extrair(IEnumerable<string> arquivosRelativos) =>
         [.. arquivosRelativos
