@@ -3,6 +3,7 @@ using System.Windows;
 using AuxiliarDesenvolvimento.Aplicacao;
 using AuxiliarDesenvolvimento.Aplicacao.Codigo;
 using AuxiliarDesenvolvimento.Aplicacao.Codigo.Editor;
+using AuxiliarDesenvolvimento.Aplicacao.ControleDeVersao;
 using AuxiliarDesenvolvimento.Aplicacao.Depuracao;
 using AuxiliarDesenvolvimento.Aplicacao.Execucoes;
 using AuxiliarDesenvolvimento.Aplicacao.Repositorios;
@@ -46,7 +47,9 @@ public partial class App : Application
         colecao.AddSingleton<IProtecaoDeSegredos, ProtecaoDeSegredosDpapi>();
         colecao.AddSingleton<IRepositorioStore>(provedor => new RepositorioStoreJson(
             pastaDeDados, provedor.GetRequiredService<CaminhosPortateis>(), provedor.GetRequiredService<IProtecaoDeSegredos>()));
-        colecao.AddSingleton<IGitRepositoryInfo, GitCli>();
+        colecao.AddSingleton<GitCli>();
+        colecao.AddSingleton<IGitRepositoryInfo>(provedor => provedor.GetRequiredService<GitCli>());
+        colecao.AddSingleton<IControleDeVersao>(provedor => provedor.GetRequiredService<GitCli>());
         colecao.AddSingleton<ICaminhosFisicos, CaminhosFisicosDoWindows>();
         colecao.AddSingleton(new PublicacaoDoContextPath(PastaDoOneDrive.Localizar()));
         colecao.AddSingleton<IScriptDeSincronizacao>(new ScriptDeSincronizacaoNaPasta(pastaDoAplicativo));
@@ -77,6 +80,7 @@ public partial class App : Application
         colecao.AddSingleton<CodigoViewModel>();
         colecao.AddSingleton<DepuracaoViewModel>();
         colecao.AddSingleton<AplicacaoViewModel>();
+        colecao.AddSingleton<GitViewModel>();
         colecao.AddSingleton<MainWindowViewModel>();
         colecao.AddSingleton<MainWindow>();
         return colecao;

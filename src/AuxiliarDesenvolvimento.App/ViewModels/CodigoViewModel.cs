@@ -21,6 +21,7 @@ public sealed partial class CodigoViewModel : ObservableObject
     private readonly Notificador notificador;
     private readonly EditorDeArquivoViewModel editor;
     private AmbienteDoRepositorio? ambiente;
+    private AmbienteDoRepositorio? ambienteAtivo;
     private PontoDeParada? pausa;
     private bool alternandoBreakpoint;
     private CancellationTokenSource? listagemDaArvore;
@@ -66,9 +67,12 @@ public sealed partial class CodigoViewModel : ObservableObject
     public bool AmbienteAtivo(AmbienteDoRepositorio? candidato) =>
         candidato is { Fechando: false } && ReferenceEquals(ambiente, candidato);
 
-    public void Exibir(AmbienteDoRepositorio? aberto)
+    public void Exibir(AmbienteDoRepositorio? aberto) => Exibir(aberto, aberto);
+
+    public void Exibir(AmbienteDoRepositorio? aberto, AmbienteDoRepositorio? ativo)
     {
         ambiente = aberto;
+        ambienteAtivo = ativo;
         pausa = null;
         listagemDaArvore?.Cancel();
         listagemDaArvore = null;
@@ -77,7 +81,7 @@ public sealed partial class CodigoViewModel : ObservableObject
         situacaoDaArvore = MensagemCarregandoArvore;
         if (aberto is not null && cadastro.Buscar(aberto.IdDoRepositorio) is { } repositorio)
         {
-            editor.Conectar(repositorio, aberto);
+            editor.Conectar(repositorio, aberto, cadastro.EspacoDe(repositorio.Id));
             _ = CarregarArvoreAsync(() => true);
         }
         else
@@ -87,6 +91,8 @@ public sealed partial class CodigoViewModel : ObservableObject
 
         AtualizarMarcas();
     }
+
+    public void TrocarAtivo(AmbienteDoRepositorio ativo) => ambienteAtivo = ativo;
 
     public async Task<bool> CarregarArvoreAsync(Func<bool> podeSubstituir)
     {
@@ -100,7 +106,9 @@ public sealed partial class CodigoViewModel : ObservableObject
         listagemDaArvore = listagem;
         try
         {
-            var lista = await arquivos.ListarAsync(repositorio, listagem.Token);
+            var lista = cadastro.EspacoDe(repositorio.Id) is { EhPacote: true } espaco
+                ? await arquivos.ListarAsync(espaco, listagem.Token)
+                : await arquivos.ListarAsync(repositorio, listagem.Token);
             if (!ListagemContinua(listagem, ambienteDaArvore, repositorio))
             {
                 return false;
@@ -305,7 +313,7 @@ public sealed partial class CodigoViewModel : ObservableObject
             return;
         }
 
-        if (cadastro.Buscar(ambienteDoArquivo.IdDoRepositorio) is not { } repositorio)
+        if (Localizar(ambienteDoArquivo, documento.CaminhoRelativo) is not { } local)
         {
             notificador.Informar("O repositório deste arquivo não está mais cadastrado.");
             return;
@@ -314,7 +322,7 @@ public sealed partial class CodigoViewModel : ObservableObject
         alternandoBreakpoint = true;
         try
         {
-            var resultado = await sessao.AlternarBreakpointAsync(repositorio, documento.CaminhoRelativo, posicao.Linha, posicao.TextoDaLinha);
+            var resultado = await sessao.AlternarBreakpointAsync(local.Repositorio.Repositorio, local.CaminhoRelativo, posicao.Linha, posicao.TextoDaLinha);
             AtualizarBreakpoints();
             notificador.Informar(resultado.Mensagem);
         }
@@ -344,8 +352,11 @@ public sealed partial class CodigoViewModel : ObservableObject
         }
 
         var conferida = editor.TextoSalvoNaVersao(posicao.IdDocumento, posicao.Versao);
-        var breakpoint = conferida
-            ? sessao.DescreverBreakpoint(ambienteDoArquivo.IdDoRepositorio, documento.CaminhoRelativo, posicao.Linha)
+        var localDoArquivo = Localizar(ambienteDoArquivo, documento.CaminhoRelativo);
+        var breakpoint = conferida && localDoArquivo is { } local
+            ? sessao.DescreverBreakpoint(local.Repositorio.Repositorio.Id, local.CaminhoRelativo, posicao.Linha)
+            : conferida
+            ? "sem breakpoint"
             : "breakpoints não conferidos enquanto houver alterações não salvas";
         var pausada = conferida && LinhaPausada == posicao.Linha ? ", execução pausada nesta linha" : string.Empty;
         var selecao = caracteresSelecionados > 0 ? $" {caracteresSelecionados} caracteres selecionados." : string.Empty;
@@ -355,12 +366,14 @@ public sealed partial class CodigoViewModel : ObservableObject
         notificador.Informar($"Linha {posicao.Linha} de {posicao.TotalDeLinhas}, coluna {posicao.Coluna}, {breakpoint}{pausada}.{selecao} {documento.CaminhoRelativo}: {estado}. {modo}.{contexto}");
     }
 
-    public async Task<Resultado> AbrirNaLinhaAsync(Repositorio repositorio, string caminhoRelativo, int linha, Func<bool> continuaValido)
+    public async Task<Resultado> AbrirNaLinhaAsync(Repositorio repositorio, string caminhoNoRepositorio, int linha, Func<bool> continuaValido)
     {
-        if (ambiente?.IdDoRepositorio != repositorio.Id)
+        if (ambiente is null || cadastro.EspacoDe(ambiente.IdDoRepositorio)?.Buscar(repositorio.Id) is not { } membro)
         {
             return Resultado.Falha($"{repositorio.NomeOriginal} não está aberto.");
         }
+
+        var caminhoRelativo = membro.CaminhoNoEspaco(caminhoNoRepositorio.Replace('\\', '/'));
 
         var ambienteDaAbertura = ambiente;
         if (editor.Documento is not { Modificado: true } aberto || !MesmoArquivo(aberto.CaminhoRelativo, caminhoRelativo))
@@ -460,13 +473,29 @@ public sealed partial class CodigoViewModel : ObservableObject
             return;
         }
 
-        LinhasComBreakpoint = pontosDeParada.LinhasDe(ambiente.IdDoRepositorio, documento.CaminhoRelativo);
+        if (Localizar(ambiente, documento.CaminhoRelativo) is not { } localDoArquivo)
+        {
+            LinhasComBreakpoint = new HashSet<int>();
+            LinhaPausada = null;
+            return;
+        }
+
+        var dono = localDoArquivo.Repositorio.Repositorio.Id;
+        LinhasComBreakpoint = pontosDeParada.LinhasDe(dono, localDoArquivo.CaminhoRelativo);
         LinhaPausada = pausa is { } local
-            && local.Repositorio == ambiente.IdDoRepositorio
-            && MesmoArquivo(local.Arquivo, documento.CaminhoRelativo)
+            && local.Repositorio == dono
+            && MesmoArquivo(local.Arquivo, localDoArquivo.CaminhoRelativo)
                 ? local.Linha
                 : null;
     }
+
+    public string? CaminhoNoRepositorioAtivo(string caminhoRelativo) =>
+        ambiente is not null && ambienteAtivo is not null && !ReferenceEquals(ambiente, ambienteAtivo)
+            ? Localizar(ambiente, caminhoRelativo) is { } local && local.Repositorio.Repositorio.Id == ambienteAtivo.IdDoRepositorio ? local.CaminhoRelativo : null
+            : caminhoRelativo;
+
+    private LocalNoEspaco? Localizar(AmbienteDoRepositorio aberto, string caminhoRelativo) =>
+        cadastro.EspacoDe(aberto.IdDoRepositorio)?.Localizar(caminhoRelativo);
 
     private static bool MesmoArquivo(string caminho, string outro) =>
         caminho.Replace('\\', '/').Equals(outro.Replace('\\', '/'), StringComparison.OrdinalIgnoreCase);

@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Teste das telas independentes e das seções do Git</title>
+<style>
+body { font-family: Segoe UI, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+fieldset { margin: 1.5rem 0; padding: 1rem; }
+legend { font-weight: bold; }
+textarea { width: 100%; min-height: 4rem; }
+code { background: #eee; padding: 0 .2rem; }
+</style>
+</head>
+<body>
+<main>
+<h1>Teste das telas independentes e das seções do Git</h1>
+<p>Versão de teste: a publicação atual em <code>artefatos\FADDA</code> do repositório, substituída por esta versão mantendo a sua pasta <code>dados</code>. Feche o FADDA aberto e abra o <code>FADDA.exe</code> dessa pasta. Para cada passo, marque o resultado e escreva o que o NVDA leu ou o que quer mudar. No fim, use Copiar resultado e cole no chat.</p>
+<p>O que mudou nesta versão: as telas do repositório deixaram de ser guias. Alt+1 abre Código e Alt+2 abre Git; setas e Ctrl+Tab não trocam mais de tela, e Build e execução, Debug e Sincronização ficam no menu Alt+M, submenu Ir para. O Git abre direto em Alterações e tem quatro seções com atalhos próprios: Ctrl+1 Alterações, Ctrl+2 Preparadas, Ctrl+3 Histórico e Ctrl+4 Funções.</p>
+<p>Para testar sem mexer nos seus projetos, há um repositório de prática em <code>artefatos\repositorio-de-teste-do-git\projeto</code>, com um remoto local ao lado. Ele já vem com um arquivo modificado (<code>src/App.java</code>), um preparado (<code>src/Pedido.java</code>), um excluído (<code>docs/antigo.md</code>) e um não rastreado (<code>notas.txt</code>). No remoto há a branch <code>feature/exemplo</code>, com dois commits. O repositório também tem um hook de teste que recusa todo commit, para você experimentar o Desativar verificação. Se ele ainda não estiver cadastrado, use Adicionar repositório e confirme o nome sugerido.</p>
+<p>Também há um pacote de prática, uma pasta com dois repositórios, em <code>artefatos\pacote-de-teste-do-git</code>: <code>api</code> e <code>web</code>, cada um com um arquivo modificado (<code>src/A.java</code>) e um não rastreado. Ele é usado nos passos 13 a 16.</p>
+
+<form id="roteiro">
+<fieldset>
+<legend>Passo 1: Telas sem guias</legend>
+<p>Abra o repositório de prática. Esperado: o foco vai à árvore de arquivos. Pressione Alt+2: vai ao Git. Pressione Alt+1: volta à árvore. Confira que as setas e o Ctrl+Tab, na árvore e no Git, não trocam de tela, e que Alt+3 e Alt+4 não fazem nada. Abra o menu (Alt+M) e o submenu Ir para (P): Código (Alt+1), Git (Alt+2), Build e execução, Debug e Sincronização. Escolha Build e execução: o foco vai à caixa Ferramenta de build. Diga se sente falta das guias em algum momento.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 2: Entrar no Git por Alterações</legend>
+<p>Pressione Alt+2. Esperado: o foco vai direto ao primeiro item da lista Alterações, lida como "Alterações, 3 arquivos", e o NVDA anuncia o resumo e a branch. Os itens são lidos como "App.java, modificado, em src". Shift+Tab, a partir da lista, chega ao campo Situação da branch, só leitura. Repita o Alt+2 com o foco no editor de código.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 3: Ctrl+1 e Ctrl+2</legend>
+<p>No Git, Ctrl+2 vai à lista Preparadas, com Pedido.java, e Ctrl+1 volta a Alterações. Em Alterações, Espaço em App.java prepara o arquivo: anúncio "App.java preparado para o commit." e o foco fica no próximo item da mesma lista. Em Preparadas, Espaço remove da preparação. Esvazie uma das listas (por exemplo, Remover todas da preparação, Alt+T, em Preparadas) e volte a ela: esperado, a lista é lida com a frase "Ainda não há arquivos preparados para o commit…", que também aparece escrita na tela. Em Alterações vazia, a frase é "Ainda não há arquivos alterados por aqui…". Diga se o texto está bom e se a dinâmica entre as duas listas funciona para você.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 4: Diferenças e abrir o arquivo</legend>
+<p>Em Alterações ou Preparadas, Enter abre as diferenças do arquivo (F7 e Shift+F7 entre os trechos, Escape fecha e devolve o foco ao item), e Shift+Enter abre o arquivo na tela Código. Os botões Ver diferenças (Alt+D) e Abrir arquivo (Alt+B) fazem o mesmo.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 5: Descartar alterações</legend>
+<p>Em Alterações, selecione notas.txt e use o botão Descartar alterações... (Alt+E) ou Delete. Esperado: a pergunta de enviar o arquivo não rastreado para a Lixeira, com o foco em Não; Enter em Não cancela e devolve o foco à lista. Repita e responda Sim. Depois descarte App.java: a pergunta avisa que o arquivo volta ao último commit, inclusive o que estiver preparado. Em Preparadas, o descarte também funciona: Pedido.java volta ao último commit. Diga se as perguntas deixam claro o que vai ser perdido.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 6: Mensagem do commit e Desativar verificação</legend>
+<p>Prepare um arquivo e vá a Preparadas (Ctrl+2). Tab a partir da lista: botões da lista, Alterar o último commit (Alt+L), Mensagem do commit (Alt+O), Desativar verificação (--no-verify) (Alt+V), Fazer commit (Alt+F) e Commit e enviar (push) (Alt+N). Escreva a mensagem e use Ctrl+Enter. Esperado: o hook de teste recusa o commit, e o NVDA lê o motivo. Marque Desativar verificação e repita: "Commit feito: …", o campo fica vazio e a caixa se desmarca sozinha. Confira que em Alterações, Histórico e Funções não há campo de mensagem.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 7: Commit e enviar</legend>
+<p>Prepare outro arquivo, deixe algum ainda em Alterações, marque Desativar verificação, escreva a mensagem e use Ctrl+Shift+Enter (ou Commit e enviar). Esperado: a pergunta "1 arquivo em Alterações não está preparado e fica fora do commit e do envio.", com as opções de enviar sem ele ou preparar todos. Ao escolher, o anúncio diz o commit e o envio, como "Commit feito: …. Commits enviados para origin/main.". Toda janela de escolha tem o botão Cancelar no fim, e Escape cancela sem fazer nada; teste Escape nesta pergunta antes de escolher.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 8: Histórico</legend>
+<p>Pressione Ctrl+3. Esperado: o foco vai ao commit mais recente, lido como "resumo, autor, data, hash, atual, main". As setas percorrem os commits; Tab chega aos Detalhes do commit (Alt+O), com a mensagem e o total de arquivos. Enter num commit vai à lista Arquivos do commit (Alt+I); Enter num arquivo mostra a diferença dele naquele commit, e Escape volta ao histórico.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 9: Checkout de um commit, amend e revert</legend>
+<p>No histórico, selecione o commit mais antigo e use Checkout deste commit... (Alt+C). Esperado: a explicação de que o Git deixa o HEAD destacado e duas opções. Escolha criar uma branch: o nome sugerido é <code>commit-</code> seguido do hash; um nome inválido ou repetido é recusado com o motivo. Confira que a Situação da branch passa à branch nova. Volte à main pelas Funções (passo 10). No commit mais recente, Alterar o último commit (Alt+L) leva à mensagem em Preparadas, já com o texto do commit. Reverter este commit (Alt+V) pede confirmação e cria um commit novo. Diga se o checkout deveria perguntar ou fazer direto uma das duas opções.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 10: Funções, branches e merge</legend>
+<p>Pressione Ctrl+4. Esperado: o foco vai à lista Branches, com "main, atual, segue origin/main" e "origin/feature/exemplo, remota". Enter numa branch troca para ela; na remota, cria a branch local feature/exemplo que segue a remota. Volte à main e use Merge na branch atual... (Alt+R) com feature/exemplo selecionada: pede confirmação e anuncia o merge concluído. Teste também Nova branch... (Alt+N), Buscar (fetch) (Alt+A), Receber (pull) (Alt+C) e Abortar merge ou revert... (Alt+V), que sem operação em andamento avisa que não há nada a abortar.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 11: Enviar com alterações sem commit</legend>
+<p>Com algum arquivo alterado e um commit ainda não enviado, use Enviar (push) (Alt+E) em Funções. Esperado: a pergunta "Há 1 arquivo alterado sem commit…", com Enviar sem elas ou Preparar as alterações para o commit; a segunda leva a Alterações com o foco na lista. Sem commits a enviar, o anúncio diz isso e aponta as alterações pendentes. Uma branch sem branch remota é publicada em origin.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 12: Descartar a partir do Histórico ou das Funções</legend>
+<p>Em Histórico ou Funções, use Descartar alterações... Esperado: uma lista com os arquivos alterados; escolha um e confirme. O arquivo volta ao último commit, como no passo 5.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 13: Cadastrar a pasta com vários repositórios</legend>
+<p>Use Adicionar repositório e escolha a pasta <code>pacote-de-teste-do-git</code>, e não uma das subpastas. Esperado: a pergunta "A pasta pacote-de-teste-do-git tem 2 repositórios Git: api, web. Cadastrar a pasta como um pacote…?". Responda Sim: a lista mostra um só item, lido como "pacote-de-teste-do-git, pacote com 2 repositórios, …".</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 14: Árvore de arquivos do pacote</legend>
+<p>Abra o pacote. Esperado: o título "pacote-de-teste-do-git, ativo api - FADDA" e, na árvore, api e web no primeiro nível, cada um expandido separadamente. Abra <code>web/src/A.java</code> pela árvore e pelo Ctrl+O, edite e salve com Ctrl+S.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 15: Git separado por repositório</legend>
+<p>Pressione Alt+2. Esperado: o foco vai a Alterações do repositório selecionado. Shift+Tab duas vezes chega à lista Repositórios do pacote, lida como "api, 2 alterações, nenhuma preparada. Branch main."; Seta para baixo escolhe web, e Tab volta à seção. Alterações, preparadas, mensagem, histórico e branches passam a ser só de web. Escreva uma mensagem em web, troque para api e volte: a mensagem de web reaparece. Shift+Enter numa alteração de web abre <code>web/…</code> na tela Código.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 16: Trocar o repositório ativo</legend>
+<p>No menu (Alt+M), use Escolher repositório ativo (Alt+I) e escolha web: anúncio "Repositório ativo: web…" e o título "…, ativo web - FADDA".</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 17: Ficou de fora</legend>
+<p>Não fazem parte desta entrega: stash, preparar só uma parte de um arquivo, reverter commit de merge, rebase e push forçado. Escreva aqui o que quer na próxima evolução e em que ordem.</p>
+</fieldset>
+
+</form>
+<p><button type="button" id="copiar">Copiar resultado</button></p>
+<p id="situacao" role="status" aria-live="polite"></p>
+</main>
+
+<script>
+const formulario = document.getElementById('roteiro');
+formulario.querySelectorAll('fieldset').forEach((grupo, indice) => {
+  const numero = indice + 1;
+  const resultado = document.createElement('div');
+  resultado.setAttribute('role', 'radiogroup');
+  resultado.setAttribute('aria-label', `Resultado do passo ${numero}`);
+  ['Funcionou', 'Falhou', 'Não testado'].forEach((texto, posicao) => {
+    const rotulo = document.createElement('label');
+    const opcao = document.createElement('input');
+    opcao.type = 'radio';
+    opcao.name = `resultado${numero}`;
+    opcao.value = texto;
+    if (posicao === 2) opcao.checked = true;
+    rotulo.append(opcao, ` ${texto} `);
+    resultado.append(rotulo);
+  });
+  const rotuloDaObservacao = document.createElement('label');
+  rotuloDaObservacao.htmlFor = `observacao${numero}`;
+  rotuloDaObservacao.textContent = `Observação do passo ${numero}`;
+  const observacao = document.createElement('textarea');
+  observacao.id = `observacao${numero}`;
+  grupo.append(resultado, rotuloDaObservacao, observacao);
+});
+
+let copiando = false;
+
+async function copiarResultado() {
+  const linhas = ['Teste da tela de Git'];
+  formulario.querySelectorAll('fieldset').forEach((grupo, indice) => {
+    const titulo = grupo.querySelector('legend').textContent;
+    const marcado = grupo.querySelector('input:checked').value;
+    const observacao = grupo.querySelector('textarea').value.trim();
+    linhas.push(`${titulo}: ${marcado}${observacao ? '. ' + observacao : ''}`);
+  });
+  const texto = linhas.join('\n');
+  const situacao = document.getElementById('situacao');
+  document.getElementById('resultado-para-copiar')?.remove();
+  try {
+    await navigator.clipboard.writeText(texto);
+    situacao.textContent = 'Resultado copiado. Cole no chat.';
+    return;
+  } catch {
+  }
+  const area = document.createElement('textarea');
+  area.id = 'resultado-para-copiar';
+  area.value = texto;
+  area.setAttribute('aria-label', 'Resultado para copiar');
+  document.getElementById('copiar').after(area);
+  area.focus();
+  area.select();
+  let copiado = false;
+  try {
+    copiado = document.execCommand('copy');
+  } catch {
+  }
+  if (copiado) {
+    area.remove();
+    document.getElementById('copiar').focus();
+    situacao.textContent = 'Resultado copiado. Cole no chat.';
+  } else {
+    situacao.textContent = 'Não foi possível copiar automaticamente. O resultado está selecionado no campo Resultado para copiar. Pressione Ctrl+C e cole no chat.';
+  }
+}
+
+document.getElementById('copiar').addEventListener('click', async () => {
+  if (copiando) return;
+  copiando = true;
+  try {
+    await copiarResultado();
+  } finally {
+    copiando = false;
+  }
+});
+</script>
+</body>
+</html>

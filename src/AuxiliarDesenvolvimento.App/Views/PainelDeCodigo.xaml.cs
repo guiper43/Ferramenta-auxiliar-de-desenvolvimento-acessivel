@@ -44,7 +44,9 @@ public partial class PainelDeCodigo : UserControl, ISuperficieDoEditor, IDestino
     public bool EditorComFoco => Painel.EditorComFoco || Painel.IsKeyboardFocusWithin;
 
     public ClasseDeTeste? ClasseDeTesteNoEditor() =>
-        viewModel?.Editor.Documento is { } documento ? ClasseDeTeste.DoArquivo(documento.CaminhoRelativo) : null;
+        viewModel?.Editor.Documento is { } documento && viewModel.CaminhoNoRepositorioAtivo(documento.CaminhoRelativo) is { } caminho
+            ? ClasseDeTeste.DoArquivo(caminho)
+            : null;
 
     public async Task<ClasseDeTeste?> MetodoDeTesteNoCursorAsync(CancellationToken cancelamento)
     {

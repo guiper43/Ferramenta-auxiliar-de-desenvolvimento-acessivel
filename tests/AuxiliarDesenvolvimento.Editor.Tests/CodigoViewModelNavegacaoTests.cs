@@ -99,7 +99,7 @@ public sealed class CodigoViewModelNavegacaoTests : IDisposable
 
         noA.EstaSelecionado = false;
         noB.EstaSelecionado = true;
-        dialogos.Escolhas.Enqueue(2);
+        dialogos.Escolhas.Enqueue(null);
 
         await codigo.AbrirDaArvoreAsync(noB);
 
@@ -187,6 +187,8 @@ public sealed class CodigoViewModelNavegacaoTests : IDisposable
 
         public int? Escolher(string titulo, string mensagem, IReadOnlyList<string> opcoes) => Escolhas.Dequeue();
 
+        public string? PedirTexto(string titulo, string explicacao, string rotulo, string inicial, Func<string, string?> validar) => throw new NotSupportedException();
+
         public string? EscolherPasta(string titulo) => throw new NotSupportedException();
 
         public string? EscolherScript(string titulo) => throw new NotSupportedException();
@@ -206,6 +208,8 @@ public sealed class CodigoViewModelNavegacaoTests : IDisposable
         public bool Confirmar(string titulo, string mensagem) => throw new NotSupportedException();
 
         public void MostrarLog(Execucao execucao) => throw new NotSupportedException();
+
+        public void MostrarDiferencas(string titulo, AuxiliarDesenvolvimento.Aplicacao.ControleDeVersao.DiferencaLegivel diferenca) => throw new NotSupportedException();
     }
 
     private sealed class AnunciadorSimulado : IAnunciador

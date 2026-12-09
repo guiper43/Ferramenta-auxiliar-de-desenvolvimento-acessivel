@@ -15,16 +15,8 @@ public partial class DialogoDeEscolha : Window
         for (var indice = 0; indice < opcoes.Count; indice++)
         {
             var escolha = indice;
-            var botao = new Button
-            {
-                Content = opcoes[indice],
-                MinWidth = 100,
-                Padding = new Thickness(10, 4, 10, 4),
-                Margin = new Thickness(8, 0, 0, 0),
-                IsDefault = indice == 0,
-                IsCancel = indice == opcoes.Count - 1,
-            };
-            AutomationProperties.SetHelpText(botao, mensagem);
+            var botao = CriarBotao(opcoes[indice], mensagem);
+            botao.IsDefault = indice == 0;
             botao.Click += (_, _) =>
             {
                 Escolhida = escolha;
@@ -33,8 +25,25 @@ public partial class DialogoDeEscolha : Window
             Opcoes.Children.Add(botao);
         }
 
+        var cancelar = CriarBotao("_Cancelar", mensagem);
+        cancelar.IsCancel = true;
+        Opcoes.Children.Add(cancelar);
+
         Loaded += (_, _) => (Opcoes.Children[0] as Button)?.Focus();
     }
 
     public int? Escolhida { get; private set; }
+
+    private static Button CriarBotao(string texto, string mensagem)
+    {
+        var botao = new Button
+        {
+            Content = texto,
+            MinWidth = 100,
+            Padding = new Thickness(10, 4, 10, 4),
+            Margin = new Thickness(8, 0, 0, 8),
+        };
+        AutomationProperties.SetHelpText(botao, mensagem);
+        return botao;
+    }
 }

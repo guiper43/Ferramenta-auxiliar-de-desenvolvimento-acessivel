@@ -12,6 +12,8 @@
                  TextWrapping="Wrap"
                  BorderThickness="0"
                  Margin="0,0,0,12" />
-        <StackPanel x:Name="Opcoes" Orientation="Horizontal" HorizontalAlignment="Right" />
+        <ScrollViewer MaxHeight="420" VerticalScrollBarVisibility="Auto" Focusable="False">
+            <WrapPanel x:Name="Opcoes" HorizontalAlignment="Right" />
+        </ScrollViewer>
     </StackPanel>
 </Window>

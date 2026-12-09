@@ -40,6 +40,7 @@ public partial class MainWindow : Window
         ArvoreDeVariaveis.GotKeyboardFocus += (_, e) => FocarPrimeiraVariavel(e);
         BotaoCancelarSincronizacao.IsVisibleChanged += (_, _) => DevolverFocoAoOcultar(BotaoCancelarSincronizacao, CampoSituacaoDaSincronizacao);
         BotaoPararAplicacao.IsVisibleChanged += (_, _) => DevolverFocoAoOcultar(BotaoPararAplicacao, CampoSituacaoDaAplicacao);
+        ConectarTelaDeGit(viewModel.Git);
         Loaded += async (_, _) => await viewModel.CarregarCommand.ExecuteAsync(null);
         Closing += AoFechar;
     }
@@ -96,25 +97,46 @@ public partial class MainWindow : Window
 
     private void AbrirNaArvore()
     {
-        Abas.SelectedItem = AbaCodigo;
+        MostrarTela(TelaCodigo);
         Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
         {
-            if (!ViewModel.TemRepositorioAberto || !ReferenceEquals(Abas.SelectedItem, AbaCodigo))
+            if (!ViewModel.TemRepositorioAberto || !EstaNaTela(TelaCodigo))
             {
                 return;
             }
 
-            AbaCodigo.Focus();
-            _ = PainelDeCodigo.FocarArvoreAsync();
+            FocarArvore();
         });
     }
 
-    private void FocarNaAba(TabItem aba, Control? controle = null)
+    private void FocarArvore()
     {
-        Abas.SelectedItem = aba;
+        if (!TelaCodigo.IsKeyboardFocusWithin)
+        {
+            TelaCodigo.Focus();
+        }
+
+        _ = PainelDeCodigo.FocarArvoreAsync();
+    }
+
+    private ContentControl[] TodasAsTelas => [TelaCodigo, TelaGit, TelaBuild, TelaDebug, TelaSincronizacao];
+
+    private static bool EstaNaTela(ContentControl tela) => tela.Visibility == Visibility.Visible;
+
+    private void MostrarTela(ContentControl tela)
+    {
+        foreach (var outra in TodasAsTelas)
+        {
+            outra.Visibility = ReferenceEquals(outra, tela) ? Visibility.Visible : Visibility.Collapsed;
+        }
+    }
+
+    private void FocarNaTela(ContentControl tela, Control? controle = null)
+    {
+        MostrarTela(tela);
         Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
         {
-            if (!ViewModel.TemRepositorioAberto || !ReferenceEquals(Abas.SelectedItem, aba))
+            if (!ViewModel.TemRepositorioAberto || !EstaNaTela(tela))
             {
                 return;
             }
@@ -125,10 +147,28 @@ public partial class MainWindow : Window
             }
             else
             {
-                aba.Focus();
+                FocarPrimeiroControle(tela);
             }
         });
     }
+
+    private static void FocarPrimeiroControle(ContentControl tela)
+    {
+        if (tela.Content is UIElement conteudo)
+        {
+            conteudo.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+        }
+    }
+
+    private void AoIrParaCodigo(object sender, RoutedEventArgs e) => ExibirCodigo(FocarArvore);
+
+    private void AoIrParaGit(object sender, RoutedEventArgs e) => AbrirTelaDeGit();
+
+    private void AoIrParaBuild(object sender, RoutedEventArgs e) => FocarNaTela(TelaBuild);
+
+    private void AoIrParaDebug(object sender, RoutedEventArgs e) => FocarNaTela(TelaDebug);
+
+    private void AoIrParaSincronizacao(object sender, RoutedEventArgs e) => FocarNaTela(TelaSincronizacao);
 
     private void AbrirMenu()
     {
@@ -261,7 +301,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (editor && ReferenceEquals(Abas.SelectedItem, AbaCodigo))
+        if (editor && EstaNaTela(TelaCodigo))
         {
             PainelDeCodigo.FocarEditor();
             return;
@@ -272,15 +312,15 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (Abas.SelectedItem is TabItem aba)
+        if (TodasAsTelas.FirstOrDefault(EstaNaTela) is { } tela)
         {
-            aba.Focus();
+            FocarPrimeiroControle(tela);
         }
     }
 
-    private void AoEscolherFerramentaEPerfil(object sender, RoutedEventArgs e) => FocarNaAba(AbaBuild, SeletorDeFerramenta);
+    private void AoEscolherFerramentaEPerfil(object sender, RoutedEventArgs e) => FocarNaTela(TelaBuild, SeletorDeFerramenta);
 
-    private void AoEscolherPortaDeDebug(object sender, RoutedEventArgs e) => FocarNaAba(AbaDebug, CampoPortaDeDebug);
+    private void AoEscolherPortaDeDebug(object sender, RoutedEventArgs e) => FocarNaTela(TelaDebug, CampoPortaDeDebug);
 
     private void DevolverFocoAoOcultar(Button botao, Control destino)
     {
@@ -349,12 +389,6 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (atalho is "Ctrl+Tab" or "Ctrl+Shift+Tab")
-        {
-            TrocarDeAba(atalho == "Ctrl+Tab" ? 1 : -1);
-            return;
-        }
-
         (ModifierKeys Modificadores, Key Tecla)? combinacao = atalho switch
         {
             "Ctrl+O" => (ModifierKeys.Control, Key.O),
@@ -363,8 +397,6 @@ public partial class MainWindow : Window
             "Ctrl+Shift+E" => (ModifierKeys.Control | ModifierKeys.Shift, Key.E),
             "Alt+1" => (ModifierKeys.Alt, Key.D1),
             "Alt+2" => (ModifierKeys.Alt, Key.D2),
-            "Alt+3" => (ModifierKeys.Alt, Key.D3),
-            "Alt+4" => (ModifierKeys.Alt, Key.D4),
             "Alt+M" => (ModifierKeys.Alt, Key.M),
             "F5" => (ModifierKeys.None, Key.F5),
             "Shift+F9" => (ModifierKeys.Shift, Key.F9),
@@ -384,23 +416,6 @@ public partial class MainWindow : Window
         }
     }
 
-    private TabItem? AbaDoAtalho(Key tecla) => tecla switch
-    {
-        Key.D2 => AbaBuild,
-        Key.D3 => AbaDebug,
-        Key.D4 => AbaSincronizacao,
-        _ => null,
-    };
-
-    private void TrocarDeAba(int direcao)
-    {
-        var total = Abas.Items.Count;
-        Abas.SelectedIndex = (Abas.SelectedIndex + direcao + total) % total;
-        if (Abas.SelectedItem is TabItem aba)
-        {
-            Dispatcher.BeginInvoke(DispatcherPriority.Input, () => aba.Focus());
-        }
-    }
 
     private bool TratarAtalho(ModifierKeys modificadores, Key tecla, bool repeticao)
     {
@@ -421,11 +436,21 @@ public partial class MainWindow : Window
             return true;
         }
 
-        if (modificadores == ModifierKeys.Alt && AbaDoAtalho(tecla) is { } aba)
+        if (modificadores == ModifierKeys.Alt && tecla == Key.D2)
         {
             if (!repeticao)
             {
-                FocarNaAba(aba);
+                AbrirTelaDeGit();
+            }
+
+            return true;
+        }
+
+        if (modificadores == ModifierKeys.Control && EstaNaTela(TelaGit) && SecaoDoAtalho(tecla) is { } secao)
+        {
+            if (!repeticao)
+            {
+                AbrirSecaoDoGit(secao);
             }
 
             return true;
@@ -445,7 +470,7 @@ public partial class MainWindow : Window
         {
             if (!repeticao)
             {
-                ExibirCodigo(() => _ = PainelDeCodigo.FocarArvoreAsync());
+                ExibirCodigo(FocarArvore);
             }
 
             return true;
@@ -532,7 +557,7 @@ public partial class MainWindow : Window
 
         pesquisandoArquivo = true;
         var ambienteDeOrigem = ViewModel.Codigo.AmbienteAtual;
-        var eraFocoNoEditor = Abas.SelectedItem == AbaCodigo && PainelDeCodigo.EditorComFoco;
+        var eraFocoNoEditor = EstaNaTela(TelaCodigo) && PainelDeCodigo.EditorComFoco;
         var focoAnterior = Keyboard.FocusedElement as UIElement;
         try
         {
@@ -586,8 +611,14 @@ public partial class MainWindow : Window
 
     private void ExibirCodigo(Action acaoNoPainel)
     {
-        Abas.SelectedItem = AbaCodigo;
-        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, acaoNoPainel);
+        MostrarTela(TelaCodigo);
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+        {
+            if (ViewModel.TemRepositorioAberto && EstaNaTela(TelaCodigo))
+            {
+                acaoNoPainel();
+            }
+        });
     }
 
     private void FocarNaLista(RepositorioItemViewModel? item)

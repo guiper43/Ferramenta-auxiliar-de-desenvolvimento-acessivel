@@ -4,7 +4,7 @@ using AuxiliarDesenvolvimento.Aplicacao.Execucoes;
 
 namespace AuxiliarDesenvolvimento.Aplicacao.Repositorios;
 
-public sealed record PropostaDeCadastro(string Raiz, string? NomeDetectado, int TamanhoDoHash, VerificacaoDaOrigem Origem);
+public sealed record PropostaDeCadastro(string Raiz, string? NomeDetectado, int TamanhoDoHash, VerificacaoDaOrigem Origem, IReadOnlyList<PropostaDeCadastro>? Membros = null);
 
 public sealed record PreparacaoDoContextPath(Repositorio Repositorio, int TamanhoDoHash);
 
@@ -18,7 +18,11 @@ public sealed class CadastroDeRepositorios(
 
     public IReadOnlyList<Repositorio> Repositorios => repositorios;
 
+    public IEnumerable<Repositorio> Principais => repositorios.Where(repositorio => repositorio.IdDoPacote is null);
+
     public Repositorio? Buscar(Guid id) => repositorios.FirstOrDefault(repositorio => repositorio.Id == id);
+
+    public EspacoDeTrabalho? EspacoDe(Guid id) => Buscar(id) is { } aberto ? EspacoDeTrabalho.De(aberto, Buscar) : null;
 
     public Task<Resultado> AlterarFerramentaDeBuildAsync(Guid id, FerramentaDeBuild ferramenta, CancellationToken cancelamento = default) =>
         ComAcessoExclusivoAsync(async () =>
@@ -104,12 +108,19 @@ public sealed class CadastroDeRepositorios(
         ComAcessoExclusivoAsync(async () =>
         {
             var carregado = await repositorioStore.CarregarAsync(cancelamento);
-            repositorios = [.. carregado.Repositorios];
+            repositorios = NormalizarPacotes(carregado.Repositorios);
             return carregado.RecuperadoDaCopia;
         }, cancelamento);
 
     public async Task<Resultado<PropostaDeCadastro>> AnalisarPastaAsync(string pasta, CancellationToken cancelamento = default)
     {
+        var raizDaPasta = Path.GetFullPath(pasta);
+        var internos = await ProcurarRepositoriosInternosAsync(raizDaPasta, cancelamento);
+        if (internos.Count > 0)
+        {
+            return await AnalisarPacoteAsync(raizDaPasta, internos, cancelamento);
+        }
+
         var informacoes = await git.ObterAsync(pasta, cancelamento);
         if (informacoes is null)
         {
@@ -118,18 +129,198 @@ public sealed class CadastroDeRepositorios(
 
         if (BuscarPorCaminho(informacoes.Raiz) is { } existente)
         {
-            return Resultado<PropostaDeCadastro>.Falha($"Este repositório já está cadastrado como {existente.NomeOriginal}.");
+            return Resultado<PropostaDeCadastro>.Falha($"Este repositório já está cadastrado como {NomeNoCadastro(existente)}.");
         }
 
-        var origem = LimitesDeCaminho.VerificarOrigem(informacoes.Raiz, await git.ListarArquivosAsync(informacoes.Raiz, cancelamento));
-        var nomeDetectado = NomeOriginal.ExtrairDoRemoto(informacoes.UrlDoOrigin);
-        var mensagem = nomeDetectado is null
+        var proposta = await ProporAsync(informacoes, cancelamento);
+        var mensagem = proposta.NomeDetectado is null
             ? "Não foi possível obter o nome original pelo remoto origin. Confirme o nome."
-            : $"Nome original detectado: {nomeDetectado}.";
-        return Resultado<PropostaDeCadastro>.Ok(
-            new PropostaDeCadastro(informacoes.Raiz, nomeDetectado, informacoes.TamanhoDoHash, origem),
-            mensagem);
+            : $"Nome original detectado: {proposta.NomeDetectado}.";
+        return Resultado<PropostaDeCadastro>.Ok(proposta, mensagem);
     }
+
+    public Task<Resultado<Repositorio>> AdicionarPacoteAsync(PropostaDeCadastro proposta, CancellationToken cancelamento = default) =>
+        ComAcessoExclusivoAsync(async () =>
+        {
+            if (proposta.Membros is not { Count: > 0 } propostas || proposta.NomeDetectado is not { } nome)
+            {
+                return Resultado<Repositorio>.Falha("A pasta não tem repositórios Git para formar um pacote.");
+            }
+
+            if (BuscarPacotePorCaminho(proposta.Raiz) is { } pacoteExistente)
+            {
+                return Resultado<Repositorio>.Falha($"Este pacote já está cadastrado como {pacoteExistente.NomeOriginal}.");
+            }
+
+            var idDoPacote = Guid.NewGuid();
+            var novos = new List<Repositorio>(repositorios);
+            var membros = new List<Guid>();
+            foreach (var membro in propostas)
+            {
+                if (BuscarPorCaminho(membro.Raiz) is { } existente)
+                {
+                    if (existente.IdDoPacote is not null)
+                    {
+                        return Resultado<Repositorio>.Falha($"O repositório {existente.NomeOriginal} já pertence ao pacote {NomeNoCadastro(existente)}.");
+                    }
+
+                    novos[novos.IndexOf(existente)] = existente with { IdDoPacote = idDoPacote };
+                    membros.Add(existente.Id);
+                    continue;
+                }
+
+                var novo = new Repositorio(Guid.NewGuid(), NomeDoMembro(membro), membro.Raiz, null, ConfiguracaoDeDebug.Padrao, IdDoPacote: idDoPacote);
+                novos.Add(novo);
+                membros.Add(novo.Id);
+            }
+
+            var pacote = new Repositorio(idDoPacote, nome, proposta.Raiz, null, ConfiguracaoDeDebug.Padrao, Membros: membros, IdDoAtivo: membros[0]);
+            novos.Add(pacote);
+            await SalvarAsync(novos, cancelamento);
+            var avisos = propostas.Select(membro => membro.Origem.DescreverAviso()).OfType<string>().Distinct().ToList();
+            return Resultado<Repositorio>.Ok(
+                pacote,
+                Juntar($"Pacote {nome} cadastrado com {DescreverQuantidade(membros.Count)}. Repositório ativo: {NomeDoMembro(propostas[0])}.", avisos.Count == 0 ? null : string.Join(" ", avisos)));
+        }, cancelamento);
+
+    public Task<Resultado> DefinirAtivoAsync(Guid idDoPacote, Guid idDoAtivo, CancellationToken cancelamento = default) =>
+        ComAcessoExclusivoAsync(async () =>
+        {
+            if (Buscar(idDoPacote) is not { EhPacote: true } pacote || !pacote.Membros!.Contains(idDoAtivo) || Buscar(idDoAtivo) is not { } ativo)
+            {
+                return Resultado.Falha("O repositório escolhido não pertence mais ao pacote.");
+            }
+
+            if (pacote.IdDoAtivo != idDoAtivo)
+            {
+                var alterado = pacote with { IdDoAtivo = idDoAtivo };
+                await SalvarAsync([.. repositorios.Select(repositorio => repositorio.Id == idDoPacote ? alterado : repositorio)], cancelamento);
+            }
+
+            return Resultado.Ok($"Repositório ativo: {ativo.NomeOriginal}. Build, execução, debug e testes vão usar {ativo.NomeOriginal}.");
+        }, cancelamento);
+
+    public async Task<Resultado> SincronizarPacoteAsync(Guid idDoPacote, CancellationToken cancelamento = default)
+    {
+        if (Buscar(idDoPacote) is not { EhPacote: true } pacote || !Directory.Exists(pacote.CaminhoLocal))
+        {
+            return Resultado.Ok(string.Empty);
+        }
+
+        var internos = await ProcurarRepositoriosInternosAsync(pacote.CaminhoLocal, cancelamento);
+        var novos = internos.Where(interno => BuscarPorCaminho(interno.Raiz) is null).ToList();
+        if (novos.Count == 0)
+        {
+            return Resultado.Ok(string.Empty);
+        }
+
+        var propostas = new List<PropostaDeCadastro>();
+        foreach (var interno in novos)
+        {
+            propostas.Add(await ProporAsync(interno, cancelamento));
+        }
+
+        return await ComAcessoExclusivoAsync(async () =>
+        {
+            if (Buscar(idDoPacote) is not { EhPacote: true } atual)
+            {
+                return Resultado.Ok(string.Empty);
+            }
+
+            var acrescentados = propostas
+                .Where(proposta => BuscarPorCaminho(proposta.Raiz) is null)
+                .Select(proposta => new Repositorio(Guid.NewGuid(), NomeDoMembro(proposta), proposta.Raiz, null, ConfiguracaoDeDebug.Padrao, IdDoPacote: idDoPacote))
+                .ToList();
+            if (acrescentados.Count == 0)
+            {
+                return Resultado.Ok(string.Empty);
+            }
+
+            var alterado = atual with { Membros = [.. atual.Membros!, .. acrescentados.Select(membro => membro.Id)] };
+            await SalvarAsync([.. repositorios.Select(repositorio => repositorio.Id == idDoPacote ? alterado : repositorio), .. acrescentados], cancelamento);
+            var nomes = string.Join(", ", acrescentados.Select(membro => membro.NomeOriginal));
+            return Resultado.Ok($"Novos repositórios no pacote {atual.NomeOriginal}: {nomes}.");
+        }, cancelamento);
+    }
+
+    private async Task<Resultado<PropostaDeCadastro>> AnalisarPacoteAsync(string raiz, IReadOnlyList<InformacoesDoGit> internos, CancellationToken cancelamento)
+    {
+        if (BuscarPacotePorCaminho(raiz) is { } pacoteExistente)
+        {
+            return Resultado<PropostaDeCadastro>.Falha($"Este pacote já está cadastrado como {pacoteExistente.NomeOriginal}.");
+        }
+
+        var candidatos = new List<InformacoesDoGit>();
+        if (await git.ObterAsync(raiz, cancelamento) is { } propria && Caminhos.SaoIguais(propria.Raiz, raiz))
+        {
+            candidatos.Add(propria);
+        }
+
+        candidatos.AddRange(internos);
+        var membros = new List<PropostaDeCadastro>();
+        foreach (var candidato in candidatos)
+        {
+            if (BuscarPorCaminho(candidato.Raiz) is { IdDoPacote: not null } emOutroPacote)
+            {
+                return Resultado<PropostaDeCadastro>.Falha($"O repositório {emOutroPacote.NomeOriginal} já pertence ao pacote {NomeNoCadastro(emOutroPacote)}.");
+            }
+
+            membros.Add(await ProporAsync(candidato, cancelamento));
+        }
+
+        var nome = Path.GetFileName(raiz.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+        if (!NomeOriginal.EhValido(nome))
+        {
+            return Resultado<PropostaDeCadastro>.Falha($"A pasta {raiz} não pode ser cadastrada como pacote.");
+        }
+
+        var proposta = new PropostaDeCadastro(raiz, nome, membros[0].TamanhoDoHash, membros[0].Origem, membros);
+        var nomes = string.Join(", ", membros.Select(NomeDoMembro));
+        return Resultado<PropostaDeCadastro>.Ok(proposta, $"A pasta {nome} tem {DescreverQuantidade(membros.Count)}: {nomes}.");
+    }
+
+    private async Task<PropostaDeCadastro> ProporAsync(InformacoesDoGit informacoes, CancellationToken cancelamento)
+    {
+        var origem = LimitesDeCaminho.VerificarOrigem(informacoes.Raiz, await git.ListarArquivosAsync(informacoes.Raiz, cancelamento));
+        return new PropostaDeCadastro(informacoes.Raiz, NomeOriginal.ExtrairDoRemoto(informacoes.UrlDoOrigin), informacoes.TamanhoDoHash, origem);
+    }
+
+    private async Task<IReadOnlyList<InformacoesDoGit>> ProcurarRepositoriosInternosAsync(string pasta, CancellationToken cancelamento)
+    {
+        string[] subpastas;
+        try
+        {
+            subpastas = Directory.Exists(pasta) ? Directory.GetDirectories(pasta) : [];
+        }
+        catch (Exception falha) when (falha is IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
+
+        var internos = new List<InformacoesDoGit>();
+        foreach (var subpasta in subpastas.Order(StringComparer.CurrentCultureIgnoreCase))
+        {
+            if (Path.GetFileName(subpasta).StartsWith('.') || !Path.Exists(Path.Combine(subpasta, ".git")))
+            {
+                continue;
+            }
+
+            if (await git.ObterAsync(subpasta, cancelamento) is { } informacoes && Caminhos.SaoIguais(informacoes.Raiz, subpasta))
+            {
+                internos.Add(informacoes);
+            }
+        }
+
+        return internos;
+    }
+
+    private static string NomeDoMembro(PropostaDeCadastro proposta) =>
+        proposta.NomeDetectado ?? Path.GetFileName(proposta.Raiz.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+
+    private static string DescreverQuantidade(int total) => total == 1 ? "1 repositório Git" : $"{total} repositórios Git";
+
+    private string NomeNoCadastro(Repositorio repositorio) =>
+        repositorio.IdDoPacote is { } idDoPacote && Buscar(idDoPacote) is { } pacote ? pacote.NomeOriginal : repositorio.NomeOriginal;
 
     public Resultado<string> CalcularDestino(PropostaDeCadastro proposta, string nomeOriginal, string? caminhoExistente = null) =>
         AvaliarDestino(nomeOriginal, proposta.Raiz, proposta.TamanhoDoHash, caminhoExistente, null);
@@ -224,8 +415,11 @@ public sealed class CadastroDeRepositorios(
                 return Resultado.Falha("O repositório não está mais cadastrado.");
             }
 
-            await SalvarAsync([.. repositorios.Where(candidato => candidato.Id != id)], cancelamento);
-            return Resultado.Ok($"Cadastro de {repositorio.NomeOriginal} removido. Nenhum arquivo foi apagado.");
+            var removidos = repositorio.Membros?.Append(id).ToHashSet() ?? [id];
+            await SalvarAsync([.. repositorios.Where(candidato => !removidos.Contains(candidato.Id))], cancelamento);
+            return Resultado.Ok(repositorio.EhPacote
+                ? $"Cadastro do pacote {repositorio.NomeOriginal} e dos seus repositórios removido. Nenhum arquivo foi apagado."
+                : $"Cadastro de {repositorio.NomeOriginal} removido. Nenhum arquivo foi apagado.");
         }, cancelamento);
 
     public Task<Resultado<Repositorio>> LocalizarAsync(Guid id, string pasta, CancellationToken cancelamento = default) =>
@@ -234,6 +428,11 @@ public sealed class CadastroDeRepositorios(
             if (Buscar(id) is not { } atual)
             {
                 return Resultado<Repositorio>.Falha("O repositório não está mais cadastrado.");
+            }
+
+            if (atual.EhPacote)
+            {
+                return Resultado<Repositorio>.Falha($"Para trocar a pasta do pacote {atual.NomeOriginal}, remova o cadastro e cadastre a nova pasta.");
             }
 
             var informacoes = await git.ObterAsync(pasta, cancelamento);
@@ -288,8 +487,40 @@ public sealed class CadastroDeRepositorios(
         return Resultado<string>.Ok(destino, destino);
     }
 
+    private static List<Repositorio> NormalizarPacotes(IReadOnlyList<Repositorio> carregados)
+    {
+        var unicos = carregados.DistinctBy(repositorio => repositorio.Id).ToList();
+        var porId = unicos.ToDictionary(repositorio => repositorio.Id);
+        var pacotes = unicos.Where(repositorio => repositorio.EhPacote).ToDictionary(pacote => pacote.Id);
+        return [.. unicos.Select(repositorio =>
+        {
+            if (repositorio.EhPacote)
+            {
+                var membros = repositorio.Membros!
+                    .Where(id => porId.TryGetValue(id, out var membro)
+                        && !membro.EhPacote
+                        && membro.IdDoPacote == repositorio.Id
+                        && Caminhos.ContemOuCoincide(repositorio.CaminhoLocal, membro.CaminhoLocal))
+                    .ToList();
+                return membros.Count == 0
+                    ? repositorio with { Membros = null, IdDoAtivo = null }
+                    : repositorio with { Membros = membros, IdDoAtivo = repositorio.IdDoAtivo is { } ativo && membros.Contains(ativo) ? ativo : membros[0] };
+            }
+
+            return repositorio.IdDoPacote is { } idDoPacote
+                && !(pacotes.TryGetValue(idDoPacote, out var pacote)
+                    && pacote.Membros!.Contains(repositorio.Id)
+                    && Caminhos.ContemOuCoincide(pacote.CaminhoLocal, repositorio.CaminhoLocal))
+                ? repositorio with { IdDoPacote = null }
+                : repositorio;
+        })];
+    }
+
     private Repositorio? BuscarPorCaminho(string caminho) =>
-        repositorios.FirstOrDefault(repositorio => Caminhos.SaoIguais(repositorio.CaminhoLocal, caminho));
+        repositorios.FirstOrDefault(repositorio => !repositorio.EhPacote && Caminhos.SaoIguais(repositorio.CaminhoLocal, caminho));
+
+    private Repositorio? BuscarPacotePorCaminho(string caminho) =>
+        repositorios.FirstOrDefault(repositorio => repositorio.EhPacote && Caminhos.SaoIguais(repositorio.CaminhoLocal, caminho));
 
     private async Task SalvarAsync(List<Repositorio> novosRepositorios, CancellationToken cancelamento)
     {

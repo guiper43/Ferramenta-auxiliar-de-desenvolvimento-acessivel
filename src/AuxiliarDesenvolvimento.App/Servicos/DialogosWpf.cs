@@ -2,6 +2,7 @@ using System.Windows;
 using AuxiliarDesenvolvimento.Aplicacao.Aplicacoes;
 using AuxiliarDesenvolvimento.Aplicacao;
 using AuxiliarDesenvolvimento.Aplicacao.Builds;
+using AuxiliarDesenvolvimento.Aplicacao.ControleDeVersao;
 using AuxiliarDesenvolvimento.Aplicacao.Execucoes;
 using AuxiliarDesenvolvimento.Aplicacao.Repositorios;
 using AuxiliarDesenvolvimento.App.Views;
@@ -31,15 +32,21 @@ public interface IDialogos
 
     int? Escolher(string titulo, string mensagem, IReadOnlyList<string> opcoes);
 
+    string? PedirTexto(string titulo, string explicacao, string rotulo, string inicial, Func<string, string?> validar);
+
     void MostrarLog(Execucao execucao);
+
+    void MostrarDiferencas(string titulo, DiferencaLegivel diferenca);
 }
 
 public sealed class DialogosWpf : IDialogos
 {
     private readonly Dictionary<Execucao, JanelaDeLog> logsAbertos = [];
+    private readonly IAnunciador anunciador;
 
-    public DialogosWpf(CentralDeExecucoes central)
+    public DialogosWpf(CentralDeExecucoes central, IAnunciador anunciador)
     {
+        this.anunciador = anunciador;
         central.ExecucaoConcluida += (_, execucao) =>
         {
             if (logsAbertos.TryGetValue(execucao, out var janela))
@@ -107,6 +114,12 @@ public sealed class DialogosWpf : IDialogos
         return dialogo.ShowDialog() == true ? dialogo.Escolhida : null;
     }
 
+    public string? PedirTexto(string titulo, string explicacao, string rotulo, string inicial, Func<string, string?> validar)
+    {
+        var dialogo = new DialogoDeTexto(titulo, explicacao, rotulo, inicial, validar) { Owner = JanelaAtiva() };
+        return dialogo.ShowDialog() == true ? dialogo.Texto : null;
+    }
+
     public void MostrarLog(Execucao execucao)
     {
         if (logsAbertos.TryGetValue(execucao, out var aberta))
@@ -119,6 +132,12 @@ public sealed class DialogosWpf : IDialogos
         logsAbertos[execucao] = janela;
         janela.Closed += (_, _) => logsAbertos.Remove(execucao);
         janela.Show();
+    }
+
+    public void MostrarDiferencas(string titulo, DiferencaLegivel diferenca)
+    {
+        var janela = new JanelaDeDiferencas(titulo, diferenca, anunciador) { Owner = JanelaAtiva() };
+        janela.ShowDialog();
     }
 
     private static Window JanelaAtiva() =>

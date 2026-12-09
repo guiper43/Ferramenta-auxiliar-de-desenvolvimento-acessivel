@@ -99,8 +99,6 @@ public static class ProtocoloDaPonte
         "Ctrl+Shift+E",
         "Alt+1",
         "Alt+2",
-        "Alt+3",
-        "Alt+4",
         "Alt+M",
         "Ctrl+Tab",
         "Ctrl+Shift+Tab",

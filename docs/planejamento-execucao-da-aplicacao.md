@@ -150,3 +150,69 @@ Registrado em 8 de dezembro de 2026, para depois da escuta do menu Alt+M:
 - Atalhos com números não se repetem no menu. Alt+2 passa a abrir a tela de Git; Alt+3 e Alt+4 ficam reservados para evoluções futuras.
 - A organização do menu Alt+M pedida junto com essa decisão já foi aplicada, na reorganização registrada acima.
 
+### Implementação da tela de Git (branch `feature/tela-de-git`)
+
+Pedido do usuário em 8 de dezembro de 2026: implementar toda a tela de Git e só acioná-lo nos testes manuais; revisão pelo Codex, com Gemini (`agy`) e Muse Code como reserva.
+
+- **Tela.** Nova aba Git, aberta com Alt+2, que leva o foco ao campo Mensagem do commit (Alt+O) e anuncia o resumo das alterações e a situação da branch. Alt+3 e Alt+4 ficam sem ação. Há a caixa Alterar o último commit (Alt+L), os botões Fazer commit (Alt+F, ou Ctrl+Enter na mensagem), Preparar todas, Remover todas da preparação, Enviar, Receber, Buscar e Atualizar, o campo de situação da branch e as listas Alterações preparadas (Alt+P) e Alterações (Alt+A). Cada item é lido como “nome, tipo, pasta”. Nas listas: Enter mostra as diferenças, Shift+Enter abre o arquivo no editor, Espaço prepara ou remove da preparação e Delete descarta, com confirmação e foco em Não; um arquivo não rastreado vai para a Lixeira. As diferenças abrem numa janela de texto com o resumo e os trechos “Adicionada N”, “Removida N” e “Linha N”; F7 e Shift+F7 andam entre os trechos e Escape volta ao item. A mensagem em edição é guardada por repositório.
+- **Git.** `IControleDeVersao`, implementado pelo `GitCli` com `status --porcelain=v2 -z`, caminhos literais e `GIT_TERMINAL_PROMPT=0`. O commit recebe a mensagem pela entrada padrão. O envio usa refspec explícito e `--no-follow-tags`, nunca força. O recebimento faz `fetch` e só avança por fast-forward a branch ativa que foi informada. Sem alterações preparadas, o commit pergunta se deve preparar todas; alterar um commit já enviado pede confirmação.
+- **Revisão (GPT 6.2 Sol, esforço médio, oito rodadas na mesma conversa do Codex).**
+  - Rodada 1, bloquear: perda do rascunho no commit, push implícito, recebimento não cancelável, amend com situação antiga, falha de interrupção ignorada ao fechar, diferenças roubando o foco, descarte sem revalidação e F7 pulando o primeiro trecho.
+  - Rodada 2, bloquear: a mensagem do amend não estava presa ao commit de origem, o recebimento podia avançar outra branch, uma segunda tentativa de fechar ignorava o Git ainda ativo, o descarte recusava arquivo parcialmente preparado, uma diferença pendente abria depois de mudar a seleção, e o push publicava tags.
+  - Rodadas 3 a 7, bloquear: o rascunho de amend perdia o hash ao reabrir o repositório; o fechamento devia aguardar as leituras canceladas, guardar todos os Git que não terminaram e conferir a árvore de processos num prazo único; a troca direta entre as listas deixava uma diferença antiga abrir; e os processos passaram a ser identificados por PID e horário de início, com o pai confirmado num segundo snapshot e o handle nativo aberto (`Process.SafeHandle`) antes de conferir e encerrar.
+  - Rodada 8: aprovar. Ressalva não bloqueante: um descendente que negue `PROCESS_ALL_ACCESS` fica fora da confirmação.
+  - Todos os achados foram corrigidos e cobertos por testes, exceto as corridas de reutilização de PID, conferidas por inspeção.
+- **Limite aceito.** Em Receber, entre a conferência da branch ativa (`symbolic-ref`) e o `merge --ff-only`, uma troca de branch feita por outro programa no mesmo checkout ainda pode avançar essa outra branch, se o fast-forward for possível.
+- **Validação.** Build sem avisos; Aplicação 342/342, Editor 251/251 e Infraestrutura 172/172, com testes do Git contra repositórios reais e da árvore de processos. Ensaio com UI Automation, executado na versão final:
+  - Alt+2 focou a mensagem e anunciou o resumo.
+  - Espaço preparou `notas.txt` e levou o foco ao próximo item.
+  - Enter abriu as diferenças de `App.java`, e Escape voltou ao item.
+  - Delete pediu confirmação com o foco em Não.
+  - Ctrl+Enter fez o commit e limpou o campo.
+  - Enviar deixou a branch sincronizada.
+  - Alt+3 não teve efeito.
+- **Publicação.** Publicado em `artefatos\FADDA` mantendo `dados`, com o roteiro `docs/roteiros/tela-de-git.html` copiado para `artefatos\FADDA-roteiro-de-teste.html`. O repositório de treino fica em `artefatos\repositorio-de-teste-do-git\projeto`, ignorado pelo Git do projeto.
+### Pacote de repositórios na mesma entrega
+
+Pedido do usuário em 9 de dezembro de 2026: ao cadastrar uma pasta com vários repositórios, o FADDA deve se comportar como o VS Code; a árvore mostra cada repositório no primeiro nível, expandido separadamente, e no Git cada repositório tem as próprias alterações, sem interferência entre eles. Decisões do usuário: build, execução, debug, testes e ContextPath usam um repositório ativo escolhido; tudo entra na mesma entrega e no mesmo teste com NVDA. Layout da tela de Git adotado na recomendação: lista Repositórios do pacote no topo e, abaixo, a mensagem, os botões e as alterações do repositório selecionado.
+
+- **Cadastro.** Uma pasta com subpastas que são repositórios (primeiro nível) vira pacote após confirmação, sem subir a um repositório ancestral; a própria pasta entra se também for repositório; um repositório já cadastrado sozinho é incorporado. Ao abrir, repositórios novos são acrescentados. Remover o pacote remove o cadastro dos membros, sem apagar arquivos. O `repositorios.json` passa ao formato 3 só quando há pacote; sem pacotes continua no formato 2. A carga descarta vínculos inconsistentes e IDs repetidos.
+- **Espaço de trabalho.** `EspacoDeTrabalho` traduz os caminhos da árvore (`api/src/A.java`) para o repositório e o caminho dentro dele. Editor, busca de arquivos, breakpoints, pausa do debug e teste da classe aberta usam essa tradução.
+- **Repositório ativo.** Menu > Escolher repositório ativo (Alt+I); o título da janela mostra o ativo. A troca é recusada com build, aplicação ou depuração em andamento e bloqueia novas execuções até terminar.
+- **Git.** Lista Repositórios do pacote (foco com Alt+2), com rascunho e situação por repositório; uma operação continua se o usuário trocar de repositório e é anunciada com o nome dele. Repositórios internos não aparecem como alteração e ficam fora de Preparar todas. O Git não sobe a um repositório acima da raiz cadastrada (`GIT_CEILING_DIRECTORIES`, ou conferência da raiz quando o caminho tem `;`) e ignora variáveis herdadas como `GIT_DIR`.
+- **Revisão (GPT 6.2 Sol, esforço médio, quatro rodadas na mesma conversa do Codex).**
+  - Rodada 1, bloquear: Preparar todas incluía um repositório interno; membro sem `.git` operava no ancestral; teste da classe e execuções presos ao ativo anterior durante e após a troca; seleção do Git divergente após fechamento falho; árvore com Git na raiz e membro vazio; normalização aceitava membro sem vínculo.
+  - Rodada 2, bloquear: arquivos rastreados pelo pai (justificativa aceita depois: aparecem na lista do pai), `GIT_DIR` herdado e `;` no caminho, releitura após fechamento falho e IDs repetidos.
+  - Rodada 3, bloquear: a saída da normalização ainda mantinha o ID repetido e a releitura podia se perder com a espera em curso.
+  - Rodada 4: aprovar.
+  - Achado da árvore aceito como limite documentado: com Git na raiz, os arquivos dela ficam no primeiro nível, como no disco; um repositório sem arquivos só aparece no Git e na escolha do ativo.
+- **Validação.** Build sem avisos; Aplicação 354/354, Editor 252/252 e Infraestrutura 176/176. Ensaio com UI Automation num pacote com `api` e `web`: árvore `api / web`; Alt+2 na lista de repositórios; alterações separadas; rascunho de `web` preservado ao passar por `api`; Shift+Enter abre `api/...`; troca do ativo atualiza o título. O cadastro pela janela de escolha de pasta não foi ensaiado por automação.
+- **Publicação.** `artefatos\FADDA` substituído mantendo `dados`, com `FADDA.zip` e o roteiro atualizado (passos 11 a 15). Pacote de prática em `artefatos\pacote-de-teste-do-git`.
+
+### Telas independentes e seções do Git na mesma entrega
+
+Pedido do usuário em 9 de dezembro de 2026, antes de considerar a entrega concluída: as telas deixam de ser guias. Alt+1 e Alt+2 são independentes, as setas não passam de Código a Git, Build e Sincronização, e o resto fica concentrado no menu. O Git abre direto em Alterações e ganha atalhos próprios: Ctrl+1 Alterações, Ctrl+2 Preparadas (a única com a mensagem do commit), Ctrl+3 Histórico e Ctrl+4 Funções. Decisões do usuário nas perguntas seguintes:
+- O descarte segue o rollback do IntelliJ, por arquivo, com botão claro e confirmação, em todas as seções do Git.
+- O push com alterações sem commit pergunta se envia sem elas ou se vai prepará-las; o push "limpo" só envia ou publica a branch.
+- O checkout de um commit segue o padrão do Git.
+- `--no-verify` fica numa caixa em Preparadas, entre a mensagem e o commit, e vale para o commit e para o envio do Commit e enviar.
+
+O usuário acreditava que o checkout de um commit cria uma branch, mas o `git checkout <hash>` deixa o HEAD destacado. Por isso o FADDA pergunta, a cada checkout, se cria uma branch no commit (padrão sugerido) ou se vai ao commit com o HEAD destacado. A decisão foi aceita na escuta com NVDA.
+
+- **Telas.** O `TabControl` saiu; cada tela é um painel mostrado por Alt+1, Alt+2 ou Menu > Ir para (Código, Git, Build e execução, Debug, Sincronização). O painel Código guarda o foco enquanto a árvore carrega, como a guia fazia antes.
+- **Git.** As seções, os avisos de lista vazia, o descarte até o último commit (a Lixeira recebe arquivos novos, cópias e o lado novo de renomeações), o Commit e enviar, o `--no-verify` no commit e no push, o histórico com os arquivos e a diferença de cada um (merges pelo primeiro pai), o checkout de commit, o revert com confirmação, as branches com troca, criação e merge, e o abortar merge ou revert. O nome de branch é validado no diálogo (`NomeDeBranch`) e de novo pelo Git (`check-ref-format`) antes de criar.
+- **Validação antes da revisão.** Build sem avisos; Aplicação 369/369, Editor 263/263 e Infraestrutura 183/183. Ensaio com UI Automation no pacote de prática:
+  - a árvore recebe o foco ao abrir;
+  - setas e Ctrl+Tab não trocam de tela;
+  - Alt+2 foca o primeiro item de Alterações, e Ctrl+1 a Ctrl+4 focam a lista de cada seção;
+  - a lista vazia anuncia o aviso, e o Espaço leva ao próximo item;
+  - em Preparadas, o Tab passa pelos botões da lista, amend, mensagem, `--no-verify`, Fazer commit e Commit e enviar;
+  - Enter e Escape alternam entre o histórico e os arquivos do commit;
+  - Delete abre a confirmação com Não em foco;
+  - Ir para > Build e execução foca a ferramenta de build, e Alt+1 volta à árvore.
+- **Revisão (GPT 6.2 Sol, esforço médio).** Aprovada na rodada 12. As rodadas 1 a 11 apontaram, sobretudo, casos de perda de dados no descarte: cópia que restaurava a origem, edição feita durante a confirmação, falha da Lixeira depois de mexer no índice, renomeação aninhada e pasta no lugar do arquivo, inclusive só no índice e com diferença de caixa. Também apontaram o Histórico com arquivos do commit anterior, o diff descartado pelo botão, o merge na branch errada e Alt+3 e Alt+4 presos no editor. Todos foram corrigidos com testes.
+- **Segunda opinião (Gemini 4 Neon, esforço xhigh).** Acionada porque o descarte não convergia com o Sol e o risco era de perda de dados. Aprovada na rodada 3. O achado crítico foi o Escape na janela de escolha, que executava a última opção, como "Preparar todos e incluir no commit" com push; a janela passou a ter o próprio Cancelar. Os demais levaram ao descarte refeito: Lixeira antes de mexer no índice, `rm --cached` sem `-r`, etapas já feitas na mensagem de falha e anúncio fiel ao que ocorreu. Corrigiu também o conflito detectado pelo marcador do Git, o Alt+D, "carregando" no Histórico e nas branches, a guarda contra dois descartes e a recusa de merge ou revert com operação em andamento.
+- **Limite aceito.** `LixeiraDoWindows` usa `SHFileOperationW`, já existente antes desta entrega; a troca por `IFileOperation` fica para uma evolução própria.
+
+- **Aceite com NVDA, 9 de dezembro de 2026.** O usuário testou a tela de Git com o NVDA e aceitou a entrega; o roteiro `docs/roteiros/tela-de-git.html` não foi preenchido. Pedidos dessa escuta, para o próximo incremento: enviar (push) a partir de Preparadas depois de um commit simples, sem ir a Funções, e desfazer com Ctrl+Z toda ação que apaga ou descarta.
+
