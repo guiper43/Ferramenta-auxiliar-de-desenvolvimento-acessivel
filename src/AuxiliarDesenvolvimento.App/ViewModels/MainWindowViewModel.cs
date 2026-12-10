@@ -29,6 +29,7 @@ public sealed partial class MainWindowViewModel(
     private AmbienteDoRepositorio? ambienteAtivo;
     private bool fechandoRepositorio;
     private bool trocandoAtivo;
+    private readonly Stack<IReadOnlyList<Repositorio>> remocoesDesfaziveis = new();
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(AbrirRepositorioCommand), nameof(LocalizarCommand), nameof(RemoverCommand))]
@@ -472,9 +473,41 @@ public sealed partial class MainWindowViewModel(
 
             var indice = Repositorios.IndexOf(selecionado);
             var proximo = Repositorios.ElementAtOrDefault(indice + 1) ?? Repositorios.ElementAtOrDefault(indice - 1);
+            var cadastros = cadastro.CadastrosRemovidosJunto(selecionado.Id);
             var removido = await cadastro.RemoverAsync(selecionado.Id);
-            Informar(removido.Mensagem);
+            if (removido.Sucesso && cadastros.Count > 0)
+            {
+                remocoesDesfaziveis.Push(cadastros);
+                Informar($"{removido.Mensagem} Ctrl+Z na lista desfaz.");
+            }
+            else
+            {
+                Informar(removido.Mensagem);
+            }
+
             AtualizarTela(proximo?.Id);
+            SolicitarFocoNaLista();
+        });
+    }
+
+    [RelayCommand]
+    private async Task DesfazerRemocaoAsync()
+    {
+        await ExecutarAsync(async () =>
+        {
+            if (!remocoesDesfaziveis.TryPeek(out var cadastros))
+            {
+                Informar("Não há remoção de cadastro para desfazer.");
+                return;
+            }
+
+            var restaurado = await cadastro.RestaurarAsync(cadastros);
+            if (restaurado.Sucesso || cadastro.HaConflitoAoRestaurar(cadastros))
+            {
+                remocoesDesfaziveis.Pop();
+            }
+            Informar(restaurado.Mensagem);
+            AtualizarTela(restaurado.Sucesso ? cadastros.First(repositorio => repositorio.IdDoPacote is null).Id : RepositorioSelecionado?.Id);
             SolicitarFocoNaLista();
         });
     }

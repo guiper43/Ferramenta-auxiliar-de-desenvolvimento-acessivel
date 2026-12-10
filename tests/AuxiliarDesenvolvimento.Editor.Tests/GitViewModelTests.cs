@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using AuxiliarDesenvolvimento.Aplicacao;
 using AuxiliarDesenvolvimento.Aplicacao.Aplicacoes;
 using AuxiliarDesenvolvimento.Aplicacao.Builds;
@@ -133,7 +133,7 @@ public sealed class GitViewModelTests
         Assert.Contains("Preparar as 2 alterações", dialogos.Perguntas.Single());
         Assert.Equal([("preparar", "todas"), ("commit", "feat: resumo\n\ndetalhe")], git.Chamadas);
         Assert.Equal(string.Empty, viewModel.MensagemDoCommit);
-        Assert.Equal("Commit feito: feat: resumo.", notificador.UltimoStatus);
+        Assert.Equal("Commit feito: feat: resumo. Para enviar, use Enviar (push), Alt+U.", notificador.UltimoStatus);
     }
 
     [Fact]
@@ -184,7 +184,7 @@ public sealed class GitViewModelTests
         Assert.Contains("já está em origin/main", dialogos.Perguntas.Single());
         Assert.Equal([("alterar commit", "fix: nova")], git.Chamadas);
         Assert.False(viewModel.AlterarUltimoCommit);
-        Assert.Equal("Último commit alterado: fix: nova.", notificador.UltimoStatus);
+        Assert.Equal("Último commit alterado: fix: nova. Para enviar, use Enviar (push), Alt+U.", notificador.UltimoStatus);
     }
 
     [Fact]
@@ -219,6 +219,57 @@ public sealed class GitViewModelTests
 
         Assert.Empty(viewModel.Preparadas);
         Assert.Equal("LEIA-ME.md", Assert.Single(viewModel.NaoPreparadas).Nome);
+    }
+
+    [Fact]
+    public async Task CtrlZDesfazODescarteDoArquivo()
+    {
+        git.Situacao = Situacao([], [AppModificado]);
+        viewModel.Exibir(new AmbienteDoRepositorio(primeiro.Id));
+        await viewModel.AtualizarAsync(anunciar: false);
+        dialogos.Respostas.Enqueue(true);
+        await viewModel.DescartarCommand.ExecuteAsync(viewModel.NaoPreparadas[0]);
+        Assert.EndsWith("Ctrl+Z desfaz.", notificador.UltimoStatus);
+
+        await viewModel.DesfazerCommand.ExecuteAsync(null);
+
+        Assert.Equal(("restaurar descarte", AppModificado.Caminho), git.Chamadas[^1]);
+        Assert.Equal($"Descarte desfeito: {AppModificado.Nome} voltou como estava.", notificador.UltimoStatus);
+        await viewModel.DesfazerCommand.ExecuteAsync(null);
+        Assert.Equal("Não há descarte para desfazer neste repositório.", notificador.UltimoStatus);
+    }
+
+    [Fact]
+    public async Task CtrlZRecusaQuandoOArquivoMudouDepoisDoDescarte()
+    {
+        git.Situacao = Situacao([], [AppModificado]);
+        viewModel.Exibir(new AmbienteDoRepositorio(primeiro.Id));
+        await viewModel.AtualizarAsync(anunciar: false);
+        dialogos.Respostas.Enqueue(true);
+        git.Impressoes.Enqueue("antes");
+        git.Impressoes.Enqueue("antes");
+        git.Impressoes.Enqueue("depois do descarte");
+        git.Impressoes.Enqueue("editado de novo");
+        await viewModel.DescartarCommand.ExecuteAsync(viewModel.NaoPreparadas[0]);
+
+        await viewModel.DesfazerCommand.ExecuteAsync(null);
+
+        Assert.DoesNotContain(git.Chamadas, chamada => chamada.Item1 == "restaurar descarte");
+        Assert.Equal($"{AppModificado.Nome} mudou depois do descarte, e desfazer apagaria essa mudança. Nada foi alterado.", notificador.UltimoStatus);
+    }
+
+    [Fact]
+    public async Task EnviarDePreparadasRespeitaADesativacaoDaVerificacao()
+    {
+        git.Situacao = Situacao([], []) with { Adiante = 1 };
+        viewModel.Exibir(new AmbienteDoRepositorio(primeiro.Id));
+        await viewModel.AtualizarAsync(anunciar: false);
+        viewModel.SemVerificacao = true;
+
+        await viewModel.EnviarDePreparadasCommand.ExecuteAsync(null);
+
+        Assert.Equal(("enviar", "main sem verificação"), git.Chamadas[^1]);
+        Assert.False(viewModel.SemVerificacao);
     }
 
     [Fact]
@@ -357,7 +408,7 @@ public sealed class GitViewModelTests
         await viewModel.DescartarCommand.ExecuteAsync(viewModel.NaoPreparadas[0]);
 
         Assert.Equal([("descartar", "src/App.java")], git.Chamadas);
-        Assert.Equal("Alterações de App.java descartadas.", notificador.UltimoStatus);
+        Assert.Equal("Alterações de App.java descartadas. Ctrl+Z desfaz.", notificador.UltimoStatus);
     }
 
     [Fact]
@@ -567,6 +618,56 @@ public sealed class GitViewModelTests
         return new ProcessoDoGit(atual.Id, atual.StartTime);
     }
 
+    [Fact]
+    public async Task FalhaNaLeituraAoDesfazerPreservaATentativa()
+    {
+        git.Situacao = Situacao([], [AppModificado]);
+        viewModel.Exibir(new AmbienteDoRepositorio(primeiro.Id));
+        await viewModel.AtualizarAsync(anunciar: false);
+        dialogos.Respostas.Enqueue(true);
+        await viewModel.DescartarCommand.ExecuteAsync(viewModel.NaoPreparadas[0]);
+        git.AoLerImpressao = () => throw new FalhaDeOperacaoException("Arquivo em uso.");
+        await viewModel.DesfazerCommand.ExecuteAsync(null);
+        git.AoLerImpressao = null;
+
+        await viewModel.DesfazerCommand.ExecuteAsync(null);
+
+        Assert.Equal("Descarte desfeito: App.java voltou como estava.", notificador.UltimoStatus);
+    }
+
+    [Fact]
+    public async Task EdicaoImediataDepoisDoDescarteNaoPodeSerDesfeita()
+    {
+        git.Situacao = Situacao([], [AppModificado]);
+        viewModel.Exibir(new AmbienteDoRepositorio(primeiro.Id));
+        await viewModel.AtualizarAsync(anunciar: false);
+        dialogos.Respostas.Enqueue(true);
+        git.ResultadoDoDescarteConfirmado = false;
+        await viewModel.DescartarCommand.ExecuteAsync(viewModel.NaoPreparadas[0]);
+
+        await viewModel.DesfazerCommand.ExecuteAsync(null);
+
+        Assert.Equal("Não há descarte para desfazer neste repositório.", notificador.UltimoStatus);
+    }
+
+    [Fact]
+    public async Task EnvioAnteriorNaoDesmarcaAVerificacaoDoRepositorioAtual()
+    {
+        git.Situacao = Situacao([], []) with { Adiante = 1 };
+        viewModel.Exibir(new AmbienteDoRepositorio(primeiro.Id));
+        await viewModel.AtualizarAsync(anunciar: false);
+        viewModel.SemVerificacao = true;
+        var envio = new TaskCompletionSource();
+        git.AoEnviar = _ => envio.Task;
+        var tarefa = viewModel.EnviarDePreparadasCommand.ExecuteAsync(null);
+        viewModel.Exibir(new AmbienteDoRepositorio(segundo.Id));
+        viewModel.SemVerificacao = true;
+        envio.SetResult();
+        await tarefa;
+
+        Assert.True(viewModel.SemVerificacao);
+    }
+
     private static async Task<ProcessoDoGit> ProcessoEncerradoAsync()
     {
         using var encerrado = Process.Start(new ProcessStartInfo("cmd.exe", "/c exit") { CreateNoWindow = true, UseShellExecute = false })!;
@@ -603,7 +704,7 @@ public sealed class GitViewModelTests
 
         Assert.Contains("inclusive o que está preparado", dialogos.Perguntas.Single());
         Assert.Equal([("descartar", "src/App.java")], git.Chamadas);
-        Assert.Equal("Alterações de App.java descartadas.", notificador.UltimoStatus);
+        Assert.Equal("Alterações de App.java descartadas. Ctrl+Z desfaz.", notificador.UltimoStatus);
     }
 
     [Fact]
@@ -618,7 +719,7 @@ public sealed class GitViewModelTests
         await viewModel.DescartarCommand.ExecuteAsync(viewModel.Preparadas[0]);
 
         Assert.Contains("a versão preparada é descartada, e o arquivo da pasta, se existir, vai para a Lixeira", dialogos.Perguntas.Single());
-        Assert.Equal("Novo.java enviado para a Lixeira.", notificador.UltimoStatus);
+        Assert.Equal("Novo.java enviado para a Lixeira. Ctrl+Z desfaz.", notificador.UltimoStatus);
     }
 
     [Fact]
@@ -633,7 +734,7 @@ public sealed class GitViewModelTests
 
         await viewModel.DescartarCommand.ExecuteAsync(viewModel.Preparadas[0]);
 
-        Assert.Equal("Renomeação desfeita: src/App.java voltou ao último commit.", notificador.UltimoStatus);
+        Assert.Equal("Renomeação desfeita: src/App.java voltou ao último commit. Ctrl+Z desfaz.", notificador.UltimoStatus);
     }
 
     [Fact]
@@ -668,7 +769,7 @@ public sealed class GitViewModelTests
 
         await viewModel.DescartarCommand.ExecuteAsync(viewModel.Preparadas[0]);
 
-        Assert.Equal("Novo.java saiu da preparação. Não havia arquivo na pasta para enviar à Lixeira.", notificador.UltimoStatus);
+        Assert.Equal("Novo.java saiu da preparação. Não havia arquivo na pasta para enviar à Lixeira. Ctrl+Z desfaz.", notificador.UltimoStatus);
     }
 
     [Fact]
@@ -947,12 +1048,175 @@ public sealed class GitViewModelTests
         Assert.Equal("Não há commits a enviar. O arquivo alterado já está preparado: faça o commit em Preparadas, Ctrl+2.", notificador.UltimoStatus);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ResetSoftPedeDestinoEConfirmacaoPreservandoRascunho(bool confirmar)
+    {
+        viewModel.Exibir(new AmbienteDoRepositorio(primeiro.Id));
+        viewModel.MensagemDoCommit = "rascunho";
+        dialogos.TextosDigitados.Enqueue("HEAD~2");
+        dialogos.Respostas.Enqueue(confirmar);
+        await viewModel.ResetSoftCommand.ExecuteAsync(null);
+        Assert.Equal("HEAD~1", dialogos.Textos.Single());
+        Assert.Contains(("planejar reset", "HEAD~2"), git.Chamadas);
+        Assert.Equal(confirmar, git.Chamadas.Contains(("reset soft", "def5678")));
+        Assert.Equal("rascunho", viewModel.MensagemDoCommit);
+        Assert.Equal(confirmar ? SecaoDoGit.Preparadas : SecaoDoGit.Alteracoes, viewModel.Secao);
+    }
+
+    [Fact]
+    public async Task ResetSoftNaoConfirmaDepoisDePerderFoco()
+    {
+        viewModel.Exibir(new AmbienteDoRepositorio(primeiro.Id));
+        dialogos.TextosDigitados.Enqueue("HEAD~1");
+        viewModel.IniciarPedidoDeResetSoft = () => () => false;
+        await viewModel.ResetSoftCommand.ExecuteAsync(null);
+        Assert.Empty(dialogos.Perguntas);
+        Assert.DoesNotContain(git.Chamadas, chamada => chamada.Acao == "reset soft");
+    }
+
+    [Fact]
+    public async Task ResetSoftSerializaPedidoENaoUsaOutroRepositorio()
+    {
+        viewModel.Exibir(new AmbienteDoRepositorio(primeiro.Id));
+        var pendente = new TaskCompletionSource<PlanoDeResetSoft>();
+        git.AoPrepararReset = () => pendente.Task;
+        dialogos.TextosDigitados.Enqueue("HEAD~1");
+        var tarefa = viewModel.ResetSoftCommand.ExecuteAsync(null);
+        await viewModel.ResetSoftCommand.ExecuteAsync(null);
+        Assert.Single(dialogos.Textos);
+        viewModel.Exibir(new AmbienteDoRepositorio(segundo.Id));
+        pendente.SetResult(new PlanoDeResetSoft("abc1234", "refs/heads/main", "def5678", "anterior"));
+        await tarefa;
+        Assert.Empty(dialogos.Perguntas);
+        Assert.DoesNotContain(git.Chamadas, chamada => chamada.Acao == "reset soft");
+    }
+
+    [Fact]
+    public async Task ResetSoftDoHistoricoUsaCommitSelecionado()
+    {
+        viewModel.Exibir(new AmbienteDoRepositorio(primeiro.Id));
+        viewModel.CommitSelecionado = new CommitDoHistorico("def5678", "anterior", "Ana", DateTimeOffset.UnixEpoch, 1, []);
+        dialogos.Respostas.Enqueue(true);
+        await viewModel.ResetSoftAteOCommitCommand.ExecuteAsync(null);
+        Assert.Empty(dialogos.Textos);
+        Assert.Contains(("planejar reset", "def5678"), git.Chamadas);
+        Assert.Contains(("reset soft", "def5678"), git.Chamadas);
+    }
+
+    [Fact]
+    public async Task ResetSoftDoHistoricoSemSelecaoNaoOpera()
+    {
+        viewModel.Exibir(new AmbienteDoRepositorio(primeiro.Id));
+        await viewModel.ResetSoftAteOCommitCommand.ExecuteAsync(null);
+        Assert.Empty(git.Chamadas);
+        Assert.Equal("Selecione um commit no histórico.", notificador.UltimoStatus);
+    }
+
+    [Fact]
+    public async Task StashCriacaoUsaMensagemEOpcaoEscolhida()
+    {
+        viewModel.Exibir(new AmbienteDoRepositorio(primeiro.Id));
+        dialogos.TextosDigitados.Enqueue("minha tarefa");
+        dialogos.Escolhas.Enqueue(1);
+        await viewModel.CriarStashCommand.ExecuteAsync(null);
+        Assert.Contains(("stash", "minha tarefa:True"), git.Chamadas);
+    }
+
+    [Fact]
+    public async Task StashCriacaoCanceladaNaoOpera()
+    {
+        viewModel.Exibir(new AmbienteDoRepositorio(primeiro.Id));
+        dialogos.TextosDigitados.Enqueue(null);
+        await viewModel.CriarStashCommand.ExecuteAsync(null);
+        Assert.Empty(git.Chamadas);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task StashExclusaoPedeConfirmacaoDoSelecionado(bool confirmar)
+    {
+        viewModel.Exibir(new AmbienteDoRepositorio(primeiro.Id));
+        viewModel.StashSelecionado = new StashDoGit("stash@{1}", "hash", "trabalho");
+        dialogos.Respostas.Enqueue(confirmar);
+        await viewModel.ExcluirStashCommand.ExecuteAsync(null);
+        Assert.Equal(confirmar, git.Chamadas.Contains(("drop", "hash")));
+        Assert.Single(dialogos.Perguntas);
+    }
+
+    [Fact]
+    public async Task StashListaELimpaSelecaoAoTrocarRepositorio()
+    {
+        viewModel.Exibir(new AmbienteDoRepositorio(primeiro.Id));
+        git.Stashes.Add(new StashDoGit("stash@{0}", "hash", "mensagem"));
+        viewModel.MostrarSecao(SecaoDoGit.Funcoes);
+        await viewModel.AtualizarAsync(false);
+        Assert.Single(viewModel.Stashes);
+        git.Stashes.Clear();
+        viewModel.Exibir(new AmbienteDoRepositorio(segundo.Id));
+        Assert.Empty(viewModel.Stashes);
+        Assert.Null(viewModel.StashSelecionado);
+    }
+
+    [Fact]
+    public async Task StashAtualizacaoLimpaSelecaoAmbiguaDeDuplicados()
+    {
+        viewModel.Exibir(new AmbienteDoRepositorio(primeiro.Id));
+        git.Stashes.AddRange([new("stash@{0}", "a", "duplicado"), new("stash@{1}", "b", "outro"), new("stash@{2}", "a", "duplicado")]);
+        viewModel.MostrarSecao(SecaoDoGit.Funcoes);
+        await viewModel.AtualizarAsync(false);
+        viewModel.StashSelecionado = viewModel.Stashes[2];
+        git.Stashes.Insert(0, new("stash@{0}", "c", "novo"));
+        await viewModel.AtualizarAsync(false);
+        Assert.Null(viewModel.StashSelecionado);
+        git.Stashes.Insert(0, new("stash@{0}", "d", "mais um"));
+        await viewModel.AtualizarAsync(false);
+        Assert.Null(viewModel.StashSelecionado);
+        await viewModel.ExcluirStashCommand.ExecuteAsync(null);
+        Assert.Empty(dialogos.Perguntas);
+        Assert.DoesNotContain(git.Chamadas, chamada => chamada.Acao == "drop");
+    }
+
     private static SituacaoDoGit Situacao(IReadOnlyList<AlteracaoNoGit> preparadas, IReadOnlyList<AlteracaoNoGit> naoPreparadas) =>
         new("main", "abc1234", "origin/main", 0, 0, preparadas, naoPreparadas);
 
     private sealed class ControleDeVersaoSimulado : IControleDeVersao
     {
         public SituacaoDoGit Situacao { get; set; } = new("main", "abc1234", null, 0, 0, [], []);
+
+        public Func<Task<PlanoDeResetSoft>>? AoPrepararReset { get; set; }
+
+        public Task<PlanoDeResetSoft> PrepararResetSoftAsync(string raiz, string referencia, CancellationToken cancelamento = default)
+        {
+            Chamadas.Add(("planejar reset", referencia));
+            return AoPrepararReset?.Invoke() ?? Task.FromResult(new PlanoDeResetSoft("abc1234", "refs/heads/main", "def5678", "anterior"));
+        }
+
+        public Task ExecutarResetSoftAsync(string raiz, PlanoDeResetSoft plano, Func<bool>? podeExecutar = null, CancellationToken cancelamento = default)
+        {
+            Chamadas.Add(("reset soft", plano.CommitDestino));
+            return Task.CompletedTask;
+        }
+
+        public List<StashDoGit> Stashes { get; } = [];
+        public Task<IReadOnlyList<StashDoGit>> ListarStashesAsync(string raiz, CancellationToken cancelamento = default) => Task.FromResult<IReadOnlyList<StashDoGit>>(Stashes.ToList());
+        public Task<bool> CriarStashAsync(string raiz, string mensagem, bool incluirNaoRastreados, Func<bool> podeExecutar, CancellationToken cancelamento = default)
+        {
+            Chamadas.Add(("stash", mensagem + ":" + incluirNaoRastreados));
+            return Task.FromResult(true);
+        }
+        public Task ExcluirStashAsync(string raiz, StashDoGit stash, Func<bool> podeExecutar, CancellationToken cancelamento = default)
+        {
+            Chamadas.Add(("drop", stash.Hash));
+            return Task.CompletedTask;
+        }
+        public Task DesfazerExclusaoDoStashAsync(string raiz, Func<bool> podeExecutar, CancellationToken cancelamento = default)
+        {
+            Chamadas.Add(("desfazer drop", raiz));
+            return Task.CompletedTask;
+        }
 
         public Task<SituacaoDoGit>? LeituraPendente { get; set; }
 
@@ -994,6 +1258,18 @@ public sealed class GitViewModelTests
             await Registrar("descartar", alteracao.Caminho);
             return DescarteEnviaParaALixeira && alteracao.Tipo is not (TipoDeAlteracao.Modificado or TipoDeAlteracao.Excluido);
         }
+
+        public bool ResultadoDoDescarteConfirmado { get; set; } = true;
+
+        public void LiberarCopia(CopiaDoDescarte copia) { }
+
+        public Task<bool> ConfirmarResultadoDoDescarteAsync(string raiz, AlteracaoNoGit alteracao, CopiaDoDescarte copia, CancellationToken cancelamento = default) => Task.FromResult(ResultadoDoDescarteConfirmado);
+
+        public Task<CopiaDoDescarte> CopiarAntesDoDescarteAsync(string raiz, AlteracaoNoGit alteracao, CancellationToken cancelamento = default) =>
+            Task.FromResult(new CopiaDoDescarte([new CopiaDeArquivo(alteracao.Caminho, [1], null, false)]));
+
+        public Task RestaurarDescarteAsync(string raiz, CopiaDoDescarte copia, CancellationToken cancelamento = default) =>
+            Registrar("restaurar descarte", string.Join(",", copia.Arquivos.Select(arquivo => arquivo.Caminho)));
 
         public Queue<string> Impressoes { get; } = new();
 

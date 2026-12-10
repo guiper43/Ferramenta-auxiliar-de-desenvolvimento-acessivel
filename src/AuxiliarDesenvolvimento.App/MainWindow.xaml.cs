@@ -446,6 +446,17 @@ public partial class MainWindow : Window
             return true;
         }
 
+        if (modificadores == ModifierKeys.Control && tecla == Key.Z && EstaNaTela(TelaGit) && Keyboard.FocusedElement is not System.Windows.Controls.Primitives.TextBoxBase { CanUndo: true })
+        {
+            if (!repeticao)
+            {
+                if (PainelStashes.IsKeyboardFocusWithin) ViewModel.Git.DesfazerExclusaoDoStashCommand.Execute(null);
+                else ViewModel.Git.DesfazerCommand.Execute(null);
+            }
+
+            return true;
+        }
+
         if (modificadores == ModifierKeys.Control && EstaNaTela(TelaGit) && SecaoDoAtalho(tecla) is { } secao)
         {
             if (!repeticao)

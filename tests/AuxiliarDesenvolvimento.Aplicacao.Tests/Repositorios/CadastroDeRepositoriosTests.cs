@@ -385,6 +385,36 @@ public class CadastroDeRepositoriosTests
     }
 
     [Fact]
+    public async Task RestauraOCadastroRemovido()
+    {
+        var cadastro = await CriarAsync();
+        var repositorio = await CadastrarAsync(cadastro);
+        var removidos = cadastro.CadastrosRemovidosJunto(repositorio.Id);
+        await cadastro.RemoverAsync(repositorio.Id);
+
+        var resultado = await cadastro.RestaurarAsync(removidos);
+
+        Assert.True(resultado.Sucesso);
+        Assert.Equal(repositorio, Assert.Single(cadastro.Repositorios));
+        Assert.Equal(repositorio, Assert.Single(repositorioStore.Salvos));
+    }
+
+    [Fact]
+    public async Task NaoRestauraQuandoORepositorioFoiCadastradoDeNovo()
+    {
+        var cadastro = await CriarAsync();
+        var repositorio = await CadastrarAsync(cadastro);
+        var removidos = cadastro.CadastrosRemovidosJunto(repositorio.Id);
+        await cadastro.RemoverAsync(repositorio.Id);
+        var novo = await CadastrarAsync(cadastro);
+
+        var resultado = await cadastro.RestaurarAsync(removidos);
+
+        Assert.False(resultado.Sucesso);
+        Assert.Equal(novo, Assert.Single(cadastro.Repositorios));
+    }
+
+    [Fact]
     public async Task LocalizaRepositorioMovidoPreservandoIdentificador()
     {
         var cadastro = await CriarAsync();

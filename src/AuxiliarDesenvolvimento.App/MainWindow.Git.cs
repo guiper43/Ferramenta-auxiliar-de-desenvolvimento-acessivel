@@ -11,7 +11,7 @@ public partial class MainWindow
 {
     private ListBox? listaDoGitComFoco;
 
-    private ListBox[] ListasDoGit => [ListaDeNaoPreparadas, ListaDePreparadas, ListaDoHistorico, ListaDeArquivosDoCommit, ListaDeBranches];
+    private ListBox[] ListasDoGit => [ListaDeNaoPreparadas, ListaDePreparadas, ListaDoHistorico, ListaDeArquivosDoCommit, ListaDeBranches, ListaDeStashes];
 
     private Func<bool> IniciarPedidoDeDiferencas()
     {
@@ -31,6 +31,7 @@ public partial class MainWindow
     {
         git.ListasAtualizadas += (_, _) => RestaurarFocoNaListaDoGit();
         git.IniciarPedidoDeDiferencas = IniciarPedidoDeDiferencas;
+        git.IniciarPedidoDeResetSoft = IniciarPedidoDeDiferencas;
         git.FocoNaMensagemSolicitado += (_, _) => AbrirSecaoDoGit(SecaoDoGit.Preparadas, CampoMensagemDoCommit);
         git.SecaoSolicitada += (_, secao) => AbrirSecaoDoGit(secao);
         git.AberturaDeArquivoSolicitada += (_, caminho) => _ = ViewModel.Codigo.Editor.AbrirAsync(caminho);
@@ -248,9 +249,9 @@ public partial class MainWindow
         });
     }
 
-    private static bool FocarItemSelecionado(ListBox lista)
+    private bool FocarItemSelecionado(ListBox lista)
     {
-        if (lista.SelectedItem is null && lista.Items.Count > 0)
+        if (lista.SelectedItem is null && lista.Items.Count > 0 && !ReferenceEquals(lista, ListaDeStashes))
         {
             lista.SelectedIndex = 0;
         }

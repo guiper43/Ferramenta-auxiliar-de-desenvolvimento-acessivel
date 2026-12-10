@@ -73,6 +73,7 @@
                 <ListBox.InputBindings>
                     <KeyBinding Key="Enter" Command="{Binding AbrirRepositorioCommand}" />
                     <KeyBinding Key="Delete" Command="{Binding RemoverCommand}" />
+                    <KeyBinding Key="Z" Modifiers="Control" Command="{Binding DesfazerRemocaoCommand}" />
                 </ListBox.InputBindings>
                 <ListBox.ItemContainerStyle>
                     <Style TargetType="ListBoxItem">
@@ -314,9 +315,11 @@
                                      AutomationProperties.Name="Mensagem do commit"
                                      AutomationProperties.HelpText="A primeira linha é o resumo do commit. Enter quebra a linha, Ctrl+Enter faz o commit e Ctrl+Shift+Enter faz o commit e envia." />
                             <WrapPanel Grid.Row="7" Margin="0,8,0,0">
-                                <CheckBox Content="Desativar _verificação (--no-verify)" IsChecked="{Binding SemVerificacao}" VerticalAlignment="Center" Margin="0,0,12,8" AutomationProperties.HelpText="O próximo commit, e o envio do Commit e enviar, não executam os hooks do Git, como pre-commit e pre-push. Desmarca sozinha depois do commit." />
+                                <CheckBox Content="Desativar _verificação (--no-verify)" IsChecked="{Binding SemVerificacao}" VerticalAlignment="Center" Margin="0,0,12,8" AutomationProperties.HelpText="O próximo commit e o envio feito nesta seção não executam os hooks do Git, como pre-commit e pre-push. Desmarca sozinha depois do commit ou do envio." />
                                 <Button Content="_Fazer commit" Command="{Binding FazerCommitCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Ctrl+Enter na mensagem. Sem alterações preparadas, pergunta se deve preparar todas." />
                                 <Button Content="Commit e e_nviar (push)" Command="{Binding FazerCommitEEnviarCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Ctrl+Shift+Enter na mensagem. Faz o commit e envia a branch; uma branch sem branch remota é publicada em origin." />
+                                <Button Content="Reset _soft para posição..." Command="{Binding ResetSoftCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Move o commit atual após confirmação, preservando os arquivos e a preparação." />
+                                <Button Content="Enviar (p_ush)" Command="{Binding EnviarDePreparadasCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Envia os commits já feitos, sem fazer outro commit; uma branch sem branch remota é publicada em origin. Com Desativar verificação marcada, não executa o hook pre-push." />
                             </WrapPanel>
                         </Grid>
 
@@ -368,6 +371,7 @@
                                 <Button Content="Ver _diferenças do arquivo" Command="{Binding VerDiferencaNoCommitCommand}" CommandParameter="{Binding ArquivoDoCommitSelecionado}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" />
                                 <Button Content="_Checkout deste commit..." Command="{Binding FazerCheckoutDoCommitCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Pergunta se cria uma branch no commit ou vai ao commit sem branch, com o HEAD destacado." />
                                 <Button Content="Alterar o ú_ltimo commit (amend)" Command="{Binding AlterarUltimoCommitPeloHistoricoCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Vai à mensagem do commit em Preparadas, com a mensagem do último commit para editar." />
+                                <Button Content="Reset _soft até este commit..." Command="{Binding ResetSoftAteOCommitCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Move o commit atual após confirmação, preservando os arquivos e a preparação." />
                                 <Button Content="Re_verter este commit (revert)..." Command="{Binding ReverterCommitCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Cria um commit novo que desfaz o commit selecionado, depois de confirmar." />
                                 <Button Content="Descartar alt_erações..." Command="{Binding DescartarEscolhendoCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Escolhe um arquivo alterado e o volta ao último commit, depois de confirmar." />
                                 <Button Content="Atuali_zar" Command="{Binding AtualizarCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" />
@@ -378,6 +382,7 @@
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="*" />
+                                <RowDefinition Height="Auto" />
                                 <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
                             <Label Content="_Branches (Ctrl+4)" Target="{Binding ElementName=ListaDeBranches}" Padding="0,0,0,4" />
@@ -403,10 +408,20 @@
                                 <Button Content="Re_ceber (pull)" Command="{Binding ReceberCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Recebe os commits da branch remota só quando a branch local pode avançar sem merge." />
                                 <Button Content="_Enviar (push)" Command="{Binding EnviarCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Envia os commits ou publica a branch em origin. Com alterações sem commit, pergunta se envia sem elas ou se vai prepará-las." />
                                 <Button Content="Busc_ar (fetch)" Command="{Binding BuscarCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Consulta o remoto e informa quantos commits há a receber, sem alterar os arquivos." />
+                                <Button Content="Reset _soft para posição..." Command="{Binding ResetSoftCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Move o commit atual após confirmação, preservando os arquivos e a preparação." />
                                 <Button Content="Abortar merge ou re_vert..." Command="{Binding AbortarCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" />
                                 <Button Content="_Descartar alterações..." Command="{Binding DescartarEscolhendoCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Escolhe um arquivo alterado e o volta ao último commit, depois de confirmar." />
                                 <Button Content="Atuali_zar" Command="{Binding AtualizarCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" />
                             </WrapPanel>
+                            <StackPanel x:Name="PainelStashes" Grid.Row="3" Margin="0,8,0,0">
+                                <Label Content="Stas_hes:" Target="{Binding ElementName=ListaDeStashes}" />
+                                <ListBox x:Name="ListaDeStashes" ItemsSource="{Binding Stashes}" SelectedItem="{Binding StashSelecionado}" DisplayMemberPath="Descricao" MaxHeight="140" MinHeight="48" AutomationProperties.Name="{Binding NomeDosStashes}" AutomationProperties.HelpText="Selecione o stash para excluir. Ctrl+Z neste painel desfaz a última exclusão de stash." />
+                                <WrapPanel>
+                                    <Button Content="Criar stash..." Command="{Binding CriarStashCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,4,8,0" />
+                                    <Button Content="Excluir stash (drop)..." Command="{Binding ExcluirStashCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,4,8,0" />
+                                    <Button Content="Desfazer exclusão de stash" Command="{Binding DesfazerExclusaoDoStashCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,4,8,0" AutomationProperties.HelpText="Ctrl+Z no painel de stashes. Restaura o stash sem aplicar alterações aos arquivos." />
+                                </WrapPanel>
+                            </StackPanel>
                         </Grid>
                     </Grid>
                 </ContentControl>

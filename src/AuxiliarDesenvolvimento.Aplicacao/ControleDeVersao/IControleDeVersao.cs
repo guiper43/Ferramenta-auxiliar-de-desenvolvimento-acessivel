@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.Diagnostics;
 
 namespace AuxiliarDesenvolvimento.Aplicacao.ControleDeVersao;
@@ -62,6 +62,14 @@ public interface IControleDeVersao
 
     Task<string> LerImpressaoAsync(string raiz, AlteracaoNoGit alteracao, CancellationToken cancelamento = default);
 
+    Task<CopiaDoDescarte> CopiarAntesDoDescarteAsync(string raiz, AlteracaoNoGit alteracao, CancellationToken cancelamento = default);
+
+    Task<bool> ConfirmarResultadoDoDescarteAsync(string raiz, AlteracaoNoGit alteracao, CopiaDoDescarte copia, CancellationToken cancelamento = default);
+
+    Task RestaurarDescarteAsync(string raiz, CopiaDoDescarte copia, CancellationToken cancelamento = default);
+
+    void LiberarCopia(CopiaDoDescarte copia);
+
     Task<DiferencaLegivel> ObterDiferencaAsync(string raiz, AlteracaoNoGit alteracao, CancellationToken cancelamento = default);
 
     Task<UltimoCommit?> LerUltimoCommitAsync(string raiz, CancellationToken cancelamento = default);
@@ -95,4 +103,15 @@ public interface IControleDeVersao
     Task<bool> ReverterCommitAsync(string raiz, string hash, CancellationToken cancelamento = default);
 
     Task<OperacaoInterrompida> AbortarAsync(string raiz, CancellationToken cancelamento = default);
+
+    Task<PlanoDeResetSoft> PrepararResetSoftAsync(string raiz, string referencia, CancellationToken cancelamento = default);
+
+    Task ExecutarResetSoftAsync(string raiz, PlanoDeResetSoft plano, Func<bool>? podeExecutar = null, CancellationToken cancelamento = default);
+    Task<IReadOnlyList<StashDoGit>> ListarStashesAsync(string raiz, CancellationToken cancelamento = default);
+
+    Task<bool> CriarStashAsync(string raiz, string mensagem, bool incluirNaoRastreados, Func<bool> podeExecutar, CancellationToken cancelamento = default);
+
+    Task ExcluirStashAsync(string raiz, StashDoGit stash, Func<bool> podeExecutar, CancellationToken cancelamento = default);
+
+    Task DesfazerExclusaoDoStashAsync(string raiz, Func<bool> podeExecutar, CancellationToken cancelamento = default);
 }

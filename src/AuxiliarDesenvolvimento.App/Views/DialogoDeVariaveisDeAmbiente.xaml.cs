@@ -13,6 +13,7 @@ public partial class DialogoDeVariaveisDeAmbiente : Window
 {
     private readonly ObservableCollection<ItemDeVariavel> itens;
     private string? anuncioPendente;
+    private readonly Stack<(int Indice, ItemDeVariavel Item)> removidas = new();
 
     public DialogoDeVariaveisDeAmbiente(string nomeDoRepositorio, IReadOnlyList<VariavelDeAmbiente> atuais)
     {
@@ -105,10 +106,11 @@ public partial class DialogoDeVariaveisDeAmbiente : Window
             return;
         }
 
+        removidas.Push((indice, itens[indice]));
         itens.RemoveAt(indice);
         CampoNome.Clear();
         CampoValor.Clear();
-        var mensagem = $"{nome} removida. {DescreverLista()}";
+        var mensagem = $"{nome} removida. Ctrl+Z desfaz. {DescreverLista()}";
         if (itens.Count > 0)
         {
             FocarItem(Math.Min(indice, itens.Count - 1));
@@ -118,6 +120,49 @@ public partial class DialogoDeVariaveisDeAmbiente : Window
         {
             Avisar(mensagem, CampoNome);
         }
+    }
+
+    private void AoPressionarTecla(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Z || Keyboard.Modifiers != ModifierKeys.Control || Keyboard.FocusedElement is TextBox { CanUndo: true })
+        {
+            return;
+        }
+
+        e.Handled = true;
+        if (!e.IsRepeat)
+        {
+            DesfazerRemocao();
+        }
+    }
+
+    private void DesfazerRemocao()
+    {
+        if (!removidas.TryPeek(out var removida))
+        {
+            Avisar("Não há remoção para desfazer.", null);
+            return;
+        }
+
+        if ((CampoNome.Text.Length > 0 || CampoValor.Text.Length > 0) && !CamposJaAplicados())
+        {
+            Avisar("Aplique ou limpe os campos da variável em edição antes de desfazer a remoção.", null);
+            return;
+        }
+
+        var nome = removida.Item.Variavel.Nome;
+        if (IndiceDe(nome) >= 0)
+        {
+            removidas.Pop();
+            Avisar($"{nome} já está na lista de novo. A remoção não foi desfeita.", null);
+            return;
+        }
+
+        var indice = Math.Min(removida.Indice, itens.Count);
+        itens.Insert(indice, removida.Item);
+        removidas.Pop();
+        FocarItem(indice);
+        Avisar($"{nome} restaurada. {DescreverLista()}", null);
     }
 
     private void AoSalvar(object sender, RoutedEventArgs e)

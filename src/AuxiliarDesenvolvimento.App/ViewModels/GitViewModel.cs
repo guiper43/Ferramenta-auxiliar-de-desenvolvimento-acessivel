@@ -12,7 +12,7 @@ public sealed partial class GitViewModel(
     IControleDeVersao git,
     CadastroDeRepositorios cadastro,
     IDialogos dialogos,
-    Notificador notificador) : ObservableObject
+    Notificador notificador) : ObservableObject, IDisposable
 {
     private const string SituacaoInicial = "Carregando as alterações do Git.";
     private readonly Dictionary<Guid, (string Texto, string? Commit)> rascunhos = [];
@@ -28,6 +28,10 @@ public sealed partial class GitViewModel(
     private int versaoDaLeitura;
     private int pedidoDeDiferencas;
     private bool confirmandoDescarte;
+    private const int LimiteDeDescartesDesfaziveis = 20;
+    private readonly List<DescarteDesfazivel> descartesDesfaziveis = [];
+
+    private sealed record DescarteDesfazivel(Guid IdDoRepositorio, AlteracaoNoGit Alteracao, CopiaDoDescarte Copia, string ImpressaoDepois, bool PreservarRecuperacao = false);
     private FalhaDeOperacaoException? falhaAoInterromper;
     private readonly List<GitAindaEmExecucaoException> gitAindaEmExecucao = [];
     private readonly HashSet<Task> leiturasEmAndamento = [];
@@ -528,8 +532,21 @@ public sealed partial class GitViewModel(
                 throw new FalhaDeOperacaoException($"{nome} mudou desde a confirmação e não foi descartado. Confira a lista e tente de novo.");
             }
 
-            var foiParaALixeira = await git.DescartarAsync(raiz, alvo, cancelamento);
-            return alvo.Tipo switch
+            var copia = await git.CopiarAntesDoDescarteAsync(raiz, alvo, cancelamento);
+            bool foiParaALixeira;
+            try
+            {
+                foiParaALixeira = await git.DescartarAsync(raiz, alvo, cancelamento);
+            }
+            catch (GitAindaEmExecucaoException falha) when (copia.PastaDeRecuperacao is not null)
+            {
+                throw new GitAindaEmExecucaoException($"{falha.Message} Cópia preservada para recuperação: {copia.PastaDeRecuperacao}.", falha.Processos);
+            }
+            catch (FalhaDeOperacaoException falha) when (falha is not GitAindaEmExecucaoException && copia.PastaDeRecuperacao is not null)
+            {
+                throw new FalhaDeOperacaoException($"{falha.Message} Cópia preservada para recuperação: {copia.PastaDeRecuperacao}.", falha);
+            }
+            var feito = alvo.Tipo switch
             {
                 TipoDeAlteracao.Modificado or TipoDeAlteracao.Excluido or TipoDeAlteracao.TipoAlterado when foiParaALixeira => $"Alterações de {nome} descartadas. O arquivo que estava na pasta foi para a Lixeira.",
                 TipoDeAlteracao.Modificado or TipoDeAlteracao.Excluido or TipoDeAlteracao.TipoAlterado => $"Alterações de {nome} descartadas.",
@@ -538,6 +555,87 @@ public sealed partial class GitViewModel(
                 _ when foiParaALixeira => $"{nome} enviado para a Lixeira.",
                 _ => $"{nome} saiu da preparação. Não havia arquivo na pasta para enviar à Lixeira.",
             };
+            try
+            {
+                var depois = await git.LerImpressaoAsync(raiz, alvo, CancellationToken.None);
+                if (!await git.ConfirmarResultadoDoDescarteAsync(raiz, alvo, copia, CancellationToken.None))
+                {
+                    return $"{feito} O arquivo mudou em seguida; Ctrl+Z não foi disponibilizado para preservar essa mudança. Cópia de recuperação: {copia.PastaDeRecuperacao}.";
+                }
+                GuardarDescarteDesfazivel(new DescarteDesfazivel(repositorio.Id, alvo, copia, depois));
+                return $"{feito} Ctrl+Z desfaz.";
+            }
+            catch (FalhaDeOperacaoException falha)
+            {
+                GuardarSeOGitContinua(falha);
+                return copia.PastaDeRecuperacao is null ? feito : $"{feito} Cópia de recuperação: {copia.PastaDeRecuperacao}.";
+            }
+        });
+    }
+
+    private void GuardarDescarteDesfazivel(DescarteDesfazivel descarte)
+    {
+        descartesDesfaziveis.Add(descarte);
+        while (descartesDesfaziveis.Count > LimiteDeDescartesDesfaziveis
+            || descartesDesfaziveis.Sum(item => item.Copia.Arquivos.Sum(arquivo => arquivo.Conteudo?.LongLength ?? 0)) > 64L * 1024 * 1024)
+        {
+            if (!descartesDesfaziveis[0].PreservarRecuperacao)
+            {
+                git.LiberarCopia(descartesDesfaziveis[0].Copia);
+            }
+            descartesDesfaziveis.RemoveAt(0);
+        }
+    }
+
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private Task DesfazerAsync()
+    {
+        if (AvisarSeOcupado() || ContextoAtual() is not { } contexto)
+        {
+            return Task.CompletedTask;
+        }
+
+        var idDoRepositorio = contexto.Repositorio.Id;
+        if (descartesDesfaziveis.LastOrDefault(descarte => descarte.IdDoRepositorio == idDoRepositorio) is not { } ultimo)
+        {
+            notificador.Informar("Não há descarte para desfazer neste repositório.");
+            return Task.CompletedTask;
+        }
+
+        var nome = ultimo.Alteracao.Nome;
+        return ExecutarAsync("desfazer o descarte", async (raiz, cancelamento) =>
+        {
+            if (await git.LerImpressaoAsync(raiz, ultimo.Alteracao, cancelamento) != ultimo.ImpressaoDepois)
+            {
+                descartesDesfaziveis.Remove(ultimo);
+                if (!ultimo.PreservarRecuperacao)
+                {
+                    git.LiberarCopia(ultimo.Copia);
+                }
+                throw new FalhaDeOperacaoException($"{nome} mudou depois do descarte, e desfazer apagaria essa mudança. Nada foi alterado.");
+            }
+
+            try
+            {
+                await git.RestaurarDescarteAsync(raiz, ultimo.Copia, cancelamento);
+            }
+            catch (RestauracaoParcialException falha)
+            {
+                var indice = descartesDesfaziveis.IndexOf(ultimo);
+                descartesDesfaziveis[indice] = ultimo with { ImpressaoDepois = falha.Impressao, PreservarRecuperacao = true };
+                throw;
+            }
+            catch (FalhaDeOperacaoException)
+            {
+                var indice = descartesDesfaziveis.IndexOf(ultimo);
+                descartesDesfaziveis[indice] = ultimo with { PreservarRecuperacao = true };
+                throw;
+            }
+            descartesDesfaziveis.Remove(ultimo);
+            git.LiberarCopia(ultimo.Copia);
+            return ultimo.Alteracao.CaminhoAnterior is { } anterior && ultimo.Alteracao.Tipo == TipoDeAlteracao.Renomeado
+                ? $"Descarte desfeito: a renomeação de {anterior} para {ultimo.Alteracao.Caminho} voltou como estava."
+                : $"Descarte desfeito: {nome} voltou como estava.";
         });
     }
 
@@ -753,7 +851,7 @@ public sealed partial class GitViewModel(
             }
 
             var feito = alterar ? $"Último commit alterado: {resumo}." : $"Commit feito: {resumo}.";
-            return enviar ? await EnviarDepoisDoCommitAsync(raiz, feito, semVerificar, cancelamento) : feito;
+            return enviar ? await EnviarDepoisDoCommitAsync(raiz, feito, semVerificar, cancelamento) : $"{feito} Para enviar, use Enviar (push), Alt+U.";
         },
         cancelavel: enviar);
     }
@@ -779,7 +877,12 @@ public sealed partial class GitViewModel(
     }
 
     [RelayCommand(AllowConcurrentExecutions = true)]
-    private Task EnviarAsync()
+    private Task EnviarAsync() => Enviar(semVerificar: false);
+
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private Task EnviarDePreparadasAsync() => Enviar(SemVerificacao);
+
+    private Task Enviar(bool semVerificar)
     {
         if (AvisarSeOcupado())
         {
@@ -838,9 +941,15 @@ public sealed partial class GitViewModel(
             }
         }
 
+        var ambienteDoEnvio = ambiente;
         return ExecutarAsync("envio", async (raiz, cancelamento) =>
         {
-            await git.EnviarAsync(raiz, branch, publicar, semVerificacao: false, cancelamento);
+            await git.EnviarAsync(raiz, branch, publicar, semVerificar, cancelamento);
+            if (semVerificar && ReferenceEquals(ambiente, ambienteDoEnvio))
+            {
+                SemVerificacao = false;
+            }
+
             return publicar ? $"Branch {branch} publicada em origin." : $"Commits enviados para {atual.Upstream}.";
         },
         cancelavel: true);
@@ -1072,6 +1181,18 @@ public sealed partial class GitViewModel(
         }
 
         return (atual, repositorio, cancelamento.Token);
+    }
+
+    public void Dispose()
+    {
+        foreach (var descarte in descartesDesfaziveis)
+        {
+            if (!descarte.PreservarRecuperacao)
+            {
+                git.LiberarCopia(descarte.Copia);
+            }
+        }
+        descartesDesfaziveis.Clear();
     }
 
     private bool AmbienteContinua(AmbienteDoRepositorio candidato) => ReferenceEquals(ambiente, candidato) && !candidato.Fechando && aberto is { Fechando: false };

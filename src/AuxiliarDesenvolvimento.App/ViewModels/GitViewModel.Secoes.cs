@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using AuxiliarDesenvolvimento.Aplicacao;
 using AuxiliarDesenvolvimento.Aplicacao.ControleDeVersao;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -89,6 +89,7 @@ public sealed partial class GitViewModel
 
     private void AtualizarSecaoVisivel()
     {
+        if (Secao == SecaoDoGit.Funcoes) _ = Acompanhar(AtualizarStashesAsync());
         if (Secao == SecaoDoGit.Historico)
         {
             _ = Acompanhar(AtualizarHistoricoAsync());
@@ -102,6 +103,10 @@ public sealed partial class GitViewModel
 
     private void LimparSecoes()
     {
+        versaoDosStashes++;
+        Stashes.Clear();
+        StashSelecionado = null;
+        NomeDosStashes = "Stashes, carregando";
         versaoDoHistorico++;
         versaoDosDetalhes++;
         versaoDasBranches++;

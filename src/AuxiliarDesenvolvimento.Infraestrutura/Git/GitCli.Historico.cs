@@ -139,7 +139,7 @@ public sealed partial class GitCli
 
     public async Task<string> LerImpressaoAsync(string raiz, AlteracaoNoGit alteracao, CancellationToken cancelamento = default)
     {
-        string[] caminhos = alteracao.CaminhoAnterior is { } anterior ? [anterior, alteracao.Caminho] : [alteracao.Caminho];
+        string[] caminhos = alteracao.Tipo == TipoDeAlteracao.Renomeado && alteracao.CaminhoAnterior is { } anterior ? [anterior, alteracao.Caminho] : [alteracao.Caminho];
         var indice = await ExecutarAsync(raiz, cancelamento, ["--literal-pathspecs", "ls-files", "--stage", "--", .. caminhos]);
         GarantirSucesso(indice, $"conferir {alteracao.Caminho}");
         var conteudos = new List<string>();

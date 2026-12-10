@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Text;
 using AuxiliarDesenvolvimento.Aplicacao;
 using AuxiliarDesenvolvimento.Aplicacao.ControleDeVersao;
@@ -135,6 +135,295 @@ public sealed class GitCliControleDeVersaoTests : IDisposable
         var depois = await git.ObterSituacaoAsync(raiz);
         Assert.Empty(depois.Preparadas);
         Assert.Empty(depois.NaoPreparadas);
+    }
+
+    [Fact]
+    public async Task DesfazerDescarteDevolveAVersaoPreparadaEAdaPasta()
+    {
+        var raiz = CriarRepositorioComCommit("desfazer-parcial");
+        Escrever(raiz, "App.java", "preparada\n");
+        Git(raiz, "add", "App.java");
+        Escrever(raiz, "App.java", "na pasta\n");
+        var alterado = (await git.ObterSituacaoAsync(raiz)).Preparadas.Single();
+        var copia = await git.CopiarAntesDoDescarteAsync(raiz, alterado);
+        await git.DescartarAsync(raiz, alterado);
+
+        await git.RestaurarDescarteAsync(raiz, copia);
+
+        Assert.Equal("na pasta\n", File.ReadAllText(Path.Combine(raiz, "App.java")));
+        Assert.Equal("preparada\n", Git(raiz, "show", ":App.java"));
+    }
+
+    [Fact]
+    public async Task CopiaPreservaVersaoPreparadaMesmoAposColetaDoGit()
+    {
+        var raiz = CriarRepositorioComCommit("desfazer-apos-gc");
+        Escrever(raiz, "App.java", "versao preparada unica");
+        Git(raiz, "add", "App.java");
+        Escrever(raiz, "App.java", "versao da pasta diferente");
+        var alterada = Assert.Single((await git.ObterSituacaoAsync(raiz)).Preparadas);
+        var copia = await git.CopiarAntesDoDescarteAsync(raiz, alterada);
+        Assert.Equal("versao preparada unica", File.ReadAllText(Path.Combine(copia.PastaDeRecuperacao!, "1-preparada.blob")));
+        await git.DescartarAsync(raiz, alterada);
+        Git(raiz, "gc", "--prune=now");
+
+        await git.RestaurarDescarteAsync(raiz, copia);
+
+        Assert.Equal("versao preparada unica", Git(raiz, "show", ":App.java"));
+        Assert.Equal("versao da pasta diferente", File.ReadAllText(Path.Combine(raiz, "App.java")));
+    }
+
+    [Fact]
+    public async Task DesfazerDescarteDevolveARenomeacao()
+    {
+        var raiz = CriarRepositorioComCommit("desfazer-renomeacao");
+        Git(raiz, "mv", "App.java", "Principal.java");
+        Escrever(raiz, "Principal.java", "editado\n");
+        var renomeada = (await git.ObterSituacaoAsync(raiz)).Preparadas.Single();
+        var copia = await git.CopiarAntesDoDescarteAsync(raiz, renomeada);
+        await git.DescartarAsync(raiz, renomeada);
+
+        await git.RestaurarDescarteAsync(raiz, copia);
+
+        Assert.False(File.Exists(Path.Combine(raiz, "App.java")));
+        Assert.Equal("editado\n", File.ReadAllText(Path.Combine(raiz, "Principal.java")));
+        var depois = await git.ObterSituacaoAsync(raiz);
+        Assert.Equal(TipoDeAlteracao.Renomeado, Assert.Single(depois.Preparadas).Tipo);
+        Assert.Equal("Principal.java", Assert.Single(depois.NaoPreparadas).Caminho);
+    }
+
+    [Fact]
+    public async Task DesfazerDescarteDevolveAIntencaoDeAdicionar()
+    {
+        var raiz = CriarRepositorioComCommit("desfazer-intencao");
+        Escrever(raiz, "Novo.java", "novo\n");
+        Git(raiz, "add", "-N", "Novo.java");
+        var novo = (await git.ObterSituacaoAsync(raiz)).NaoPreparadas.Single(alteracao => alteracao.Caminho == "Novo.java");
+        var copia = await git.CopiarAntesDoDescarteAsync(raiz, novo);
+        await git.DescartarAsync(raiz, novo);
+
+        await git.RestaurarDescarteAsync(raiz, copia);
+
+        Assert.Equal("novo\n", File.ReadAllText(Path.Combine(raiz, "Novo.java")));
+        var depois = await git.ObterSituacaoAsync(raiz);
+        Assert.Empty(depois.Preparadas);
+        Assert.Equal(TipoDeAlteracao.Adicionado, Assert.Single(depois.NaoPreparadas).Tipo);
+    }
+
+    [Fact]
+    public async Task DesfazerDescarteDevolveONaoRastreado()
+    {
+        var raiz = CriarRepositorioComCommit("desfazer-nao-rastreado");
+        Escrever(raiz, "Rascunho.txt", "rascunho\n");
+        var naoRastreado = (await git.ObterSituacaoAsync(raiz)).NaoPreparadas.Single();
+        var copia = await git.CopiarAntesDoDescarteAsync(raiz, naoRastreado);
+        await git.DescartarAsync(raiz, naoRastreado);
+
+        await git.RestaurarDescarteAsync(raiz, copia);
+
+        Assert.Equal("rascunho\n", File.ReadAllText(Path.Combine(raiz, "Rascunho.txt")));
+        Assert.Equal(TipoDeAlteracao.NaoRastreado, (await git.ObterSituacaoAsync(raiz)).NaoPreparadas.Single().Tipo);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DesfazerDescarteDeRenomeacaoEntreArquivoEPasta(bool origemNaPasta)
+    {
+        var raiz = CriarRepositorioComCommit("desfazer-aninhado");
+        if (origemNaPasta)
+        {
+            Git(raiz, "mv", "App.java", "Temporario.java");
+            Directory.CreateDirectory(Path.Combine(raiz, "App.java"));
+            Git(raiz, "mv", "Temporario.java", "App.java/Interno.java");
+            Git(raiz, "commit", "-m", "pasta");
+            Git(raiz, "mv", "App.java/Interno.java", "Temporario.java");
+            Directory.Delete(Path.Combine(raiz, "App.java"));
+            Git(raiz, "mv", "Temporario.java", "App.java");
+        }
+        else
+        {
+            Git(raiz, "mv", "App.java", "Temporario.java");
+            Directory.CreateDirectory(Path.Combine(raiz, "App.java"));
+            Git(raiz, "mv", "Temporario.java", "App.java/Interno.java");
+        }
+        var renomeada = Assert.Single((await git.ObterSituacaoAsync(raiz)).Preparadas);
+        var antes = await git.LerImpressaoAsync(raiz, renomeada);
+        var copia = await git.CopiarAntesDoDescarteAsync(raiz, renomeada);
+        await git.DescartarAsync(raiz, renomeada);
+        Assert.True(await git.ConfirmarResultadoDoDescarteAsync(raiz, renomeada, copia));
+
+        await git.RestaurarDescarteAsync(raiz, copia);
+
+        Assert.Equal(antes, await git.LerImpressaoAsync(raiz, renomeada));
+    }
+
+    [Fact]
+    public async Task EdicaoDepoisDoDescarteNaoViraReferenciaParaDesfazer()
+    {
+        var raiz = CriarRepositorioComCommit("edicao-apos-descarte");
+        Escrever(raiz, "App.java", "primeira edicao");
+        var alterada = Assert.Single((await git.ObterSituacaoAsync(raiz)).NaoPreparadas);
+        var copia = await git.CopiarAntesDoDescarteAsync(raiz, alterada);
+        await git.DescartarAsync(raiz, alterada);
+        Assert.True(await git.ConfirmarResultadoDoDescarteAsync(raiz, alterada, copia));
+        Escrever(raiz, "App.java", "edicao nova");
+
+        Assert.False(await git.ConfirmarResultadoDoDescarteAsync(raiz, alterada, copia));
+        Assert.Equal("edicao nova", File.ReadAllText(Path.Combine(raiz, "App.java")));
+    }
+
+    [Fact]
+    public async Task FalhaDoIndiceAoDesfazerPermiteConcluirDepois()
+    {
+        var raiz = CriarRepositorioComCommit("desfazer-indice-ocupado");
+        Escrever(raiz, "App.java", "preparada");
+        Git(raiz, "add", "App.java");
+        Escrever(raiz, "App.java", "na pasta");
+        var alterada = Assert.Single((await git.ObterSituacaoAsync(raiz)).Preparadas);
+        var copia = await git.CopiarAntesDoDescarteAsync(raiz, alterada);
+        await git.DescartarAsync(raiz, alterada);
+        var trava = Path.Combine(raiz, ".git", "index.lock");
+        File.WriteAllText(trava, string.Empty);
+
+        var falha = await Assert.ThrowsAsync<RestauracaoParcialException>(() => git.RestaurarDescarteAsync(raiz, copia));
+
+        Assert.Equal(falha.Impressao, await git.LerImpressaoAsync(raiz, alterada));
+        File.Delete(trava);
+        await git.RestaurarDescarteAsync(raiz, copia);
+        Assert.Equal("na pasta", File.ReadAllText(Path.Combine(raiz, "App.java")));
+        Assert.Equal("preparada", Git(raiz, "show", ":App.java"));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ResultadoDoDescarteRecusaRenomeacaoPosterior(bool apenasCaixa)
+    {
+        var raiz = CriarRepositorioComCommit("renomeacao-posterior");
+        Escrever(raiz, "App.java", "edicao");
+        var alterada = Assert.Single((await git.ObterSituacaoAsync(raiz)).NaoPreparadas);
+        var copia = await git.CopiarAntesDoDescarteAsync(raiz, alterada);
+        await git.DescartarAsync(raiz, alterada);
+        Git(raiz, "mv", "App.java", apenasCaixa ? "app.java" : "Outra.java");
+
+        Assert.False(await git.ConfirmarResultadoDoDescarteAsync(raiz, alterada, copia));
+    }
+
+    [Fact]
+    public async Task ResultadoDoDescarteRecusaPastaNovaNoLugarDoArquivo()
+    {
+        var raiz = CriarRepositorioComCommit("pasta-posterior");
+        Escrever(raiz, "novo", "edicao");
+        var alterada = Assert.Single((await git.ObterSituacaoAsync(raiz)).NaoPreparadas);
+        var copia = await git.CopiarAntesDoDescarteAsync(raiz, alterada);
+        await git.DescartarAsync(raiz, alterada);
+        Directory.CreateDirectory(Path.Combine(raiz, "novo"));
+
+        Assert.False(await git.ConfirmarResultadoDoDescarteAsync(raiz, alterada, copia));
+    }
+
+    [Fact]
+    public async Task DesfazerDevolveRenomeacaoApenasDeCaixa()
+    {
+        var raiz = CriarRepositorioComCommit("desfazer-caixa");
+        Git(raiz, "mv", "App.java", "app.java");
+        var alterada = Assert.Single((await git.ObterSituacaoAsync(raiz)).Preparadas);
+        var copia = await git.CopiarAntesDoDescarteAsync(raiz, alterada);
+        await git.DescartarAsync(raiz, alterada);
+        Assert.True(await git.ConfirmarResultadoDoDescarteAsync(raiz, alterada, copia));
+
+        await git.RestaurarDescarteAsync(raiz, copia);
+
+        Assert.Equal("app.java", Path.GetFileName(Assert.Single(Directory.GetFiles(raiz, "*.java"))));
+        Assert.Equal(alterada, Assert.Single((await git.ObterSituacaoAsync(raiz)).Preparadas));
+    }
+
+    [Fact]
+    public async Task DesfazerRecusaJuncaoCriadaDepoisDoDescarte()
+    {
+        var raiz = CriarRepositorioComCommit("desfazer-juncao");
+        Directory.CreateDirectory(Path.Combine(raiz, "src"));
+        Git(raiz, "mv", "App.java", "src/App.java");
+        Git(raiz, "commit", "-m", "pasta");
+        Escrever(raiz, "src/App.java", "alterada");
+        var alterada = Assert.Single((await git.ObterSituacaoAsync(raiz)).NaoPreparadas);
+        var copia = await git.CopiarAntesDoDescarteAsync(raiz, alterada);
+        await git.DescartarAsync(raiz, alterada);
+        var src = Path.Combine(raiz, "src");
+        var externo = Path.Combine(raiz, "externo");
+        Directory.Move(src, externo);
+        using var processo = Process.Start(new ProcessStartInfo("cmd.exe")
+        {
+            ArgumentList = { "/c", "mklink", "/J", src, externo },
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true
+        })!;
+        await processo.StandardOutput.ReadToEndAsync();
+        await processo.WaitForExitAsync();
+        Assert.Equal(0, processo.ExitCode);
+        var antes = File.ReadAllText(Path.Combine(externo, "App.java"));
+        try
+        {
+            await Assert.ThrowsAsync<FalhaDeOperacaoException>(() => git.RestaurarDescarteAsync(raiz, copia));
+            Assert.Equal(antes, File.ReadAllText(Path.Combine(externo, "App.java")));
+        }
+        finally
+        {
+            Directory.Delete(src);
+        }
+    }
+
+    [Fact]
+    public async Task DesfazerNaoAlteraODestinoDeUmHardLink()
+    {
+        var raiz = CriarRepositorioComCommit("desfazer-hardlink");
+        Escrever(raiz, "App.java", "alteracao original");
+        var alterada = Assert.Single((await git.ObterSituacaoAsync(raiz)).NaoPreparadas);
+        var copia = await git.CopiarAntesDoDescarteAsync(raiz, alterada);
+        await git.DescartarAsync(raiz, alterada);
+        var caminho = Path.Combine(raiz, "App.java");
+        var externo = Path.Combine(Path.GetDirectoryName(raiz)!, "externo-hardlink.java");
+        File.Move(caminho, externo);
+        var antes = File.ReadAllBytes(externo);
+        using var processo = Process.Start(new ProcessStartInfo("cmd.exe")
+        {
+            ArgumentList = { "/c", "mklink", "/H", caminho, externo },
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true
+        })!;
+        await processo.StandardOutput.ReadToEndAsync();
+        await processo.WaitForExitAsync();
+        Assert.Equal(0, processo.ExitCode);
+
+        await git.RestaurarDescarteAsync(raiz, copia);
+
+        Assert.Equal(antes, File.ReadAllBytes(externo));
+        Assert.Equal("alteracao original", File.ReadAllText(caminho));
+        Assert.False(Directory.Exists(copia.PastaDeRecuperacao));
+    }
+
+    [Fact]
+    public async Task FalhaNoDescarteInicialMantemCopiaDuravel()
+    {
+        var raiz = CriarRepositorioComCommit("descarte-recuperavel");
+        Git(raiz, "mv", "App.java", "Principal.java");
+        Escrever(raiz, "Principal.java", "edicao que deve sobreviver");
+        var alterada = Assert.Single((await git.ObterSituacaoAsync(raiz)).Preparadas);
+        var copia = await git.CopiarAntesDoDescarteAsync(raiz, alterada);
+        File.WriteAllText(Path.Combine(raiz, ".git", "index.lock"), string.Empty);
+        try
+        {
+            await Assert.ThrowsAsync<FalhaDeOperacaoException>(() => git.DescartarAsync(raiz, alterada));
+            Assert.Equal("edicao que deve sobreviver", File.ReadAllText(Path.Combine(copia.PastaDeRecuperacao!, "2-pasta.bin")));
+            Assert.True(File.Exists(Path.Combine(copia.PastaDeRecuperacao!, "copia.json")));
+        }
+        finally
+        {
+            git.LiberarCopia(copia);
+        }
     }
 
     [Fact]
@@ -729,6 +1018,249 @@ public sealed class GitCliControleDeVersaoTests : IDisposable
         Assert.True(await git.ReverterCommitAsync(raiz, (await git.LerHistoricoAsync(raiz, 1))[0].Hash));
         Assert.Equal("class Outra {}\n", File.ReadAllText(Path.Combine(raiz, "Outra.java")).Replace("\r\n", "\n"));
         Assert.StartsWith("Revert", (await git.LerHistoricoAsync(raiz, 1))[0].Resumo);
+    }
+
+    [Fact]
+    public async Task NomeDoArquivoNaoColideComNomeDaCopiaPreparada()
+    {
+        var raiz = CriarRepositorioComCommit("nome-copia");
+        Escrever(raiz, "preparada.blob", "preparada");
+        Git(raiz, "add", "preparada.blob");
+        Escrever(raiz, "preparada.blob", "na pasta");
+        var alterada = Assert.Single((await git.ObterSituacaoAsync(raiz)).Preparadas);
+        var copia = await git.CopiarAntesDoDescarteAsync(raiz, alterada);
+        try
+        {
+            Assert.Equal("na pasta", File.ReadAllText(Path.Combine(copia.PastaDeRecuperacao!, "1-pasta.bin")));
+            Assert.Equal("preparada", File.ReadAllText(Path.Combine(copia.PastaDeRecuperacao!, "1-preparada.blob")));
+        }
+        finally
+        {
+            git.LiberarCopia(copia);
+        }
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task ResetSoftPreservaIndiceArquivosEPermiteRetorno(int quantidade)
+    {
+        var raiz = CriarRepositorioComCommit("reset-soft");
+        for (var numero = 0; numero < 3; numero++)
+        {
+            Escrever(raiz, "App.java", $"versao {numero}");
+            Git(raiz, "commit", "-qam", $"commit {numero}");
+        }
+        var anterior = Git(raiz, "rev-parse", "HEAD").Trim();
+        var destino = Git(raiz, "rev-parse", $"HEAD~{quantidade}").Trim();
+        Escrever(raiz, "App.java", "preparada");
+        Git(raiz, "add", "App.java");
+        Escrever(raiz, "App.java", "na pasta");
+        Escrever(raiz, "novo.txt", "sem rastrear");
+        var indice = Git(raiz, "ls-files", "--stage", "-z");
+
+        var plano = await git.PrepararResetSoftAsync(raiz, $"HEAD~{quantidade}");
+        await git.ExecutarResetSoftAsync(raiz, plano);
+
+        Assert.Equal(destino, Git(raiz, "rev-parse", "HEAD").Trim());
+        Assert.Equal(indice, Git(raiz, "ls-files", "--stage", "-z"));
+        Assert.Equal("na pasta", File.ReadAllText(Path.Combine(raiz, "App.java")));
+        Assert.Equal("sem rastrear", File.ReadAllText(Path.Combine(raiz, "novo.txt")));
+        Assert.Equal(anterior, Git(raiz, "rev-parse", "ORIG_HEAD").Trim());
+        await git.ExecutarResetSoftAsync(raiz, await git.PrepararResetSoftAsync(raiz, "ORIG_HEAD"));
+        Assert.Equal(anterior, Git(raiz, "rev-parse", "HEAD").Trim());
+        Assert.Equal(indice, Git(raiz, "ls-files", "--stage", "-z"));
+    }
+
+    [Theory]
+    [InlineData("HEAD")]
+    [InlineData("HEAD~99")]
+    [InlineData("--hard")]
+    [InlineData("inexistente")]
+    public async Task ResetSoftRecusaDestinoInvalidoSemMudarHead(string destino)
+    {
+        var raiz = CriarRepositorioComCommit("reset-invalido");
+        var antes = Git(raiz, "rev-parse", "HEAD");
+        await Assert.ThrowsAsync<FalhaDeOperacaoException>(() => git.PrepararResetSoftAsync(raiz, destino));
+        Assert.Equal(antes, Git(raiz, "rev-parse", "HEAD"));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ResetSoftRecusaMudancaDeBranchOuCommitAposConfirmacao(bool mudarCommit)
+    {
+        var raiz = CriarRepositorioComCommit("reset-mudanca");
+        Git(raiz, "commit", "--allow-empty", "-qm", "segundo");
+        var plano = await git.PrepararResetSoftAsync(raiz, "HEAD~1");
+        if (mudarCommit)
+        {
+            Git(raiz, "commit", "--allow-empty", "-qm", "terceiro");
+        }
+        else
+        {
+            Git(raiz, "switch", "-qc", "outra");
+        }
+        var antes = Git(raiz, "rev-parse", "HEAD");
+        await Assert.ThrowsAsync<FalhaDeOperacaoException>(() => git.ExecutarResetSoftAsync(raiz, plano));
+        Assert.Equal(antes, Git(raiz, "rev-parse", "HEAD"));
+    }
+
+    [Theory]
+    [InlineData("MERGE_HEAD")]
+    [InlineData("CHERRY_PICK_HEAD")]
+    [InlineData("rebase-merge")]
+    public async Task ResetSoftRecusaOperacaoIniciadaDepoisDoPlano(string marcador)
+    {
+        var raiz = CriarRepositorioComCommit("reset-operacao");
+        Git(raiz, "commit", "--allow-empty", "-qm", "segundo");
+        var plano = await git.PrepararResetSoftAsync(raiz, "HEAD~1");
+        var caminho = Path.Combine(raiz, ".git", marcador);
+        if (marcador == "rebase-merge") Directory.CreateDirectory(caminho);
+        else File.WriteAllText(caminho, plano.CommitAtual);
+        await Assert.ThrowsAsync<FalhaDeOperacaoException>(() => git.ExecutarResetSoftAsync(raiz, plano));
+        Assert.Equal(plano.CommitAtual, Git(raiz, "rev-parse", "HEAD").Trim());
+    }
+
+    [Fact]
+    public async Task ResetSoftUsaHashResolvidoMesmoQuandoReferenciaMudaEmHeadDestacado()
+    {
+        var raiz = CriarRepositorioComCommit("reset-destacado");
+        Git(raiz, "branch", "destino");
+        Git(raiz, "commit", "--allow-empty", "-qm", "segundo");
+        Git(raiz, "switch", "--detach");
+        var plano = await git.PrepararResetSoftAsync(raiz, "destino");
+        Git(raiz, "branch", "-f", "destino", "HEAD");
+        await git.ExecutarResetSoftAsync(raiz, plano);
+        Assert.Null((await git.ObterSituacaoAsync(raiz)).Branch);
+        Assert.Equal(plano.CommitDestino, Git(raiz, "rev-parse", "HEAD").Trim());
+    }
+
+    [Fact]
+    public async Task ResetSoftConfereContextoImediatamenteAntesDaMutacao()
+    {
+        var raiz = CriarRepositorioComCommit("reset-contexto");
+        Git(raiz, "commit", "--allow-empty", "-qm", "segundo");
+        var plano = await git.PrepararResetSoftAsync(raiz, "HEAD~1");
+        var consultou = false;
+        await Assert.ThrowsAsync<FalhaDeOperacaoException>(() => git.ExecutarResetSoftAsync(raiz, plano, () => { consultou = true; return false; }));
+        Assert.True(consultou);
+        Assert.Equal(plano.CommitAtual, Git(raiz, "rev-parse", "HEAD").Trim());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task StashGuardaMensagemEEscolhaDeNaoRastreados(bool incluir)
+    {
+        var raiz = CriarRepositorioComCommit("stash-criar");
+        Escrever(raiz, "App.java", "preparada");
+        Git(raiz, "add", "App.java");
+        Escrever(raiz, "App.java", "na pasta");
+        Escrever(raiz, "novo.txt", "novo");
+        Assert.True(await git.CriarStashAsync(raiz, "trabalho ç --teste", incluir, () => true));
+        var stash = Assert.Single(await git.ListarStashesAsync(raiz));
+        Assert.Contains("trabalho ç --teste", stash.Mensagem);
+        Assert.Equal("stash@{0}", stash.Referencia);
+        Assert.Equal(!incluir, File.Exists(Path.Combine(raiz, "novo.txt")));
+        Assert.Empty((await git.ObterSituacaoAsync(raiz)).Preparadas);
+        Git(raiz, "stash", "apply", "--index", stash.Hash);
+        Assert.Equal("na pasta", File.ReadAllText(Path.Combine(raiz, "App.java")));
+        Assert.Equal("preparada", Git(raiz, "show", ":App.java"));
+    }
+
+    [Fact]
+    public async Task StashVazioNaoCriaEntrada()
+    {
+        var raiz = CriarRepositorioComCommit("stash-vazio");
+        Assert.False(await git.CriarStashAsync(raiz, "", false, () => true));
+        Assert.Empty(await git.ListarStashesAsync(raiz));
+    }
+
+    [Fact]
+    public async Task StashExcluidoPodeSerRecuperadoDepoisDeGcEReabertura()
+    {
+        var raiz = CriarRepositorioComCommit("stash-drop");
+        Escrever(raiz, "App.java", "guardada");
+        await git.CriarStashAsync(raiz, "mensagem", false, () => true);
+        var stash = Assert.Single(await git.ListarStashesAsync(raiz));
+        var antes = File.ReadAllBytes(Path.Combine(raiz, "App.java"));
+        await git.ExcluirStashAsync(raiz, stash, () => true);
+        Assert.Empty(await git.ListarStashesAsync(raiz));
+        Git(raiz, "reflog", "expire", "--expire=now", "--all");
+        Git(raiz, "gc", "--prune=now");
+        var reaberto = new GitCli();
+        await reaberto.DesfazerExclusaoDoStashAsync(raiz, () => true);
+        var recuperado = Assert.Single(await reaberto.ListarStashesAsync(raiz));
+        Assert.Equal(stash.Hash, recuperado.Hash);
+        Assert.Equal(stash.Mensagem, recuperado.Mensagem);
+        Assert.Equal(antes, File.ReadAllBytes(Path.Combine(raiz, "App.java")));
+        await Assert.ThrowsAsync<FalhaDeOperacaoException>(() => reaberto.DesfazerExclusaoDoStashAsync(raiz, () => true));
+    }
+
+    [Fact]
+    public async Task StashDropRecusaIndiceQuePassouAIdentificarOutraEntrada()
+    {
+        var raiz = CriarRepositorioComCommit("stash-indice");
+        Escrever(raiz, "App.java", "primeiro");
+        await git.CriarStashAsync(raiz, "primeiro", false, () => true);
+        var antigo = Assert.Single(await git.ListarStashesAsync(raiz));
+        Escrever(raiz, "App.java", "segundo");
+        await git.CriarStashAsync(raiz, "segundo", false, () => true);
+        await Assert.ThrowsAsync<FalhaDeOperacaoException>(() => git.ExcluirStashAsync(raiz, antigo, () => true));
+        var lista = await git.ListarStashesAsync(raiz);
+        Assert.Equal(2, lista.Count);
+        Assert.Equal(antigo.Hash, lista[1].Hash);
+    }
+
+    [Fact]
+    public async Task StashRecusaContextoMudadoSemLimparArquivos()
+    {
+        var raiz = CriarRepositorioComCommit("stash-contexto");
+        Escrever(raiz, "App.java", "manter");
+        await Assert.ThrowsAsync<FalhaDeOperacaoException>(() => git.CriarStashAsync(raiz, "", false, () => false));
+        Assert.Equal("manter", File.ReadAllText(Path.Combine(raiz, "App.java")));
+        Assert.Empty(await git.ListarStashesAsync(raiz));
+    }
+
+    [Fact]
+    public async Task StashRecuperaEntradaDuplicadaComMensagemPropria()
+    {
+        var raiz = CriarRepositorioComCommit("stash-duplicado");
+        Escrever(raiz, "App.java", "guardada");
+        await git.CriarStashAsync(raiz, "original", false, () => true);
+        var original = Assert.Single(await git.ListarStashesAsync(raiz));
+        Escrever(raiz, "App.java", "outra alteração");
+        await git.CriarStashAsync(raiz, "intermediario", false, () => true);
+        Git(raiz, "stash", "store", "-m", "mensagem alternativa", original.Hash);
+        var antes = await git.ListarStashesAsync(raiz);
+        Assert.Equal(3, antes.Count);
+        await git.ExcluirStashAsync(raiz, antes[0], () => true);
+        Assert.Equal(2, (await git.ListarStashesAsync(raiz)).Count);
+        await git.DesfazerExclusaoDoStashAsync(raiz, () => true);
+        var depois = await git.ListarStashesAsync(raiz);
+        Assert.Equal(3, depois.Count);
+        Assert.Equal("mensagem alternativa", depois[0].Mensagem);
+        Assert.Equal(original.Hash, depois[0].Hash);
+    }
+
+    [Fact]
+    public async Task StashRecuperacaoComHashJaNoTopoRecusaSemPerderACopia()
+    {
+        var raiz = CriarRepositorioComCommit("stash-topo");
+        Escrever(raiz, "App.java", "primeiro");
+        await git.CriarStashAsync(raiz, "primeiro", false, () => true);
+        var original = Assert.Single(await git.ListarStashesAsync(raiz));
+        await git.ExcluirStashAsync(raiz, original, () => true);
+        Git(raiz, "stash", "store", "-m", "restaurado externamente", original.Hash);
+        await Assert.ThrowsAsync<FalhaDeOperacaoException>(() => git.DesfazerExclusaoDoStashAsync(raiz, () => true));
+        Assert.Single(await git.ListarStashesAsync(raiz));
+        Escrever(raiz, "App.java", "segundo");
+        await git.CriarStashAsync(raiz, "segundo", false, () => true);
+        await git.DesfazerExclusaoDoStashAsync(raiz, () => true);
+        var depois = await git.ListarStashesAsync(raiz);
+        Assert.Equal(3, depois.Count);
+        Assert.Equal(original.Mensagem, depois[0].Mensagem);
     }
 
     private string CriarRepositorio(string nome)

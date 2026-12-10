@@ -422,6 +422,45 @@ public sealed class CadastroDeRepositorios(
                 : $"Cadastro de {repositorio.NomeOriginal} removido. Nenhum arquivo foi apagado.");
         }, cancelamento);
 
+    public IReadOnlyList<Repositorio> CadastrosRemovidosJunto(Guid id) =>
+        Buscar(id) is { } repositorio
+            ? [.. repositorios.Where(candidato => candidato.Id == id || (repositorio.Membros?.Contains(candidato.Id) ?? false))]
+            : [];
+
+    public Task<Resultado> RestaurarAsync(IReadOnlyList<Repositorio> removidos, CancellationToken cancelamento = default) =>
+        ComAcessoExclusivoAsync(async () =>
+        {
+            if (removidos.FirstOrDefault(removido => removido.IdDoPacote is null) is not { } principal)
+            {
+                return Resultado.Falha("Não há cadastro para restaurar.");
+            }
+
+            if (removidos.FirstOrDefault(OcupadoPorOutroCadastro) is { } repetido)
+            {
+                return Resultado.Falha($"{repetido.NomeOriginal} foi cadastrado de novo depois da remoção, ou o destino do seu ContextPath já é usado por outro cadastro. A remoção não foi desfeita.");
+            }
+
+            await SalvarAsync([.. repositorios, .. removidos], cancelamento);
+            return Resultado.Ok(principal.EhPacote
+                ? $"Cadastro do pacote {principal.NomeOriginal} e dos seus repositórios restaurado."
+                : $"Cadastro de {principal.NomeOriginal} restaurado.");
+        }, cancelamento);
+
+    private bool OcupadoPorOutroCadastro(Repositorio removido)
+    {
+        if (Buscar(removido.Id) is not null
+            || (removido.EhPacote ? BuscarPacotePorCaminho(removido.CaminhoLocal) : BuscarPorCaminho(removido.CaminhoLocal)) is not null)
+        {
+            return true;
+        }
+
+        return !removido.EhPacote
+            && publicacao.DestinoDe(removido) is { Sucesso: true, Valor: { } destino }
+            && publicacao.ConflitoComOutrosCadastros(destino, removido.Id, repositorios) is not null;
+    }
+
+    public bool HaConflitoAoRestaurar(IReadOnlyList<Repositorio> removidos) => removidos.Any(OcupadoPorOutroCadastro);
+
     public Task<Resultado<Repositorio>> LocalizarAsync(Guid id, string pasta, CancellationToken cancelamento = default) =>
         ComAcessoExclusivoAsync(async () =>
         {

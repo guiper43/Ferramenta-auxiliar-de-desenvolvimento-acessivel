@@ -11,6 +11,41 @@ public sealed class FocoECicloDeVidaWpfTests
 {
     private static readonly TimeSpan PrazoDoTesteWpf = TimeSpan.FromSeconds(30);
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void DesfazerVariavelPreservaRascunhoEPermiteTentarDepois(bool semNome)
+    {
+        ExecutarEmSta(() =>
+        {
+            var dialogo = new AuxiliarDesenvolvimento.App.Views.DialogoDeVariaveisDeAmbiente("teste",
+                [new("A", "primeiro"), new("B", "segundo")]);
+            var lista = (ListBox)dialogo.FindName("Lista");
+            lista.SelectedIndex = 0;
+            var tipo = dialogo.GetType();
+            var flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+            tipo.GetMethod("AoRemover", flags)!.Invoke(dialogo, [dialogo, new RoutedEventArgs()]);
+            lista.SelectedIndex = 0;
+            Campo(dialogo, "CampoValor").Text = "rascunho";
+            if (semNome)
+            {
+                Campo(dialogo, "CampoNome").Clear();
+            }
+
+            tipo.GetMethod("DesfazerRemocao", flags)!.Invoke(dialogo, null);
+
+            Assert.Single(lista.Items.Cast<object>());
+            Assert.Equal("rascunho", Campo(dialogo, "CampoValor").Text);
+            Campo(dialogo, "CampoNome").Clear();
+            Campo(dialogo, "CampoValor").Clear();
+            tipo.GetMethod("DesfazerRemocao", flags)!.Invoke(dialogo, null);
+            Assert.Equal(2, lista.Items.Count);
+            Assert.Equal("A", Campo(dialogo, "CampoNome").Text);
+            Assert.Equal("primeiro", Campo(dialogo, "CampoValor").Text);
+            dialogo.Close();
+        });
+    }
+
     [Fact]
     public void EstruturaDescartaFiltroAntigoEExibeHierarquiaNaAutomacao()
     {
