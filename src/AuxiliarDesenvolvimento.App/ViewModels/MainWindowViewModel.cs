@@ -18,14 +18,18 @@ public sealed partial class MainWindowViewModel(
     ExecucoesViewModel execucoes,
     CodigoViewModel codigo,
     DepuracaoViewModel depuracao,
-    AplicacaoViewModel aplicacao) : ObservableObject
+    AplicacaoViewModel aplicacao,
+    GitViewModel git) : ObservableObject
 {
     private const string NomeDoAplicativo = "Ferramenta auxiliar de desenvolvimento acessível";
     private const string SiglaDoAplicativo = "FADDA";
     private static readonly TimeSpan PrazoDoFechamento = TimeSpan.FromSeconds(30);
 
     private AmbienteDoRepositorio? ambiente;
+    private AmbienteDoRepositorio? ambienteAtivo;
     private bool fechandoRepositorio;
+    private bool trocandoAtivo;
+    private readonly Stack<IReadOnlyList<Repositorio>> remocoesDesfaziveis = new();
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(AbrirRepositorioCommand), nameof(LocalizarCommand), nameof(RemoverCommand))]
@@ -38,13 +42,23 @@ public sealed partial class MainWindowViewModel(
     [ObservableProperty]
     private string descricaoDaLista = string.Empty;
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EhPacoteAberto), nameof(Titulo), nameof(DescricaoDoRepositorioAtivo))]
+    private string? nomeDoRepositorioAtivo;
+
+    public bool EhPacoteAberto => NomeDoRepositorioAtivo is not null;
+
+    public string DescricaoDoRepositorioAtivo => NomeDoRepositorioAtivo is { } nome ? $"Repositório ativo: {nome}" : string.Empty;
+
     public event EventHandler<RepositorioItemViewModel?>? FocoNaListaSolicitado;
 
     public event EventHandler? AmbienteAberto;
 
     public bool TemRepositorioAberto => RepositorioAberto is not null;
 
-    public string Titulo => RepositorioAberto is { } aberto ? $"{aberto.Nome} - {SiglaDoAplicativo}" : $"{NomeDoAplicativo} ({SiglaDoAplicativo})";
+    public string Titulo => RepositorioAberto is { } aberto
+        ? NomeDoRepositorioAtivo is { } ativo ? $"{aberto.Nome}, ativo {ativo} - {SiglaDoAplicativo}" : $"{aberto.Nome} - {SiglaDoAplicativo}"
+        : $"{NomeDoAplicativo} ({SiglaDoAplicativo})";
 
     public ObservableCollection<RepositorioItemViewModel> Repositorios { get; } = [];
 
@@ -59,6 +73,8 @@ public sealed partial class MainWindowViewModel(
     public DepuracaoViewModel Depuracao => depuracao;
 
     public AplicacaoViewModel Aplicacao => aplicacao;
+
+    public GitViewModel Git => git;
 
     [RelayCommand]
     private async Task CarregarAsync()
@@ -79,9 +95,9 @@ public sealed partial class MainWindowViewModel(
     private bool TemRepositorioSelecionado() => RepositorioSelecionado is not null;
 
     [RelayCommand(CanExecute = nameof(TemRepositorioSelecionado))]
-    private void AbrirRepositorio()
+    private async Task AbrirRepositorioAsync()
     {
-        if (RepositorioAberto is not null)
+        if (RepositorioAberto is not null || abrindo)
         {
             return;
         }
@@ -92,11 +108,130 @@ public sealed partial class MainWindowViewModel(
             return;
         }
 
-        ambiente = new AmbienteDoRepositorio(selecionado.Id);
-        RepositorioAberto = selecionado;
-        ExibirAmbiente(ambiente);
-        AmbienteAberto?.Invoke(this, EventArgs.Empty);
-        Informar($"{selecionado.Nome} aberto.");
+        abrindo = true;
+        try
+        {
+            var novidades = await SincronizarPacoteAsync(selecionado.Id);
+            if (RepositorioAberto is not null || cadastro.Buscar(selecionado.Id) is not { } repositorio)
+            {
+                return;
+            }
+
+            ambiente = new AmbienteDoRepositorio(selecionado.Id);
+            ambienteAtivo = repositorio is { EhPacote: true, IdDoAtivo: { } idDoAtivo } ? new AmbienteDoRepositorio(idDoAtivo) : ambiente;
+            NomeDoRepositorioAtivo = repositorio.EhPacote ? cadastro.Buscar(ambienteAtivo.IdDoRepositorio)?.NomeOriginal : null;
+            RepositorioAberto = selecionado;
+            ExibirAmbiente(ambiente, ambienteAtivo);
+            AmbienteAberto?.Invoke(this, EventArgs.Empty);
+            var ativo = NomeDoRepositorioAtivo is { } nome ? $" Repositório ativo: {nome}." : string.Empty;
+            Informar($"{selecionado.Nome} aberto.{ativo}{novidades}");
+        }
+        finally
+        {
+            abrindo = false;
+        }
+    }
+
+    private bool abrindo;
+
+    private async Task<string> SincronizarPacoteAsync(Guid id)
+    {
+        try
+        {
+            var sincronizado = await cadastro.SincronizarPacoteAsync(id);
+            return sincronizado.Mensagem.Length == 0 ? string.Empty : $" {sincronizado.Mensagem}";
+        }
+        catch (FalhaDeOperacaoException falha)
+        {
+            return $" {falha.Message}";
+        }
+    }
+
+    [RelayCommand]
+    private async Task EscolherRepositorioAtivoAsync()
+    {
+        if (ambiente is not { Fechando: false } aberto || cadastro.EspacoDe(aberto.IdDoRepositorio) is not { EhPacote: true } espaco)
+        {
+            Informar("A escolha do repositório ativo vale só para pacotes de repositórios.");
+            return;
+        }
+
+        if (trocandoAtivo || fechandoRepositorio)
+        {
+            Informar("Aguarde a operação em andamento.");
+            return;
+        }
+
+        var opcoes = espaco.Repositorios
+            .Select(membro => membro.Nome.Replace("_", "__", StringComparison.Ordinal) + (membro.Repositorio.Id == ambienteAtivo?.IdDoRepositorio ? ", ativo" : string.Empty))
+            .ToList();
+        if (dialogos.Escolher("Repositório ativo", "Escolha o repositório usado por build, execução, debug e testes.", opcoes) is not { } indice
+            || espaco.Repositorios.ElementAtOrDefault(indice) is not { } escolhido)
+        {
+            Informar("Repositório ativo mantido.");
+            return;
+        }
+
+        await TrocarRepositorioAtivoAsync(aberto, escolhido.Repositorio);
+    }
+
+    private async Task TrocarRepositorioAtivoAsync(AmbienteDoRepositorio aberto, Repositorio escolhido)
+    {
+        if (ambienteAtivo is not { } atual || atual.IdDoRepositorio == escolhido.Id)
+        {
+            Informar($"{escolhido.NomeOriginal} já é o repositório ativo.");
+            return;
+        }
+
+        var emAndamento = central.EmAndamento(atual.IdDoRepositorio);
+        if (emAndamento.Count > 0 || depuracao.HaSessaoAtiva)
+        {
+            var atividades = depuracao.HaSessaoAtiva ? [.. emAndamento, "depuração"] : emAndamento;
+            Informar($"Pare {string.Join(" e ", atividades)} de {NomeDoRepositorioAtivo} antes de trocar o repositório ativo.");
+            return;
+        }
+
+        trocandoAtivo = true;
+        atual.Fechando = true;
+        var trocado = false;
+        try
+        {
+            await Task.WhenAll(aplicacao.GravacaoDoPerfil, aplicacao.GravacaoDasVariaveis, execucoes.GravacaoDaFerramenta, execucoes.GravacaoDoContextPath);
+            if (execucoes.ConsumirFalhasDasGravacoes() is { } falha)
+            {
+                Informar($"Repositório ativo mantido. {falha}");
+                return;
+            }
+
+            var definido = await cadastro.DefinirAtivoAsync(aberto.IdDoRepositorio, escolhido.Id);
+            if (!definido.Sucesso || !ReferenceEquals(ambiente, aberto))
+            {
+                Informar(definido.Mensagem);
+                return;
+            }
+
+            trocado = true;
+            ambienteAtivo = new AmbienteDoRepositorio(escolhido.Id);
+            NomeDoRepositorioAtivo = escolhido.NomeOriginal;
+            execucoes.Exibir(ambienteAtivo);
+            depuracao.Exibir(ambienteAtivo);
+            aplicacao.Exibir(ambienteAtivo);
+            codigo.TrocarAtivo(ambienteAtivo);
+            Informar(definido.Mensagem);
+        }
+        catch (FalhaDeOperacaoException falha)
+        {
+            Informar(falha.Message);
+        }
+        finally
+        {
+            if (!trocado && !fechandoRepositorio)
+            {
+                atual.Fechando = false;
+            }
+
+            trocandoAtivo = false;
+        }
     }
 
     public async Task<bool> FecharRepositorioAsync()
@@ -112,15 +247,28 @@ public sealed partial class MainWindowViewModel(
             return false;
         }
 
+        if (trocandoAtivo)
+        {
+            Informar("Aguarde a troca do repositório ativo.");
+            return false;
+        }
+
         fechandoRepositorio = true;
+        var ativo = ambienteAtivo ?? aberto;
         aberto.Fechando = true;
-        var operacoes = central.IniciarFechamento(aberto.IdDoRepositorio);
+        ativo.Fechando = true;
+        var operacoes = central.IniciarFechamento(ativo.IdDoRepositorio);
+        if (git.OperacaoCancelavelEmAndamento is { } operacaoDoGit)
+        {
+            operacoes = [.. operacoes, $"{operacaoDoGit} do Git"];
+        }
+
         depuracao.IniciarFechamento();
         execucoes.PodeEscolherFerramenta = false;
         try
         {
             var depuracaoAtiva = depuracao.HaSessaoAtiva;
-            var aplicacaoDoFadda = central.Obter(aberto.IdDoRepositorio, TipoDeExecucao.Aplicacao)?.EmExecucao == true;
+            var aplicacaoDoFadda = central.Obter(ativo.IdDoRepositorio, TipoDeExecucao.Aplicacao)?.EmExecucao == true;
             if (operacoes.Count > 0 || depuracaoAtiva)
             {
                 if (!ConfirmarFechamento(item.Nome, operacoes, depuracaoAtiva, aplicacaoDoFadda))
@@ -140,8 +288,8 @@ public sealed partial class MainWindowViewModel(
             }
 
             var inicio = Stopwatch.StartNew();
-            var encerramentoDoRestante = Task.WhenAll(depuracao.FecharRepositorioAsync(), aplicacao.GravacaoDoPerfil, aplicacao.GravacaoDasVariaveis, execucoes.GravacaoDaFerramenta, execucoes.GravacaoDoContextPath);
-            var resultado = await central.CancelarEAguardarAsync(aberto.IdDoRepositorio, Restante(PrazoDoFechamento - inicio.Elapsed));
+            var encerramentoDoRestante = Task.WhenAll(depuracao.FecharRepositorioAsync(), git.CancelarEAguardarAsync(), aplicacao.GravacaoDoPerfil, aplicacao.GravacaoDasVariaveis, execucoes.GravacaoDaFerramenta, execucoes.GravacaoDoContextPath);
+            var resultado = await central.CancelarEAguardarAsync(ativo.IdDoRepositorio, Restante(PrazoDoFechamento - inicio.Elapsed));
             if (resultado.Sucesso)
             {
                 resultado = await AguardarEncerramentoAsync(encerramentoDoRestante, Restante(PrazoDoFechamento - inicio.Elapsed));
@@ -161,8 +309,10 @@ public sealed partial class MainWindowViewModel(
             }
 
             ambiente = null;
+            ambienteAtivo = null;
+            NomeDoRepositorioAtivo = null;
             RepositorioAberto = null;
-            ExibirAmbiente(null);
+            ExibirAmbiente(null, null);
             RepositorioSelecionado = Repositorios.FirstOrDefault(repositorio => repositorio.Id == item.Id) ?? Repositorios.FirstOrDefault();
             SolicitarFocoNaLista();
             Informar($"{item.Nome} fechado.");
@@ -171,10 +321,15 @@ public sealed partial class MainWindowViewModel(
         finally
         {
             aberto.Fechando = false;
+            ativo.Fechando = false;
             execucoes.PodeEscolherFerramenta = true;
-            central.ConcluirFechamento(aberto.IdDoRepositorio);
+            central.ConcluirFechamento(ativo.IdDoRepositorio);
             depuracao.ConcluirFechamento();
             fechandoRepositorio = false;
+            if (ReferenceEquals(ambiente, aberto))
+            {
+                _ = git.AtualizarAsync(anunciar: false);
+            }
         }
     }
 
@@ -209,12 +364,13 @@ public sealed partial class MainWindowViewModel(
         return dialogos.Confirmar("Fechar repositório", $"{nome} tem atividades em andamento.{emAndamento}{desconexao} Fechar o repositório mesmo assim?");
     }
 
-    private void ExibirAmbiente(AmbienteDoRepositorio? aberto)
+    private void ExibirAmbiente(AmbienteDoRepositorio? aberto, AmbienteDoRepositorio? ativo)
     {
-        execucoes.Exibir(aberto);
-        codigo.Exibir(aberto);
-        depuracao.Exibir(aberto);
-        aplicacao.Exibir(aberto);
+        execucoes.Exibir(ativo);
+        codigo.Exibir(aberto, ativo);
+        depuracao.Exibir(ativo);
+        aplicacao.Exibir(ativo);
+        git.Exibir(aberto);
     }
 
     [RelayCommand]
@@ -235,6 +391,25 @@ public sealed partial class MainWindowViewModel(
             }
 
             var proposta = analise.Valor!;
+            if (proposta.Membros is { Count: > 0 })
+            {
+                if (!dialogos.Confirmar("Cadastrar pacote", $"{analise.Mensagem} Cadastrar a pasta como um pacote, com cada repositório separado na árvore e no Git?"))
+                {
+                    Informar("Cadastro cancelado.");
+                    return;
+                }
+
+                var pacote = await cadastro.AdicionarPacoteAsync(proposta);
+                Informar(pacote.Mensagem);
+                if (pacote.Sucesso)
+                {
+                    AtualizarTela(pacote.Valor!.Id);
+                    SolicitarFocoNaLista();
+                }
+
+                return;
+            }
+
             if (dialogos.ConfirmarCadastro(proposta, (nome, caminho) => cadastro.CalcularDestino(proposta, nome, caminho)) is not { } escolha)
             {
                 Informar("Cadastro cancelado.");
@@ -287,7 +462,9 @@ public sealed partial class MainWindowViewModel(
 
             var confirmado = dialogos.Confirmar(
                 "Remover cadastro",
-                $"Remover o cadastro de {selecionado.Nome}? Os arquivos do repositório e do ContextPath não serão apagados.");
+                selecionado.EhPacote
+                    ? $"Remover o cadastro do pacote {selecionado.Nome} e dos seus repositórios? Nenhum arquivo será apagado."
+                    : $"Remover o cadastro de {selecionado.Nome}? Os arquivos do repositório e do ContextPath não serão apagados.");
             if (!confirmado)
             {
                 Informar("Remoção cancelada.");
@@ -296,9 +473,41 @@ public sealed partial class MainWindowViewModel(
 
             var indice = Repositorios.IndexOf(selecionado);
             var proximo = Repositorios.ElementAtOrDefault(indice + 1) ?? Repositorios.ElementAtOrDefault(indice - 1);
+            var cadastros = cadastro.CadastrosRemovidosJunto(selecionado.Id);
             var removido = await cadastro.RemoverAsync(selecionado.Id);
-            Informar(removido.Mensagem);
+            if (removido.Sucesso && cadastros.Count > 0)
+            {
+                remocoesDesfaziveis.Push(cadastros);
+                Informar($"{removido.Mensagem} Ctrl+Z na lista desfaz.");
+            }
+            else
+            {
+                Informar(removido.Mensagem);
+            }
+
             AtualizarTela(proximo?.Id);
+            SolicitarFocoNaLista();
+        });
+    }
+
+    [RelayCommand]
+    private async Task DesfazerRemocaoAsync()
+    {
+        await ExecutarAsync(async () =>
+        {
+            if (!remocoesDesfaziveis.TryPeek(out var cadastros))
+            {
+                Informar("Não há remoção de cadastro para desfazer.");
+                return;
+            }
+
+            var restaurado = await cadastro.RestaurarAsync(cadastros);
+            if (restaurado.Sucesso || cadastro.HaConflitoAoRestaurar(cadastros))
+            {
+                remocoesDesfaziveis.Pop();
+            }
+            Informar(restaurado.Mensagem);
+            AtualizarTela(restaurado.Sucesso ? cadastros.First(repositorio => repositorio.IdDoPacote is null).Id : RepositorioSelecionado?.Id);
             SolicitarFocoNaLista();
         });
     }
@@ -318,7 +527,7 @@ public sealed partial class MainWindowViewModel(
     private void AtualizarTela(Guid? idSelecionado)
     {
         Repositorios.Clear();
-        foreach (var repositorio in cadastro.Repositorios.OrderBy(repositorio => repositorio.NomeOriginal, StringComparer.CurrentCultureIgnoreCase))
+        foreach (var repositorio in cadastro.Principais.OrderBy(repositorio => repositorio.NomeOriginal, StringComparer.CurrentCultureIgnoreCase))
         {
             Repositorios.Add(new RepositorioItemViewModel(repositorio));
         }

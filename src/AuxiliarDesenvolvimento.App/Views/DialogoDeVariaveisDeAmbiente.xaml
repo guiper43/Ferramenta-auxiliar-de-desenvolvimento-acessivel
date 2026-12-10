@@ -5,6 +5,7 @@
         Width="640"
         Height="520"
         ShowInTaskbar="False"
+        PreviewKeyDown="AoPressionarTecla"
         WindowStartupLocation="CenterOwner">
     <Grid Margin="12">
         <Grid.RowDefinitions>

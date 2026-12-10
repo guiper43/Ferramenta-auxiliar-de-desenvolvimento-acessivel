@@ -267,8 +267,6 @@ public sealed class ProtocoloDaPonteTests
     [InlineData("Ctrl+Shift+E")]
     [InlineData("Alt+1")]
     [InlineData("Alt+2")]
-    [InlineData("Alt+3")]
-    [InlineData("Alt+4")]
     [InlineData("Alt+M")]
     [InlineData("Shift+F9")]
     [InlineData("Shift+F10")]

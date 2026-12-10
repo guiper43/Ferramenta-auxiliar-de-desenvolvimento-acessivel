@@ -21,6 +21,7 @@ public sealed partial class EditorDeArquivoViewModel(
     private const string AvisoDeDepuracao = "A aplicação em depuração continua com a versão compilada anteriormente, e os breakpoints deste arquivo podem não corresponder às linhas novas.";
     private ISuperficieDoEditor? superficie;
     private Repositorio? repositorio;
+    private EspacoDeTrabalho? espaco;
     private AmbienteDoRepositorio? ambiente;
     private string? idDocumento;
     private int sequenciaDeDocumentos;
@@ -54,9 +55,10 @@ public sealed partial class EditorDeArquivoViewModel(
         }
     }
 
-    public void Conectar(Repositorio repositorioAberto, AmbienteDoRepositorio ambienteAberto)
+    public void Conectar(Repositorio repositorioAberto, AmbienteDoRepositorio ambienteAberto, EspacoDeTrabalho? espacoAberto = null)
     {
         repositorio = repositorioAberto;
+        espaco = espacoAberto;
         ambiente = ambienteAberto;
         encerrado = false;
         Esvaziar();
@@ -66,6 +68,7 @@ public sealed partial class EditorDeArquivoViewModel(
     {
         encerrado = true;
         repositorio = null;
+        espaco = null;
         ambiente = null;
         Esvaziar();
     }
@@ -220,7 +223,9 @@ public sealed partial class EditorDeArquivoViewModel(
             IReadOnlyList<string> lista;
             try
             {
-                lista = await arquivos.ListarAsync(repositorioDaBusca);
+                lista = espaco is { EhPacote: true } espacoDaBusca
+                    ? await arquivos.ListarAsync(espacoDaBusca)
+                    : await arquivos.ListarAsync(repositorioDaBusca);
             }
             catch (FalhaDeOperacaoException falha)
             {
@@ -614,7 +619,7 @@ public sealed partial class EditorDeArquivoViewModel(
                 var escolha = dialogos.Escolher(
                     "Arquivo alterado fora do FADDA",
                     $"{atual.Nome} foi alterado fora do FADDA desde que foi aberto ou salvo. Nada foi gravado. Escolha o que fazer com as alterações do editor.",
-                    ["_Sobrescrever o arquivo", "_Recarregar do disco", "_Cancelar"]);
+                    ["_Sobrescrever o arquivo", "_Recarregar do disco"]);
                 if (escolha == 0 && dialogos.Confirmar("Confirmar sobrescrita", $"Sobrescrever {atual.Nome} com o texto do editor? A versão que está no disco será perdida."))
                 {
                     return await edicao.SalvarAsync(repositorioDoArquivo, atual, texto.Texto, texto.Versao, sobrescreverVersaoEmDisco: true);
@@ -682,7 +687,7 @@ public sealed partial class EditorDeArquivoViewModel(
             var escolha = dialogos.Escolher(
                 "Alterações não salvas",
                 $"{situacao} Antes de {acao}, escolha o que fazer com elas.",
-                ["_Salvar", "_Descartar alterações", "_Cancelar"]);
+                ["_Salvar", "_Descartar alterações"]);
             switch (escolha)
             {
                 case 0:
@@ -721,8 +726,11 @@ public sealed partial class EditorDeArquivoViewModel(
 
     private string ComAvisoDeDepuracao(Repositorio repositorioDoArquivo, DocumentoEditavel atual, string mensagem)
     {
+        var (idDoDono, caminhoNoDono) = espaco?.Localizar(atual.CaminhoRelativo) is { } local
+            ? (local.Repositorio.Repositorio.Id, local.CaminhoRelativo)
+            : (repositorioDoArquivo.Id, atual.CaminhoRelativo);
         if (avisoDeDepuracaoDado
-            || (pontosDeParada.LinhasDe(repositorioDoArquivo.Id, atual.CaminhoRelativo).Count == 0 && !depuracaoAtiva(repositorioDoArquivo.Id)))
+            || (pontosDeParada.LinhasDe(idDoDono, caminhoNoDono).Count == 0 && !depuracaoAtiva(idDoDono)))
         {
             return mensagem;
         }

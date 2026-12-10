@@ -1109,8 +1109,6 @@
     atalho('Ctrl+Shift+E', 'KeyE', 'KeyE', true, true, false),
     atalho('Alt+1', 'Digit1', 'Digit1', false, false, true),
     atalho('Alt+2', 'Digit2', 'Digit2', false, false, true),
-    atalho('Alt+3', 'Digit3', 'Digit3', false, false, true),
-    atalho('Alt+4', 'Digit4', 'Digit4', false, false, true),
     atalho('Alt+M', 'KeyM', 'KeyM', false, false, true),
     atalho('Ctrl+Tab', 'Tab', 'Tab', true, false, false),
     atalho('Ctrl+Shift+Tab', 'Tab', 'Tab', true, true, false),

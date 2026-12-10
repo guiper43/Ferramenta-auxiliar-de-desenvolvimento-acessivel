@@ -21,7 +21,28 @@ public sealed class ArquivosDeCodigo(IGitRepositoryInfo git, ILeitorDeCodigo lei
             throw new FalhaDeOperacaoException($"A pasta de {repositorio.NomeOriginal} não foi encontrada. Use Localizar repositório.");
         }
 
-        return BuscaDeArquivos.RemoverIgnorados(await git.ListarArquivosAsync(repositorio.CaminhoLocal, cancelamento));
+        var listados = await git.ListarArquivosAsync(repositorio.CaminhoLocal, cancelamento);
+        return BuscaDeArquivos.RemoverIgnorados([.. listados.Where(caminho => !caminho.EndsWith('/'))]);
+    }
+
+    public async Task<IReadOnlyList<string>> ListarAsync(EspacoDeTrabalho espaco, CancellationToken cancelamento = default)
+    {
+        if (!espaco.EhPacote)
+        {
+            return await ListarAsync(espaco.Aberto, cancelamento);
+        }
+
+        if (!Directory.Exists(espaco.Aberto.CaminhoLocal))
+        {
+            throw new FalhaDeOperacaoException($"A pasta do pacote {espaco.Aberto.NomeOriginal} não foi encontrada.");
+        }
+
+        var listagens = await Task.WhenAll(espaco.Repositorios.Select(async membro =>
+            Directory.Exists(membro.Repositorio.CaminhoLocal)
+                ? (await ListarAsync(membro.Repositorio, cancelamento)).Select(membro.CaminhoNoEspaco)
+                : []));
+        var raizesDosMembros = espaco.Repositorios.Select(membro => membro.Prefixo).Where(prefixo => prefixo.Length > 0).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return [.. listagens.SelectMany(caminhos => caminhos).Where(caminho => !raizesDosMembros.Contains(caminho))];
     }
 
     public async Task<Resultado<ArquivoDeCodigo>> AbrirAsync(Repositorio repositorio, string caminhoRelativo, CancellationToken cancelamento = default)

@@ -11,7 +11,13 @@ public sealed record Repositorio(
     ConfiguracaoDeDebug ConfiguracaoDeDebug,
     string? CaminhoDoContextPath = null,
     string? PerfilDoSpring = null,
-    IReadOnlyList<VariavelDeAmbiente>? VariaveisDeAmbiente = null);
+    IReadOnlyList<VariavelDeAmbiente>? VariaveisDeAmbiente = null,
+    Guid? IdDoPacote = null,
+    IReadOnlyList<Guid>? Membros = null,
+    Guid? IdDoAtivo = null)
+{
+    public bool EhPacote => Membros is { Count: > 0 };
+}
 
 public sealed record ConfiguracaoDeDebug(int Porta)
 {

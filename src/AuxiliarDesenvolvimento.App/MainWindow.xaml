@@ -73,6 +73,7 @@
                 <ListBox.InputBindings>
                     <KeyBinding Key="Enter" Command="{Binding AbrirRepositorioCommand}" />
                     <KeyBinding Key="Delete" Command="{Binding RemoverCommand}" />
+                    <KeyBinding Key="Z" Modifiers="Control" Command="{Binding DesfazerRemocaoCommand}" />
                 </ListBox.InputBindings>
                 <ListBox.ItemContainerStyle>
                     <Style TargetType="ListBoxItem">
@@ -121,12 +122,21 @@
             </Grid.ColumnDefinitions>
 
             <Menu x:Name="MenuDoRepositorio" Grid.Row="0" Grid.ColumnSpan="2" Margin="0,0,0,8" AutomationProperties.Name="Menu do repositório">
-                <MenuItem x:Name="ItemMenu" Header="_Menu" SubmenuOpened="AoAbrirMenu" SubmenuClosed="AoFecharMenu" AutomationProperties.HelpText="Alt+M. Executar a aplicação, o debug e os testes; submenus Build e Execução e debug.">
+                <MenuItem x:Name="ItemMenu" Header="_Menu" SubmenuOpened="AoAbrirMenu" SubmenuClosed="AoFecharMenu" AutomationProperties.HelpText="Alt+M. Ir para as telas do repositório, executar a aplicação, o debug e os testes; submenus Ir para, Build e Execução e debug.">
+                    <MenuItem Header="Ir _para">
+                        <MenuItem Header="_Código" InputGestureText="Alt+1" Click="AoIrParaCodigo" />
+                        <MenuItem Header="_Git" InputGestureText="Alt+2" Click="AoIrParaGit" AutomationProperties.HelpText="Abre nas alterações. Dentro do Git, Ctrl+1 alterações, Ctrl+2 preparadas, Ctrl+3 histórico e Ctrl+4 funções." />
+                        <MenuItem Header="_Build e execução" Click="AoIrParaBuild" AutomationProperties.HelpText="Shift+F10 executa a aplicação, Shift+F9 depura e Ctrl+F2 para." />
+                        <MenuItem Header="_Debug" Click="AoIrParaDebug" AutomationProperties.HelpText="F5 conecta ou continua, F6 pausa, F10 passa por cima, F11 entra, Shift+F11 sai, Shift+F5 desconecta, Ctrl+J vai ao ponto de parada." />
+                        <MenuItem Header="_Sincronização" Click="AoIrParaSincronizacao" />
+                    </MenuItem>
+                    <Separator />
                     <views:ItemDeMenuDeEstado RotuloParado="E_xecutar aplicação" RotuloEmExecucao="Parar e_xecução da aplicação" AtalhoParado="Shift+F10" AtalhoEmExecucao="Ctrl+F2" AutomationProperties.HelpText="Enquanto a aplicação roda, o item passa a Parar execução da aplicação." Command="{Binding Aplicacao.AlternarExecucaoCommand}" EmExecucao="{Binding Aplicacao.ExecutandoNormal, Mode=OneWay}" />
                     <views:ItemDeMenuDeEstado RotuloParado="Executar _debug" RotuloEmExecucao="Parar o _debug" AtalhoParado="Shift+F9" AtalhoEmExecucao="Ctrl+F2" AutomationProperties.HelpText="Executa a aplicação em modo debug e conecta o depurador. Enquanto roda, o item passa a Parar o debug." Command="{Binding Aplicacao.AlternarDepuracaoCommand}" EmExecucao="{Binding Aplicacao.DepurandoAplicacao, Mode=OneWay}" />
                     <views:ItemDeMenuDeEstado RotuloParado="Executar _todos os testes" RotuloEmExecucao="Parar _todos os testes" Command="{Binding Execucoes.ExecutarBuildCommand}" CommandParameter="{Binding Execucoes.AcoesDeBuild[3].Acao}" EmExecucao="{Binding Execucoes.AcoesDeBuild[3].EmExecucao, Mode=OneWay}" AutomationProperties.HelpText="{Binding Execucoes.AcoesDeBuild[3].AjudaDoMenu}" />
                     <views:ItemDeMenuDeEstado x:Name="ItemTestarClasse" RotuloParado="Executar somente essa _classe de teste" RotuloEmExecucao="Parar o teste da _classe" Command="{Binding Execucoes.TestarSelecaoCommand}" EmExecucao="{Binding Execucoes.TestandoClasse, Mode=OneWay}" AutomationProperties.HelpText="Executa a classe de teste aberta no editor; se o arquivo aberto não for uma classe de teste, abre a lista de classes. Enquanto roda, o item passa a Parar o teste da classe." />
                     <views:ItemDeMenuDeEstado x:Name="ItemTestarMetodo" Visibility="Collapsed" Command="{Binding Execucoes.TestarSelecaoCommand}" EmExecucao="{Binding Execucoes.TestandoMetodo, Mode=OneWay}" AutomationProperties.HelpText="Executa só o método de teste em que está o cursor do editor. Enquanto um método roda, o item passa a Parar o teste desse método." />
+                    <MenuItem Header="Escolher repositório at_ivo..." Visibility="{Binding EhPacoteAberto, Converter={StaticResource VisivelSeVerdadeiro}}" Command="{Binding EscolherRepositorioAtivoCommand}" AutomationProperties.HelpText="{Binding DescricaoDoRepositorioAtivo}" />
                     <Separator />
                     <MenuItem Header="_Build">
                         <views:ItemDeMenuDeEstado RotuloParado="{Binding Execucoes.AcoesDeBuild[0].Conteudo}" RotuloEmExecucao="{Binding Execucoes.AcoesDeBuild[0].ConteudoEmExecucao}" Command="{Binding Execucoes.ExecutarBuildCommand}" CommandParameter="{Binding Execucoes.AcoesDeBuild[0].Acao}" EmExecucao="{Binding Execucoes.AcoesDeBuild[0].EmExecucao, Mode=OneWay}" AutomationProperties.HelpText="{Binding Execucoes.AcoesDeBuild[0].AjudaDoMenu}" />
@@ -164,11 +174,258 @@
             <TextBlock Grid.Row="1" Grid.Column="0" Text="{Binding RepositorioAberto.Nome}" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" />
             <Button x:Name="BotaoFecharRepositorio" Grid.Row="1" Grid.Column="1" Content="Fechar repositório" Click="AoClicarEmFecharRepositorio" Style="{StaticResource BotaoDeAcao}" Margin="12,0,0,0" AutomationProperties.HelpText="Ctrl+Shift+W. Volta à lista de repositórios." />
 
-            <views:AbasDoRepositorio x:Name="Abas" Grid.Row="2" Grid.ColumnSpan="2" Margin="0,12,0,0" AutomationProperties.Name="Funções do repositório">
-                <TabItem x:Name="AbaCodigo" Header="Código" AutomationProperties.HelpText="Alt+1 vai à árvore de arquivos. Alt+M abre o menu; Alt+2, Alt+3 e Alt+4 vão às abas Build, Debug e Sincronização. Ctrl+O ou Pesquisar arquivos abre um arquivo do repositório. Alt+Seta para cima e Alt+Seta para baixo percorrem declarações Java no editor. Ctrl+F12 abre a estrutura pesquisável do arquivo Java. Ctrl+L informa a posição e o contexto Java do cursor. Ctrl+Shift+E vai ao editor.">
+            <Grid x:Name="Telas" Grid.Row="2" Grid.ColumnSpan="2" Margin="0,12,0,0">
+                <ContentControl x:Name="TelaCodigo" Focusable="True" IsTabStop="False" Visibility="Visible" AutomationProperties.Name="Código">
                     <views:PainelDeCodigo x:Name="PainelDeCodigo" DataContext="{Binding Codigo}" Margin="12" />
-                </TabItem>
-                <TabItem x:Name="AbaBuild" Header="Build" AutomationProperties.HelpText="Alt+2. Shift+F10 executa a aplicação, Shift+F9 depura e Ctrl+F2 para.">
+                </ContentControl>
+                <ContentControl x:Name="TelaGit" Focusable="False" IsTabStop="False" Visibility="Collapsed">
+                    <Grid Style="{StaticResource ConteudoDaAba}" DataContext="{Binding Git}">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+
+                        <StackPanel Grid.Row="0" Margin="0,0,0,12" Visibility="{Binding EhPacote, Converter={StaticResource VisivelSeVerdadeiro}}">
+                            <Label Content="Repositórios do pacote:" Target="{Binding ElementName=ListaDeRepositoriosDoGit}" Padding="0,0,0,4" />
+                            <ListBox x:Name="ListaDeRepositoriosDoGit"
+                                     ItemsSource="{Binding Repositorios}"
+                                     SelectedItem="{Binding RepositorioSelecionado}"
+                                     DisplayMemberPath="NomeAcessivel"
+                                     MaxHeight="140"
+                                     AutomationProperties.Name="Repositórios do pacote"
+                                     AutomationProperties.HelpText="Cada repositório tem as próprias alterações, mensagem de commit e branch. As setas escolhem o repositório mostrado nas seções do Git." />
+                        </StackPanel>
+
+                        <TextBox x:Name="CampoSituacaoDoGit" Grid.Row="1" Text="{Binding SituacaoDaBranch, Mode=OneWay}" Style="{StaticResource CampoSomenteLeitura}" AutomationProperties.Name="Situação da branch" Margin="0,0,0,12" />
+
+                        <Grid x:Name="SecaoAlteracoes" Grid.Row="2" Visibility="{Binding EmAlteracoes, Converter={StaticResource VisivelSeVerdadeiro}}">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <Label Content="_Alterações ainda não preparadas (Ctrl+1)" Target="{Binding ElementName=ListaDeNaoPreparadas}" Padding="0,0,0,4" />
+                            <TextBlock Grid.Row="1" Text="{x:Static vm:GitViewModel.AvisoSemAlteracoes}" TextWrapping="Wrap" Margin="0,0,0,8" Visibility="{Binding MostrarAvisoSemAlteracoes, Converter={StaticResource VisivelSeVerdadeiro}}" />
+                            <ListBox x:Name="ListaDeNaoPreparadas"
+                                     Grid.Row="2"
+                                     ItemsSource="{Binding NaoPreparadas}"
+                                     SelectedItem="{Binding NaoPreparadaSelecionada}"
+                                     HorizontalContentAlignment="Stretch"
+                                     PreviewKeyDown="AoPressionarTeclaNaListaDoGit"
+                                     AutomationProperties.Name="{Binding NomeDasNaoPreparadas}"
+                                     AutomationProperties.HelpText="Enter mostra as diferenças, Espaço prepara para o commit, Shift+Enter abre o arquivo e Delete descarta as alterações depois de confirmar. Ctrl+2 vai às preparadas.">
+                                <ListBox.ContextMenu>
+                                    <ContextMenu>
+                                        <MenuItem Header="Ver _diferenças" InputGestureText="Enter" Command="{Binding VerDiferencasCommand}" CommandParameter="{Binding NaoPreparadaSelecionada}" />
+                                        <MenuItem Header="_Abrir arquivo" InputGestureText="Shift+Enter" Command="{Binding AbrirArquivoCommand}" CommandParameter="{Binding NaoPreparadaSelecionada}" />
+                                        <MenuItem Header="_Preparar" InputGestureText="Espaço" Command="{Binding PrepararCommand}" CommandParameter="{Binding NaoPreparadaSelecionada}" />
+                                        <MenuItem Header="De_scartar alterações..." InputGestureText="Delete" Command="{Binding DescartarCommand}" CommandParameter="{Binding NaoPreparadaSelecionada}" />
+                                    </ContextMenu>
+                                </ListBox.ContextMenu>
+                                <ListBox.ItemContainerStyle>
+                                    <Style TargetType="ListBoxItem">
+                                        <Setter Property="AutomationProperties.Name" Value="{Binding DescricaoAcessivel}" />
+                                        <Setter Property="Padding" Value="6,4" />
+                                    </Style>
+                                </ListBox.ItemContainerStyle>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:AlteracaoItemViewModel}">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Nome}" FontWeight="SemiBold" />
+                                            <TextBlock Text="{Binding Detalhe}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                            <WrapPanel Grid.Row="3" Margin="0,8,0,0">
+                                <Button Content="_Preparar" Command="{Binding PrepararCommand}" CommandParameter="{Binding NaoPreparadaSelecionada}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Espaço na lista. Prepara o arquivo selecionado para o commit." />
+                                <Button Content="Preparar _todas" Command="{Binding PrepararTodasCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" />
+                                <Button Content="Ver _diferenças" Command="{Binding VerDiferencasCommand}" CommandParameter="{Binding NaoPreparadaSelecionada}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Enter na lista." />
+                                <Button Content="A_brir arquivo" Command="{Binding AbrirArquivoCommand}" CommandParameter="{Binding NaoPreparadaSelecionada}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Shift+Enter na lista." />
+                                <Button Content="D_escartar alterações..." Command="{Binding DescartarCommand}" CommandParameter="{Binding NaoPreparadaSelecionada}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Delete na lista. Volta o arquivo selecionado ao último commit, depois de confirmar." />
+                                <Button Content="Atuali_zar" Command="{Binding AtualizarCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" />
+                            </WrapPanel>
+                        </Grid>
+
+                        <Grid x:Name="SecaoPreparadas" Grid.Row="2" Visibility="{Binding EmPreparadas, Converter={StaticResource VisivelSeVerdadeiro}}">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <Label Content="_Preparadas para o commit (Ctrl+2)" Target="{Binding ElementName=ListaDePreparadas}" Padding="0,0,0,4" />
+                            <TextBlock Grid.Row="1" Text="{x:Static vm:GitViewModel.AvisoSemPreparadas}" TextWrapping="Wrap" Margin="0,0,0,8" Visibility="{Binding MostrarAvisoSemPreparadas, Converter={StaticResource VisivelSeVerdadeiro}}" />
+                            <ListBox x:Name="ListaDePreparadas"
+                                     Grid.Row="2"
+                                     ItemsSource="{Binding Preparadas}"
+                                     SelectedItem="{Binding PreparadaSelecionada}"
+                                     HorizontalContentAlignment="Stretch"
+                                     PreviewKeyDown="AoPressionarTeclaNaListaDoGit"
+                                     AutomationProperties.Name="{Binding NomeDasPreparadas}"
+                                     AutomationProperties.HelpText="Enter mostra as diferenças, Espaço remove da preparação, Shift+Enter abre o arquivo e Delete descarta as alterações depois de confirmar. Tab vai à mensagem do commit.">
+                                <ListBox.ContextMenu>
+                                    <ContextMenu>
+                                        <MenuItem Header="Ver _diferenças" InputGestureText="Enter" Command="{Binding VerDiferencasCommand}" CommandParameter="{Binding PreparadaSelecionada}" />
+                                        <MenuItem Header="_Abrir arquivo" InputGestureText="Shift+Enter" Command="{Binding AbrirArquivoCommand}" CommandParameter="{Binding PreparadaSelecionada}" />
+                                        <MenuItem Header="_Remover da preparação" InputGestureText="Espaço" Command="{Binding RemoverDaPreparacaoCommand}" CommandParameter="{Binding PreparadaSelecionada}" />
+                                        <MenuItem Header="De_scartar alterações..." InputGestureText="Delete" Command="{Binding DescartarCommand}" CommandParameter="{Binding PreparadaSelecionada}" />
+                                    </ContextMenu>
+                                </ListBox.ContextMenu>
+                                <ListBox.ItemContainerStyle>
+                                    <Style TargetType="ListBoxItem">
+                                        <Setter Property="AutomationProperties.Name" Value="{Binding DescricaoAcessivel}" />
+                                        <Setter Property="Padding" Value="6,4" />
+                                    </Style>
+                                </ListBox.ItemContainerStyle>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:AlteracaoItemViewModel}">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Nome}" FontWeight="SemiBold" />
+                                            <TextBlock Text="{Binding Detalhe}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                            <WrapPanel Grid.Row="3" Margin="0,8,0,0">
+                                <Button Content="_Remover da preparação" Command="{Binding RemoverDaPreparacaoCommand}" CommandParameter="{Binding PreparadaSelecionada}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Espaço na lista." />
+                                <Button Content="Remover _todas da preparação" Command="{Binding RemoverTodasDaPreparacaoCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" />
+                                <Button Content="Ver _diferenças" Command="{Binding VerDiferencasCommand}" CommandParameter="{Binding PreparadaSelecionada}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Enter na lista." />
+                                <Button Content="A_brir arquivo" Command="{Binding AbrirArquivoCommand}" CommandParameter="{Binding PreparadaSelecionada}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Shift+Enter na lista." />
+                                <Button Content="D_escartar alterações..." Command="{Binding DescartarCommand}" CommandParameter="{Binding PreparadaSelecionada}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Delete na lista. Volta o arquivo selecionado ao último commit, inclusive o que está preparado, depois de confirmar." />
+                            </WrapPanel>
+                            <CheckBox Grid.Row="4" Content="Alterar o ú_ltimo commit (amend)" IsChecked="{Binding AlterarUltimoCommit}" Margin="0,4,0,8" AutomationProperties.HelpText="Substitui o último commit pelo novo, com a mensagem do campo e as alterações preparadas. Com o campo vazio, carrega a mensagem do último commit para editar." />
+                            <Label Grid.Row="5" Content="Mensagem do c_ommit:" Target="{Binding ElementName=CampoMensagemDoCommit}" Padding="0,0,0,4" />
+                            <TextBox x:Name="CampoMensagemDoCommit"
+                                     Grid.Row="6"
+                                     Text="{Binding MensagemDoCommit, UpdateSourceTrigger=PropertyChanged}"
+                                     AcceptsReturn="True"
+                                     AcceptsTab="False"
+                                     TextWrapping="Wrap"
+                                     MinHeight="72"
+                                     MaxHeight="180"
+                                     VerticalScrollBarVisibility="Auto"
+                                     PreviewKeyDown="AoPressionarTeclaNaMensagem"
+                                     AutomationProperties.Name="Mensagem do commit"
+                                     AutomationProperties.HelpText="A primeira linha é o resumo do commit. Enter quebra a linha, Ctrl+Enter faz o commit e Ctrl+Shift+Enter faz o commit e envia." />
+                            <WrapPanel Grid.Row="7" Margin="0,8,0,0">
+                                <CheckBox Content="Desativar _verificação (--no-verify)" IsChecked="{Binding SemVerificacao}" VerticalAlignment="Center" Margin="0,0,12,8" AutomationProperties.HelpText="O próximo commit e o envio feito nesta seção não executam os hooks do Git, como pre-commit e pre-push. Desmarca sozinha depois do commit ou do envio." />
+                                <Button Content="_Fazer commit" Command="{Binding FazerCommitCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Ctrl+Enter na mensagem. Sem alterações preparadas, pergunta se deve preparar todas." />
+                                <Button Content="Commit e e_nviar (push)" Command="{Binding FazerCommitEEnviarCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Ctrl+Shift+Enter na mensagem. Faz o commit e envia a branch; uma branch sem branch remota é publicada em origin." />
+                                <Button Content="Reset _soft para posição..." Command="{Binding ResetSoftCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Move o commit atual após confirmação, preservando os arquivos e a preparação." />
+                                <Button Content="Enviar (p_ush)" Command="{Binding EnviarDePreparadasCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Envia os commits já feitos, sem fazer outro commit; uma branch sem branch remota é publicada em origin. Com Desativar verificação marcada, não executa o hook pre-push." />
+                            </WrapPanel>
+                        </Grid>
+
+                        <Grid x:Name="SecaoHistorico" Grid.Row="2" Visibility="{Binding EmHistorico, Converter={StaticResource VisivelSeVerdadeiro}}">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <Label Content="_Histórico (Ctrl+3)" Target="{Binding ElementName=ListaDoHistorico}" Padding="0,0,0,4" />
+                            <ListBox x:Name="ListaDoHistorico"
+                                     Grid.Row="1"
+                                     ItemsSource="{Binding Historico}"
+                                     SelectedItem="{Binding CommitSelecionado}"
+                                     DisplayMemberPath="Descricao"
+                                     PreviewKeyDown="AoPressionarTeclaNoHistorico"
+                                     AutomationProperties.Name="{Binding NomeDoHistorico}"
+                                     AutomationProperties.HelpText="Do commit mais recente ao mais antigo. Enter vai aos arquivos do commit selecionado.">
+                                <ListBox.ItemContainerStyle>
+                                    <Style TargetType="ListBoxItem">
+                                        <Setter Property="AutomationProperties.Name" Value="{Binding Descricao}" />
+                                        <Setter Property="Padding" Value="6,4" />
+                                    </Style>
+                                </ListBox.ItemContainerStyle>
+                            </ListBox>
+                            <Label Grid.Row="2" Content="Detalhes do c_ommit:" Target="{Binding ElementName=CampoDetalhesDoCommit}" Padding="0,8,0,4" />
+                            <TextBox x:Name="CampoDetalhesDoCommit" Grid.Row="3" Text="{Binding DetalhesDoCommit, Mode=OneWay}" IsReadOnly="True" IsReadOnlyCaretVisible="True" TextWrapping="Wrap" MaxHeight="120" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Detalhes do commit" />
+                            <Label Grid.Row="4" Content="Arquivos do comm_it:" Target="{Binding ElementName=ListaDeArquivosDoCommit}" Padding="0,8,0,4" />
+                            <ListBox x:Name="ListaDeArquivosDoCommit"
+                                     Grid.Row="5"
+                                     MaxHeight="160"
+                                     ItemsSource="{Binding ArquivosDoCommit}"
+                                     SelectedItem="{Binding ArquivoDoCommitSelecionado}"
+                                     DisplayMemberPath="DescricaoAcessivel"
+                                     PreviewKeyDown="AoPressionarTeclaNosArquivosDoCommit"
+                                     AutomationProperties.Name="{Binding NomeDosArquivosDoCommit}"
+                                     AutomationProperties.HelpText="Enter mostra as diferenças do arquivo neste commit. Escape volta ao histórico.">
+                                <ListBox.ItemContainerStyle>
+                                    <Style TargetType="ListBoxItem">
+                                        <Setter Property="AutomationProperties.Name" Value="{Binding DescricaoAcessivel}" />
+                                    </Style>
+                                </ListBox.ItemContainerStyle>
+                            </ListBox>
+                            <WrapPanel Grid.Row="6" Margin="0,8,0,0">
+                                <Button Content="Ver _diferenças do arquivo" Command="{Binding VerDiferencaNoCommitCommand}" CommandParameter="{Binding ArquivoDoCommitSelecionado}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" />
+                                <Button Content="_Checkout deste commit..." Command="{Binding FazerCheckoutDoCommitCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Pergunta se cria uma branch no commit ou vai ao commit sem branch, com o HEAD destacado." />
+                                <Button Content="Alterar o ú_ltimo commit (amend)" Command="{Binding AlterarUltimoCommitPeloHistoricoCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Vai à mensagem do commit em Preparadas, com a mensagem do último commit para editar." />
+                                <Button Content="Reset _soft até este commit..." Command="{Binding ResetSoftAteOCommitCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Move o commit atual após confirmação, preservando os arquivos e a preparação." />
+                                <Button Content="Re_verter este commit (revert)..." Command="{Binding ReverterCommitCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Cria um commit novo que desfaz o commit selecionado, depois de confirmar." />
+                                <Button Content="Descartar alt_erações..." Command="{Binding DescartarEscolhendoCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Escolhe um arquivo alterado e o volta ao último commit, depois de confirmar." />
+                                <Button Content="Atuali_zar" Command="{Binding AtualizarCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" />
+                            </WrapPanel>
+                        </Grid>
+
+                        <Grid x:Name="SecaoFuncoes" Grid.Row="2" Visibility="{Binding EmFuncoes, Converter={StaticResource VisivelSeVerdadeiro}}">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <Label Content="_Branches (Ctrl+4)" Target="{Binding ElementName=ListaDeBranches}" Padding="0,0,0,4" />
+                            <ListBox x:Name="ListaDeBranches"
+                                     Grid.Row="1"
+                                     ItemsSource="{Binding Branches}"
+                                     SelectedItem="{Binding BranchSelecionada}"
+                                     DisplayMemberPath="Descricao"
+                                     PreviewKeyDown="AoPressionarTeclaNasBranches"
+                                     AutomationProperties.Name="{Binding NomeDasBranches}"
+                                     AutomationProperties.HelpText="Branches locais e depois as remotas. Enter troca para a branch selecionada.">
+                                <ListBox.ItemContainerStyle>
+                                    <Style TargetType="ListBoxItem">
+                                        <Setter Property="AutomationProperties.Name" Value="{Binding Descricao}" />
+                                        <Setter Property="Padding" Value="6,4" />
+                                    </Style>
+                                </ListBox.ItemContainerStyle>
+                            </ListBox>
+                            <WrapPanel Grid.Row="2" Margin="0,8,0,0">
+                                <Button Content="_Trocar para esta branch (checkout)" Command="{Binding TrocarDeBranchCommand}" CommandParameter="{Binding BranchSelecionada}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Enter na lista. Uma branch remota vira uma branch local que segue a remota." />
+                                <Button Content="_Nova branch..." Command="{Binding CriarBranchCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Cria uma branch no commit atual e troca para ela." />
+                                <Button Content="Me_rge na branch atual..." Command="{Binding MesclarCommand}" CommandParameter="{Binding BranchSelecionada}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Faz o merge da branch selecionada na branch atual, depois de confirmar." />
+                                <Button Content="Re_ceber (pull)" Command="{Binding ReceberCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Recebe os commits da branch remota só quando a branch local pode avançar sem merge." />
+                                <Button Content="_Enviar (push)" Command="{Binding EnviarCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Envia os commits ou publica a branch em origin. Com alterações sem commit, pergunta se envia sem elas ou se vai prepará-las." />
+                                <Button Content="Busc_ar (fetch)" Command="{Binding BuscarCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Consulta o remoto e informa quantos commits há a receber, sem alterar os arquivos." />
+                                <Button Content="Reset _soft para posição..." Command="{Binding ResetSoftCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Move o commit atual após confirmação, preservando os arquivos e a preparação." />
+                                <Button Content="Abortar merge ou re_vert..." Command="{Binding AbortarCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" />
+                                <Button Content="_Descartar alterações..." Command="{Binding DescartarEscolhendoCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Escolhe um arquivo alterado e o volta ao último commit, depois de confirmar." />
+                                <Button Content="Atuali_zar" Command="{Binding AtualizarCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" />
+                            </WrapPanel>
+                            <StackPanel x:Name="PainelStashes" Grid.Row="3" Margin="0,8,0,0">
+                                <Label Content="Stas_hes:" Target="{Binding ElementName=ListaDeStashes}" />
+                                <ListBox x:Name="ListaDeStashes" ItemsSource="{Binding Stashes}" SelectedItem="{Binding StashSelecionado}" DisplayMemberPath="Descricao" MaxHeight="140" MinHeight="48" AutomationProperties.Name="{Binding NomeDosStashes}" AutomationProperties.HelpText="Selecione o stash para excluir. Ctrl+Z neste painel desfaz a última exclusão de stash." />
+                                <WrapPanel>
+                                    <Button Content="Criar stash..." Command="{Binding CriarStashCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,4,8,0" />
+                                    <Button Content="Excluir stash (drop)..." Command="{Binding ExcluirStashCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,4,8,0" />
+                                    <Button Content="Desfazer exclusão de stash" Command="{Binding DesfazerExclusaoDoStashCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,4,8,0" AutomationProperties.HelpText="Ctrl+Z no painel de stashes. Restaura o stash sem aplicar alterações aos arquivos." />
+                                </WrapPanel>
+                            </StackPanel>
+                        </Grid>
+                    </Grid>
+                </ContentControl>
+                <ContentControl x:Name="TelaBuild" Focusable="False" IsTabStop="False" Visibility="Collapsed">
                     <Grid Style="{StaticResource ConteudoDaAba}">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
@@ -229,8 +486,8 @@
                         <Label Grid.Row="5" Grid.Column="0" Content="Situação da aplicação:" Target="{Binding ElementName=CampoSituacaoDaAplicacao}" />
                         <TextBox x:Name="CampoSituacaoDaAplicacao" Grid.Row="5" Grid.Column="1" Text="{Binding Aplicacao.Situacao, Mode=OneWay}" Style="{StaticResource CampoSomenteLeitura}" AutomationProperties.Name="Situação da aplicação" />
                     </Grid>
-                </TabItem>
-                <TabItem x:Name="AbaDebug" Header="Debug" AutomationProperties.HelpText="Alt+3. F5 conecta ou continua, F6 pausa, F10 passa por cima, F11 entra, Shift+F11 sai, Shift+F5 desconecta, Ctrl+J vai ao ponto de parada.">
+                </ContentControl>
+                <ContentControl x:Name="TelaDebug" Focusable="False" IsTabStop="False" Visibility="Collapsed">
                     <Grid Style="{StaticResource ConteudoDaAba}" DataContext="{Binding Depuracao}">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
@@ -302,8 +559,8 @@
                             </TreeView.ItemTemplate>
                         </TreeView>
                     </Grid>
-                </TabItem>
-                <TabItem x:Name="AbaSincronizacao" Header="Sincronização" AutomationProperties.HelpText="Alt+4.">
+                </ContentControl>
+                <ContentControl x:Name="TelaSincronizacao" Focusable="False" IsTabStop="False" Visibility="Collapsed">
                     <Grid Style="{StaticResource ConteudoDaAba}">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
@@ -335,8 +592,8 @@
                         <TextBox x:Name="CampoScript" Grid.Row="3" Grid.Column="1" Margin="0,8,0,0" Text="{Binding Execucoes.ScriptDeSincronizacao, Mode=OneWay}" Style="{StaticResource CampoSomenteLeitura}" AutomationProperties.Name="Script de sincronização" />
                         <Button Grid.Row="3" Grid.Column="2" Content="Instalar nova versão do scrip_t" Command="{Binding Execucoes.InstalarNovaVersaoDoScriptCommand}" Padding="10,6" Margin="12,8,0,0" />
                     </Grid>
-                </TabItem>
-            </views:AbasDoRepositorio>
+                </ContentControl>
+            </Grid>
         </Grid>
 
         <Label Grid.Row="1" Grid.Column="0" Content="Último _status:" Target="{Binding ElementName=CampoUltimoStatus}" VerticalAlignment="Center" Margin="0,8,0,0" />

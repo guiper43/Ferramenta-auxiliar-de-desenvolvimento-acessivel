@@ -129,13 +129,13 @@ public sealed class RepositorioStoreJsonTests : IDisposable
     {
         var aplicativo = pasta.Combinar("app");
         Directory.CreateDirectory(Path.Combine(aplicativo, "dados"));
-        await File.WriteAllTextAsync(Path.Combine(aplicativo, "dados", "repositorios.json"), """{ "versao": 3, "repositorios": [] }""");
+        await File.WriteAllTextAsync(Path.Combine(aplicativo, "dados", "repositorios.json"), """{ "versao": 4, "repositorios": [] }""");
 
         var falha = await Assert.ThrowsAsync<FalhaDeOperacaoException>(() => CriarStore(aplicativo).CarregarAsync());
 
-        Assert.Contains("versão 3", falha.Message);
+        Assert.Contains("versão 4", falha.Message);
         await Assert.ThrowsAsync<FalhaDeOperacaoException>(() => CriarStore(aplicativo).SalvarAsync([]));
-        Assert.Contains("\"versao\": 3", await File.ReadAllTextAsync(Path.Combine(aplicativo, "dados", "repositorios.json")));
+        Assert.Contains("\"versao\": 4", await File.ReadAllTextAsync(Path.Combine(aplicativo, "dados", "repositorios.json")));
     }
 
     [Fact]
@@ -221,5 +221,26 @@ public sealed class RepositorioStoreJsonTests : IDisposable
 
         Assert.Equal(ConfiguracaoDeDebug.Padrao, carregado.ConfiguracaoDeDebug);
         Assert.Null(carregado.FerramentaDeBuild);
+    }
+
+    [Fact]
+    public async Task GuardaOPacoteNoFormato3EMantemOFormato2SemPacotes()
+    {
+        var aplicativo = pasta.Combinar("app");
+        var arquivo = Path.Combine(aplicativo, "dados", "repositorios.json");
+        var membro = new Repositorio(Guid.NewGuid(), "api", @"C:\pacotepi", null, ConfiguracaoDeDebug.Padrao, IdDoPacote: Guid.NewGuid());
+        var pacote = new Repositorio(membro.IdDoPacote!.Value, "pacote", @"C:\pacote", null, ConfiguracaoDeDebug.Padrao, Membros: [membro.Id], IdDoAtivo: membro.Id);
+
+        await CriarStore(aplicativo).SalvarAsync([pacote, membro]);
+        var comPacote = await File.ReadAllTextAsync(arquivo);
+        var carregados = (await CriarStore(aplicativo).CarregarAsync()).Repositorios;
+        await CriarStore(aplicativo).SalvarAsync([membro with { IdDoPacote = null }]);
+        var semPacote = await File.ReadAllTextAsync(arquivo);
+
+        Assert.Contains("\"versao\": 3", comPacote);
+        Assert.Equal([membro.Id], carregados.Single(repositorio => repositorio.Id == pacote.Id).Membros!);
+        Assert.Equal(membro.Id, carregados.Single(repositorio => repositorio.Id == pacote.Id).IdDoAtivo);
+        Assert.Equal(pacote.Id, carregados.Single(repositorio => repositorio.Id == membro.Id).IdDoPacote);
+        Assert.Contains("\"versao\": 2", semPacote);
     }
 }

@@ -123,7 +123,7 @@ public sealed class EditorDeArquivoViewModelTests : IDisposable
     {
         await AbrirAsync();
         Digitar("alterado", 2);
-        dialogos.Escolhas.Enqueue(2);
+        dialogos.Escolhas.Enqueue(null);
 
         Assert.False(await editor.FecharAsync());
         Assert.True(editor.Documento!.Modificado);
@@ -136,7 +136,7 @@ public sealed class EditorDeArquivoViewModelTests : IDisposable
         await AbrirAsync();
         Digitar("alterado", 2);
         dialogos.EdicaoBloqueadaAoPerguntar = () => superficie.EdicaoBloqueada;
-        dialogos.Escolhas.Enqueue(2);
+        dialogos.Escolhas.Enqueue(null);
 
         Assert.False(await editor.FecharAsync());
         Assert.Equal([true], dialogos.BloqueiosAoPerguntar);
@@ -176,7 +176,7 @@ public sealed class EditorDeArquivoViewModelTests : IDisposable
         superficie.AoCarregar = null;
         Assert.True(await editor.AbrirAsync(Caminho));
         superficie.Versao = 2;
-        dialogos.Escolhas.Enqueue(2);
+        dialogos.Escolhas.Enqueue(null);
 
         Assert.False(await editor.FecharAsync());
         Assert.Single(dialogos.Perguntas);
@@ -226,7 +226,7 @@ public sealed class EditorDeArquivoViewModelTests : IDisposable
         await AbrirAsync();
         superficie.Texto = "digitado agora";
         superficie.Versao = 3;
-        dialogos.Escolhas.Enqueue(2);
+        dialogos.Escolhas.Enqueue(null);
 
         Assert.False(await editor.FecharAsync());
         Assert.Single(dialogos.Perguntas);
@@ -331,7 +331,7 @@ public sealed class EditorDeArquivoViewModelTests : IDisposable
             superficie.Versao = 3;
         };
         dialogos.Escolhas.Enqueue(0);
-        dialogos.Escolhas.Enqueue(2);
+        dialogos.Escolhas.Enqueue(null);
 
         Assert.False(await editor.FecharAsync());
         Assert.Equal(2, dialogos.Perguntas.Count);
@@ -343,7 +343,7 @@ public sealed class EditorDeArquivoViewModelTests : IDisposable
     {
         await AbrirAsync();
         superficie.Responde = false;
-        dialogos.Escolhas.Enqueue(2);
+        dialogos.Escolhas.Enqueue(null);
 
         Assert.False(await editor.FecharAsync());
         Assert.Single(dialogos.Perguntas);
@@ -354,7 +354,7 @@ public sealed class EditorDeArquivoViewModelTests : IDisposable
     {
         File.WriteAllText(Path.Combine(raiz, "src", "Outro.java"), "class Outro {}\r\n");
         await AbrirAsync();
-        dialogos.Escolhas.Enqueue(2);
+        dialogos.Escolhas.Enqueue(null);
         superficie.Texto = "digitado enquanto o outro era lido";
         superficie.Versao = 4;
 
@@ -431,7 +431,7 @@ public sealed class EditorDeArquivoViewModelTests : IDisposable
         File.WriteAllText(Path.Combine(raiz, "src", "Outro.java"), "class Outro {}\r\n");
         await AbrirAsync();
         Digitar("alterado", 2);
-        dialogos.Escolhas.Enqueue(2);
+        dialogos.Escolhas.Enqueue(null);
 
         Assert.False(await editor.AbrirAsync("src/Outro.java"));
         Assert.Equal("App.java", editor.Documento!.Nome);
@@ -580,7 +580,7 @@ public sealed class EditorDeArquivoViewModelTests : IDisposable
     {
         await AbrirAsync();
         Digitar("class App { int x; }\r\n", 2);
-        dialogos.Escolhas.Enqueue(2);
+        dialogos.Escolhas.Enqueue(null);
 
         await editor.FecharArquivoAsync();
 
@@ -835,11 +835,12 @@ public sealed class EditorDeArquivoViewModelTests : IDisposable
                 Assert.Equal("Próxima declaração", System.Windows.Automation.AutomationProperties.GetName(botaoProxima));
                 Assert.Contains("Alt+Seta para baixo", System.Windows.Automation.AutomationProperties.GetHelpText(botaoProxima));
 
-                var escolha = new DialogoDeEscolha("Alterações não salvas", "App.java tem alterações.", ["_Salvar", "_Descartar alterações", "_Cancelar"]);
+                var escolha = new DialogoDeEscolha("Alterações não salvas", "App.java tem alterações.", ["_Salvar", "_Descartar alterações"]);
                 var botoes = ((System.Windows.Controls.Panel)escolha.FindName("Opcoes")).Children.OfType<System.Windows.Controls.Button>().ToList();
                 Assert.Equal(3, botoes.Count);
                 Assert.True(botoes[0].IsDefault);
-                Assert.True(botoes[2].IsCancel);
+                Assert.Equal([false, false, true], botoes.Select(botao => botao.IsCancel));
+                Assert.Equal("_Cancelar", botoes[2].Content);
                 Assert.Equal("Alterações não salvas", System.Windows.Automation.AutomationProperties.GetName((System.Windows.DependencyObject)escolha.FindName("CampoMensagem")));
             }
             catch (Exception excecao)
@@ -937,6 +938,8 @@ public sealed class EditorDeArquivoViewModelTests : IDisposable
 
         public List<bool> BloqueiosAoPerguntar { get; } = [];
 
+        public string? PedirTexto(string titulo, string explicacao, string rotulo, string inicial, Func<string, string?> validar) => throw new NotSupportedException();
+
         public int? Escolher(string titulo, string mensagem, IReadOnlyList<string> opcoes)
         {
             Perguntas.Add(titulo);
@@ -981,6 +984,8 @@ public sealed class EditorDeArquivoViewModelTests : IDisposable
             throw new NotSupportedException();
 
         public void MostrarLog(Execucao execucao) => throw new NotSupportedException();
+
+        public void MostrarDiferencas(string titulo, AuxiliarDesenvolvimento.Aplicacao.ControleDeVersao.DiferencaLegivel diferenca) => throw new NotSupportedException();
     }
 
     private sealed class AnunciadorSimulado : IAnunciador

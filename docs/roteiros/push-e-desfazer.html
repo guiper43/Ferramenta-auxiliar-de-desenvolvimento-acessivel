@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Teste de push, Ctrl+Z, reset soft e stash</title>
+<style>
+body { font-family: Segoe UI, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+fieldset { margin: 1.5rem 0; padding: 1rem; }
+legend { font-weight: bold; }
+textarea { width: 100%; min-height: 4rem; }
+code { background: #eee; padding: 0 .2rem; }
+</style>
+</head>
+<body>
+<main>
+<h1>Teste de push, Ctrl+Z, reset soft e stash</h1>
+<p>Versão de teste: a publicação atual em <code>artefatos\FADDA</code> do repositório, substituída por esta versão mantendo a sua pasta <code>dados</code>. Feche o FADDA aberto e abra o <code>FADDA.exe</code> dessa pasta. Para cada passo, marque o resultado e escreva o que o NVDA leu ou o que quer mudar. No fim, use Copiar resultado e cole no chat.</p>
+<p>O que mudou nesta versão, a partir da sua escuta da tela de Git: Preparadas ganhou o botão Enviar (push), Alt+U, para enviar depois de um commit simples sem ir a Funções. E o Ctrl+Z desfaz as ações que apagam: o descarte de alterações no Git, a remoção de um cadastro na lista de repositórios e a remoção de uma variável de ambiente. Cada uma dessas ações termina com o aviso "Ctrl+Z desfaz.". O Ctrl+Z vale enquanto o FADDA estiver aberto.</p>
+<p>Use o repositório de prática em <code>artefatos\repositorio-de-teste-do-git\projeto</code>. Ele tem um hook de teste que recusa todo commit, por isso marque Desativar verificação antes de fazer o commit.</p>
+
+<p><strong>Status: pendente.</strong> Por solicitação do usuário em 10 de dezembro de 2026, os testes manuais deste roteiro ficaram para 11 de dezembro de 2026. O commit e a integração na main foram autorizados antes dessa escuta. Nenhum passo deste roteiro foi marcado como aprovado por essa autorização.</p>
+
+<form id="roteiro">
+<fieldset>
+<legend>Passo 1: Enviar depois de um commit simples</legend>
+<p>No Git (Alt+2), prepare um arquivo e vá a Preparadas (Ctrl+2). Escreva a mensagem, marque Desativar verificação (Alt+V) e use Fazer commit (Alt+F). Esperado: "Commit feito: …. Para enviar, use Enviar (push), Alt+U.". Pressione Alt+U. Esperado: "Commits enviados para origin/…", ou a publicação da branch em origin. Confira pelo Tab que o botão Enviar (push) vem depois de Commit e enviar.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 2: Desfazer o descarte de um arquivo modificado</legend>
+<p>Em Alterações (Ctrl+1), escolha um arquivo modificado, pressione Delete e confirme com Sim. Esperado: "Alterações de … descartadas. Ctrl+Z desfaz.". Pressione Ctrl+Z, ainda na lista. Esperado: "Descarte desfeito: … voltou como estava." e o arquivo volta à lista com as suas alterações. Repita com um arquivo preparado, em Preparadas: ele volta preparado.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 3: Desfazer o envio de um arquivo à Lixeira</legend>
+<p>Descarte um arquivo não rastreado, como <code>notas.txt</code>. Esperado: "notas.txt enviado para a Lixeira. Ctrl+Z desfaz.". Pressione Ctrl+Z: o arquivo volta à pasta e à lista. A cópia enviada continua na Lixeira do Windows. Descarte de novo, edite outro arquivo e use Ctrl+Z: desfaz o último descarte, um de cada vez.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 4: Ctrl+Z no campo da mensagem</legend>
+<p>Em Preparadas, escreva algo na mensagem do commit e pressione Ctrl+Z: desfaz o texto, como em qualquer campo. Com o campo sem nada a desfazer, o Ctrl+Z desfaz o último descarte. Diga se esse comportamento faz sentido para você.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 5: Recusa quando o arquivo mudou depois</legend>
+<p>Antes de descartar, abra o arquivo modificado com Shift+Enter. Volte ao Git, descarte esse arquivo e retorne ao editor com Alt+1. Edite e salve o arquivo aberto. Volte ao Git e pressione Ctrl+Z. Esperado: "… mudou depois do descarte, e desfazer apagaria essa mudança. Nada foi alterado.".</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 6: Desfazer a remoção de um cadastro</legend>
+<p>Feche o repositório (Ctrl+Shift+W). Na lista Repositórios cadastrados, selecione o repositório de prática, pressione Delete e confirme. Esperado: "Cadastro de … removido. Nenhum arquivo foi apagado. Ctrl+Z na lista desfaz.". Pressione Ctrl+Z na lista. Esperado: "Cadastro de … restaurado.", com o foco nele, e as configurações e variáveis de ambiente do cadastro preservadas.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 7: Desfazer a remoção de uma variável de ambiente</legend>
+<p>Abra o repositório, vá a Build e execução e use Variáveis de ambiente (Alt+E). Remova uma variável. Esperado: "… removida. Ctrl+Z desfaz. …". Com o foco na lista, pressione Ctrl+Z: a variável volta à mesma posição, com o foco nela. Se houver um rascunho nos campos, o FADDA pede para aplicá-lo ou limpar os campos antes, preservando o texto. Use Cancelar no fim, se não quiser gravar nada.</p>
+</fieldset>
+
+<fieldset>
+<legend>Reset soft: voltar commits mantendo o trabalho</legend>
+<p>Use um repositório de prática com pelo menos três commits. Em Preparadas (Ctrl+2), procure Reset soft para posição (Alt+S). Confira a leitura da sugestão HEAD~1, cancele com Escape e confirme que nada mudou. Abra novamente, informe HEAD~2 e confirme a leitura do destino e das consequências antes de escolher Sim. O foco deve voltar a Preparadas; os arquivos continuam iguais, e as diferenças aparecem preparadas. Uma mensagem de commit já digitada deve ser preservada.</p>
+<p>Em Funções (Ctrl+4), use o mesmo botão e informe ORIG_HEAD para voltar ao commit anterior ao reset. No Histórico (Ctrl+3), escolha um commit mais antigo e use Reset soft até este commit. Confira se a confirmação identifica o commit escolhido. Uma posição inexistente deve apenas anunciar o erro, sem mudar arquivos nem commits. Relate a escuta no chat; não é necessário preencher o formulário.</p>
+</fieldset>
+<fieldset>
+<legend>Stash com mensagem e exclusão recuperável</legend>
+<p>Em um repositório de prática, modifique um arquivo rastreado e crie outro não rastreado. Vá a Funções (Ctrl+4). Use Tab até Criar stash, digite uma mensagem e escolha incluir não rastreados. Confira que o anúncio identifica a criação e que a lista Stashes (Alt+H) mostra sua mensagem. Repita deixando a mensagem vazia e escolhendo só rastreados. Cancelar qualquer diálogo não deve mudar os arquivos.</p>
+<p>Selecione um stash, vá a Excluir stash (drop) e cancele a primeira confirmação. Confira que continua listado. Exclua confirmando e pressione Ctrl+Z com foco no painel de stashes: o stash deve voltar sem aplicar mudanças aos arquivos. Repita a exclusão, feche e reabra o FADDA e use Desfazer exclusão de stash. Em um pacote, confira que as listas e recuperações pertencem ao repositório selecionado. Pode relatar a escuta diretamente no chat, sem preencher o formulário.</p>
+</fieldset>
+</form>
+<p><button type="button" id="copiar">Copiar resultado</button></p>
+<p id="situacao" role="status" aria-live="polite"></p>
+</main>
+
+<script>
+const formulario = document.getElementById('roteiro');
+formulario.querySelectorAll('fieldset').forEach((grupo, indice) => {
+  const numero = indice + 1;
+  const resultado = document.createElement('div');
+  resultado.setAttribute('role', 'radiogroup');
+  resultado.setAttribute('aria-label', `Resultado do passo ${numero}`);
+  ['Funcionou', 'Falhou', 'Não testado'].forEach((texto, posicao) => {
+    const rotulo = document.createElement('label');
+    const opcao = document.createElement('input');
+    opcao.type = 'radio';
+    opcao.name = `resultado${numero}`;
+    opcao.value = texto;
+    if (posicao === 2) opcao.checked = true;
+    rotulo.append(opcao, ` ${texto} `);
+    resultado.append(rotulo);
+  });
+  const rotuloDaObservacao = document.createElement('label');
+  rotuloDaObservacao.htmlFor = `observacao${numero}`;
+  rotuloDaObservacao.textContent = `Observação do passo ${numero}`;
+  const observacao = document.createElement('textarea');
+  observacao.id = `observacao${numero}`;
+  grupo.append(resultado, rotuloDaObservacao, observacao);
+});
+
+let copiando = false;
+
+async function copiarResultado() {
+  const linhas = ['Teste de push, Ctrl+Z, reset soft e stash'];
+  formulario.querySelectorAll('fieldset').forEach((grupo, indice) => {
+    const titulo = grupo.querySelector('legend').textContent;
+    const marcado = grupo.querySelector('input:checked').value;
+    const observacao = grupo.querySelector('textarea').value.trim();
+    linhas.push(`${titulo}: ${marcado}${observacao ? '. ' + observacao : ''}`);
+  });
+  const texto = linhas.join('\n');
+  const situacao = document.getElementById('situacao');
+  document.getElementById('resultado-para-copiar')?.remove();
+  try {
+    await navigator.clipboard.writeText(texto);
+    situacao.textContent = 'Resultado copiado. Cole no chat.';
+    return;
+  } catch {
+  }
+  const area = document.createElement('textarea');
+  area.id = 'resultado-para-copiar';
+  area.value = texto;
+  area.setAttribute('aria-label', 'Resultado para copiar');
+  document.getElementById('copiar').after(area);
+  area.focus();
+  area.select();
+  let copiado = false;
+  try {
+    copiado = document.execCommand('copy');
+  } catch {
+  }
+  if (copiado) {
+    area.remove();
+    document.getElementById('copiar').focus();
+    situacao.textContent = 'Resultado copiado. Cole no chat.';
+  } else {
+    situacao.textContent = 'Não foi possível copiar automaticamente. O resultado está selecionado no campo Resultado para copiar. Pressione Ctrl+C e cole no chat.';
+  }
+}
+
+document.getElementById('copiar').addEventListener('click', async () => {
+  if (copiando) return;
+  copiando = true;
+  try {
+    await copiarResultado();
+  } finally {
+    copiando = false;
+  }
+});
+</script>
+</body>
+</html>

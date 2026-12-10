@@ -13,11 +13,15 @@ public sealed class RepositorioItemViewModel(Repositorio repositorio)
 
     public bool PastaEncontrada { get; } = Directory.Exists(repositorio.CaminhoLocal);
 
+    public bool EhPacote => repositorio.EhPacote;
+
+    private string Tipo => repositorio.EhPacote ? $"pacote com {repositorio.Membros!.Count} repositórios, " : string.Empty;
+
     public string Situacao => PastaEncontrada ? string.Empty : "Pasta não encontrada. Use Localizar repositório.";
 
     public string DescricaoAcessivel => PastaEncontrada
-        ? $"{Nome}, {CaminhoLocal}"
-        : $"{Nome}, pasta não encontrada, {CaminhoLocal}";
+        ? $"{Nome}, {Tipo}{CaminhoLocal}"
+        : $"{Nome}, {Tipo}pasta não encontrada, {CaminhoLocal}";
 
     public override string ToString() => DescricaoAcessivel;
 }
