@@ -1,3 +1,4 @@
+using AuxiliarDesenvolvimento.Aplicacao.Execucoes;
 using AuxiliarDesenvolvimento.Aplicacao.Repositorios;
 
 namespace AuxiliarDesenvolvimento.Aplicacao.Codigo;
@@ -22,8 +23,13 @@ public sealed class ArquivosDeCodigo(IGitRepositoryInfo git, ILeitorDeCodigo lei
         }
 
         var listados = await git.ListarArquivosAsync(repositorio.CaminhoLocal, cancelamento);
-        return BuscaDeArquivos.RemoverIgnorados([.. listados.Where(caminho => !caminho.EndsWith('/'))]);
+        List<string> arquivos = [.. listados.Where(caminho => !caminho.EndsWith('/')).Select(caminho => caminho.Replace('\\', '/'))];
+        var evidenciasNaoListadas = EvidenciasPresentes(repositorio).Where(evidencia => !arquivos.Contains(evidencia, StringComparer.OrdinalIgnoreCase));
+        return BuscaDeArquivos.RemoverIgnorados([.. arquivos, .. evidenciasNaoListadas]);
     }
+
+    private static IEnumerable<string> EvidenciasPresentes(Repositorio repositorio) =>
+        LogDeBuild.EvidenciasNoRepositorio.Where(evidencia => File.Exists(Path.Combine(repositorio.CaminhoLocal, evidencia)));
 
     public async Task<IReadOnlyList<string>> ListarAsync(EspacoDeTrabalho espaco, CancellationToken cancelamento = default)
     {
@@ -42,7 +48,7 @@ public sealed class ArquivosDeCodigo(IGitRepositoryInfo git, ILeitorDeCodigo lei
                 ? (await ListarAsync(membro.Repositorio, cancelamento)).Select(membro.CaminhoNoEspaco)
                 : []));
         var raizesDosMembros = espaco.Repositorios.Select(membro => membro.Prefixo).Where(prefixo => prefixo.Length > 0).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        return [.. listagens.SelectMany(caminhos => caminhos).Where(caminho => !raizesDosMembros.Contains(caminho))];
+        return [.. listagens.SelectMany(caminhos => caminhos).Where(caminho => !raizesDosMembros.Contains(caminho)).Distinct(StringComparer.Ordinal)];
     }
 
     public async Task<Resultado<ArquivoDeCodigo>> AbrirAsync(Repositorio repositorio, string caminhoRelativo, CancellationToken cancelamento = default)

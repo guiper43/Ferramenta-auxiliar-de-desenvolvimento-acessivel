@@ -158,6 +158,58 @@ public sealed class ArquivosDeCodigoTests : IDisposable
     }
 
     [Fact]
+    public async Task ListaOsLogsDeEvidenciaQueOGitIgnora()
+    {
+        CriarArquivo("copilot-build-evidence", "latest-gradle-build.txt");
+        CriarArquivo("gradle-logs", "latest.txt");
+        git.Adicionar(raiz, raiz, null, 40, "README.md");
+
+        Assert.Equal(
+            ["copilot-build-evidence/latest-gradle-build.txt", "gradle-logs/latest.txt", "README.md"],
+            await arquivos.ListarAsync(repositorio));
+    }
+
+    [Fact]
+    public async Task NaoRepeteOLogDeEvidenciaListadoPeloGit()
+    {
+        CriarArquivo("copilot-build-evidence", "latest-gradle-build.txt");
+        git.Adicionar(raiz, raiz, null, 40, @"copilot-build-evidence\latest-gradle-build.txt");
+
+        Assert.Equal(["copilot-build-evidence/latest-gradle-build.txt"], await arquivos.ListarAsync(repositorio));
+    }
+
+    [Fact]
+    public async Task NaoRepeteOLogDeEvidenciaListadoPeloGitComOutraCapitalizacao()
+    {
+        CriarArquivo("gradle-logs", "latest.txt");
+        git.Adicionar(raiz, raiz, null, 40, "gradle-logs/Latest.txt");
+
+        Assert.Equal(["gradle-logs/Latest.txt"], await arquivos.ListarAsync(repositorio));
+    }
+
+    [Fact]
+    public async Task NaoRepeteNoPacoteOLogDeEvidenciaDeUmMembro()
+    {
+        CriarArquivo("gradle-logs", "latest.txt");
+        var membro = new Repositorio(Guid.NewGuid(), "gradle-logs", Path.Combine(raiz, "gradle-logs"), null, ConfiguracaoDeDebug.Padrao);
+        var pacote = repositorio with { Membros = [repositorio.Id, membro.Id] };
+        git.Adicionar(raiz, raiz, null, 40, "README.md");
+        git.Adicionar(membro.CaminhoLocal, membro.CaminhoLocal, null, 40, "latest.txt");
+        var espaco = EspacoDeTrabalho.De(pacote, id => id == membro.Id ? membro : id == repositorio.Id ? repositorio : null);
+
+        Assert.Equal(["gradle-logs/latest.txt", "README.md"], [.. (await arquivos.ListarAsync(espaco)).Order(StringComparer.OrdinalIgnoreCase)]);
+    }
+
+    [Fact]
+    public async Task NaoListaLogDeEvidenciaAusente()
+    {
+        Directory.CreateDirectory(Path.Combine(raiz, "copilot-build-evidence"));
+        git.Adicionar(raiz, raiz, null, 40, "README.md");
+
+        Assert.Equal(["README.md"], await arquivos.ListarAsync(repositorio));
+    }
+
+    [Fact]
     public async Task RecusaListarQuandoAPastaNaoExiste()
     {
         var movido = repositorio with { CaminhoLocal = Path.Combine(raiz, "inexistente") };
@@ -248,6 +300,12 @@ public sealed class ArquivosDeCodigoTests : IDisposable
 
         Assert.False(aberto.Sucesso);
         Assert.Equal("Não foi possível abrir binario.bin. Arquivo ausente.", aberto.Mensagem);
+    }
+
+    private void CriarArquivo(string pasta, string nome)
+    {
+        Directory.CreateDirectory(Path.Combine(raiz, pasta));
+        File.WriteAllText(Path.Combine(raiz, pasta, nome), "BUILD SUCCESSFUL");
     }
 
     private sealed class LeitorSimulado : ILeitorDeCodigo

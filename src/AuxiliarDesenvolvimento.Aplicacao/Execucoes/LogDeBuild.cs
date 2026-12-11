@@ -7,6 +7,7 @@ namespace AuxiliarDesenvolvimento.Aplicacao.Execucoes;
 public static class LogDeBuild
 {
     public const string UltimoNoRepositorio = @"copilot-build-evidence\latest-gradle-build.txt";
+    public static readonly IReadOnlyList<string> EvidenciasNoRepositorio = [UltimoNoRepositorio.Replace('\\', '/'), "gradle-logs/latest.txt"];
     public const long LimiteNoRepositorio = 16 * 1024 * 1024;
     private const int LimiteDoResultadoNoRepositorio = 4000;
     private const string AvisoDeLinhaCortada = "[início da linha omitido] ";
