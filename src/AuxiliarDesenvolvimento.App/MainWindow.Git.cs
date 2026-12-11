@@ -35,6 +35,11 @@ public partial class MainWindow
         git.FocoNaMensagemSolicitado += (_, _) => AbrirSecaoDoGit(SecaoDoGit.Preparadas, CampoMensagemDoCommit);
         git.SecaoSolicitada += (_, secao) => AbrirSecaoDoGit(secao);
         git.AberturaDeArquivoSolicitada += (_, caminho) => _ = ViewModel.Codigo.Editor.AbrirAsync(caminho);
+        foreach (var botao in (Button[])[AcoesDasAlteracoes, AcoesDasPreparadas])
+        {
+            botao.ContextMenu?.AddHandler(KeyDownEvent, new KeyEventHandler(AoPressionarTeclaNasAcoesDoGit), handledEventsToo: true);
+        }
+
         foreach (var lista in ListasDoGit)
         {
             lista.GotKeyboardFocus += (_, e) => AoReceberFocoNaListaDoGit(lista, e);
@@ -100,6 +105,58 @@ public partial class MainWindow
                 lista.Focus();
             }
         });
+    }
+
+    private void AoAbrirAcoesDoGit(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { ContextMenu: { } menu } botao)
+        {
+            return;
+        }
+
+        botao.Focus();
+        menu.PlacementTarget = botao;
+        menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+        menu.IsOpen = true;
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+        {
+            if (menu.IsOpen && IsActive && botao.IsVisible)
+            {
+                menu.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+            }
+        });
+    }
+
+    private void AoEscolherAcaoDoGit(object sender, RoutedEventArgs e)
+    {
+        if (sender is ContextMenu { PlacementTarget: Button botao } menu)
+        {
+            menu.IsOpen = false;
+            if (IsActive && botao.IsVisible && botao.IsEnabled)
+            {
+                botao.Focus();
+            }
+        }
+    }
+
+    private void AoPressionarTeclaNasAcoesDoGit(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape && Keyboard.Modifiers == ModifierKeys.None && sender is ContextMenu { IsOpen: true } menu)
+        {
+            e.Handled = true;
+            menu.IsOpen = false;
+        }
+    }
+
+    private void AoFecharAcoesDoGit(object sender, RoutedEventArgs e)
+    {
+        if (sender is ContextMenu { PlacementTarget: Button botao } menu
+            && IsActive && botao.IsVisible && botao.IsEnabled
+            && (Keyboard.FocusedElement is null || ReferenceEquals(Keyboard.FocusedElement, menu)
+                || (Keyboard.FocusedElement is DependencyObject foco && menu.IsAncestorOf(foco))))
+        {
+            botao.Focus();
+        }
     }
 
     private void AoPressionarTeclaNaMensagem(object sender, KeyEventArgs e)

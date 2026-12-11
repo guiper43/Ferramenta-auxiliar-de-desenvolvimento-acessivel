@@ -378,9 +378,21 @@ public sealed partial class MainWindowViewModel(
     {
         await ExecutarAsync(async () =>
         {
-            if (dialogos.EscolherPasta("Escolha a pasta do repositório Git") is not { } pasta)
+            var origem = dialogos.Escolher("Adicionar repositório", "Use uma pasta que já está no computador ou clone um repositório via Git.",
+                ["Usar _pasta existente", "Clonar via _Git"]);
+            var pasta = origem switch
+            {
+                0 => dialogos.EscolherPasta("Escolha a pasta do repositório Git"),
+                1 => dialogos.ClonarRepositorio(),
+                _ => null,
+            };
+            if (pasta is null)
             {
                 return;
+            }
+            if (origem == 1)
+            {
+                Informar($"Repositório clonado em {pasta}. Confirme o cadastro; cancelar o cadastro mantém a pasta clonada.");
             }
 
             var analise = await cadastro.AnalisarPastaAsync(pasta);

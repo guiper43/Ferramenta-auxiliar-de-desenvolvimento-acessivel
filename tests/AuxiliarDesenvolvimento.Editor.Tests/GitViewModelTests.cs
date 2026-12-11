@@ -1412,6 +1412,8 @@ public sealed class GitViewModelTests
             return texto is null || validar(texto) is not null ? null : texto;
         }
 
+        public string? ClonarRepositorio() => throw new NotSupportedException();
+
         public string? EscolherPasta(string titulo) => throw new NotSupportedException();
 
         public string? EscolherScript(string titulo) => throw new NotSupportedException();

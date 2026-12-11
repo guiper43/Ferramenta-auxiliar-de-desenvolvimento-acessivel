@@ -14,6 +14,8 @@ public interface IDialogos
 {
     string? EscolherPasta(string titulo);
 
+    string? ClonarRepositorio();
+
     string? EscolherScript(string titulo);
 
     EscolhaDoCadastro? ConfirmarCadastro(PropostaDeCadastro proposta, Func<string, string?, Resultado<string>> calcularDestino);
@@ -43,10 +45,12 @@ public sealed class DialogosWpf : IDialogos
 {
     private readonly Dictionary<Execucao, JanelaDeLog> logsAbertos = [];
     private readonly IAnunciador anunciador;
+    private readonly IClonadorDeRepositorio clonador;
 
-    public DialogosWpf(CentralDeExecucoes central, IAnunciador anunciador)
+    public DialogosWpf(CentralDeExecucoes central, IAnunciador anunciador, IClonadorDeRepositorio clonador)
     {
         this.anunciador = anunciador;
+        this.clonador = clonador;
         central.ExecucaoConcluida += (_, execucao) =>
         {
             if (logsAbertos.TryGetValue(execucao, out var janela))
@@ -54,6 +58,12 @@ public sealed class DialogosWpf : IDialogos
                 janela.AtualizarMensagemFinal();
             }
         };
+    }
+
+    public string? ClonarRepositorio()
+    {
+        var dialogo = new DialogoDeClonagem(clonador, anunciador) { Owner = JanelaAtiva() };
+        return dialogo.ShowDialog() == true ? dialogo.PastaClonada : null;
     }
 
     public string? EscolherPasta(string titulo)

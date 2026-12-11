@@ -189,6 +189,8 @@ public sealed class CodigoViewModelNavegacaoTests : IDisposable
 
         public string? PedirTexto(string titulo, string explicacao, string rotulo, string inicial, Func<string, string?> validar) => throw new NotSupportedException();
 
+        public string? ClonarRepositorio() => throw new NotSupportedException();
+
         public string? EscolherPasta(string titulo) => throw new NotSupportedException();
 
         public string? EscolherScript(string titulo) => throw new NotSupportedException();

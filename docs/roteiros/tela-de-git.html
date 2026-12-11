@@ -19,6 +19,8 @@ code { background: #eee; padding: 0 .2rem; }
 <p>Para testar sem mexer nos seus projetos, há um repositório de prática em <code>artefatos\repositorio-de-teste-do-git\projeto</code>, com um remoto local ao lado. Ele já vem com um arquivo modificado (<code>src/App.java</code>), um preparado (<code>src/Pedido.java</code>), um excluído (<code>docs/antigo.md</code>) e um não rastreado (<code>notas.txt</code>). No remoto há a branch <code>feature/exemplo</code>, com dois commits. O repositório também tem um hook de teste que recusa todo commit, para você experimentar o Desativar verificação. Se ele ainda não estiver cadastrado, use Adicionar repositório e confirme o nome sugerido.</p>
 <p>Também há um pacote de prática, uma pasta com dois repositórios, em <code>artefatos\pacote-de-teste-do-git</code>: <code>api</code> e <code>web</code>, cada um com um arquivo modificado (<code>src/A.java</code>) e um não rastreado. Ele é usado nos passos 13 a 16.</p>
 
+<p>Complemento de 11 de dezembro de 2026: os passos abaixo incluem o botão Ações em Alterações e Preparadas. Execute-os numa versão que contenha essa mudança; a validação automatizada não substitui a escuta com NVDA.</p>
+
 <form id="roteiro">
 <fieldset>
 <legend>Passo 1: Telas sem guias</legend>
@@ -32,22 +34,22 @@ code { background: #eee; padding: 0 .2rem; }
 
 <fieldset>
 <legend>Passo 3: Ctrl+1 e Ctrl+2</legend>
-<p>No Git, Ctrl+2 vai à lista Preparadas, com Pedido.java, e Ctrl+1 volta a Alterações. Em Alterações, Espaço em App.java prepara o arquivo: anúncio "App.java preparado para o commit." e o foco fica no próximo item da mesma lista. Em Preparadas, Espaço remove da preparação. Esvazie uma das listas (por exemplo, Remover todas da preparação, Alt+T, em Preparadas) e volte a ela: esperado, a lista é lida com a frase "Ainda não há arquivos preparados para o commit…", que também aparece escrita na tela. Em Alterações vazia, a frase é "Ainda não há arquivos alterados por aqui…". Diga se o texto está bom e se a dinâmica entre as duas listas funciona para você.</p>
+<p>No Git, Ctrl+2 vai à lista Preparadas, com Pedido.java, e Ctrl+1 volta a Alterações. Em Alterações, Espaço em App.java prepara o arquivo: anúncio "App.java preparado para o commit." e o foco fica no próximo item da mesma lista. Em Preparadas, Espaço remove da preparação. Esvazie uma das listas (por exemplo, Ações → Remover todas da preparação, em Preparadas) e volte a ela: esperado, a lista é lida com a frase "Ainda não há arquivos preparados para o commit…", que também aparece escrita na tela. Em Alterações vazia, a frase é "Ainda não há arquivos alterados por aqui…". Diga se o texto está bom e se a dinâmica entre as duas listas funciona para você.</p>
 </fieldset>
 
 <fieldset>
 <legend>Passo 4: Diferenças e abrir o arquivo</legend>
-<p>Em Alterações ou Preparadas, Enter abre as diferenças do arquivo (F7 e Shift+F7 entre os trechos, Escape fecha e devolve o foco ao item), e Shift+Enter abre o arquivo na tela Código. Os botões Ver diferenças (Alt+D) e Abrir arquivo (Alt+B) fazem o mesmo.</p>
+<p>Em Alterações ou Preparadas, Enter abre as diferenças do arquivo (F7 e Shift+F7 entre os trechos, Escape fecha e devolve o foco ao item), e Shift+Enter abre o arquivo na tela Código. No botão Ações, os itens Ver diferenças e Abrir arquivo fazem o mesmo. Ao fechar as diferenças abertas pelo menu, o foco retorna ao botão Ações.</p>
 </fieldset>
 
 <fieldset>
 <legend>Passo 5: Descartar alterações</legend>
-<p>Em Alterações, selecione notas.txt e use o botão Descartar alterações... (Alt+E) ou Delete. Esperado: a pergunta de enviar o arquivo não rastreado para a Lixeira, com o foco em Não; Enter em Não cancela e devolve o foco à lista. Repita e responda Sim. Depois descarte App.java: a pergunta avisa que o arquivo volta ao último commit, inclusive o que estiver preparado. Em Preparadas, o descarte também funciona: Pedido.java volta ao último commit. Diga se as perguntas deixam claro o que vai ser perdido.</p>
+<p>Em Alterações, selecione notas.txt e use Ações → Descartar alterações... ou Delete na lista. Esperado: a pergunta de enviar o arquivo não rastreado para a Lixeira, com o foco em Não; Enter em Não cancela e devolve o foco à origem: a lista ou o botão Ações. Repita e responda Sim. Depois descarte App.java: a pergunta avisa que o arquivo volta ao último commit, inclusive o que estiver preparado. Em Preparadas, o descarte também funciona: Pedido.java volta ao último commit. Diga se as perguntas deixam claro o que vai ser perdido.</p>
 </fieldset>
 
 <fieldset>
 <legend>Passo 6: Mensagem do commit e Desativar verificação</legend>
-<p>Prepare um arquivo e vá a Preparadas (Ctrl+2). Tab a partir da lista: botões da lista, Alterar o último commit (Alt+L), Mensagem do commit (Alt+O), Desativar verificação (--no-verify) (Alt+V), Fazer commit (Alt+F) e Commit e enviar (push) (Alt+N). Escreva a mensagem e use Ctrl+Enter. Esperado: o hook de teste recusa o commit, e o NVDA lê o motivo. Marque Desativar verificação e repita: "Commit feito: …", o campo fica vazio e a caixa se desmarca sozinha. Confira que em Alterações, Histórico e Funções não há campo de mensagem.</p>
+<p>Prepare um arquivo e vá a Preparadas (Ctrl+2). Tab a partir da lista: botão Ações, Alterar o último commit (Alt+L), Mensagem do commit (Alt+O), Desativar verificação (--no-verify) (Alt+V), Fazer commit (Alt+F) e Commit e enviar (push) (Alt+N). Escreva a mensagem e use Ctrl+Enter. Esperado: o hook de teste recusa o commit, e o NVDA lê o motivo. Marque Desativar verificação e repita: "Commit feito: …", o campo fica vazio e a caixa se desmarca sozinha. Confira que em Alterações, Histórico e Funções não há campo de mensagem.</p>
 </fieldset>
 
 <fieldset>
@@ -103,6 +105,13 @@ code { background: #eee; padding: 0 .2rem; }
 <fieldset>
 <legend>Passo 17: Ficou de fora</legend>
 <p>Não fazem parte desta entrega: stash, preparar só uma parte de um arquivo, reverter commit de merge, rebase e push forçado. Escreva aqui o que quer na próxima evolução e em que ordem.</p>
+</fieldset>
+
+<fieldset>
+<legend>Passo 18: Menus Ações e caminho até a mensagem</legend>
+<p>Em Alterações (Ctrl+1), pressione Tab na lista: deve chegar a um único botão Ações. Abra com Enter, navegue com as setas e feche com Escape: o foco deve voltar ao botão. Repita abrindo com Espaço. Confira Preparar, Preparar todas, Ver diferenças, Abrir arquivo, Descartar alterações e Atualizar. Escolha Preparar e confira que a seleção da lista é preservada e o foco permanece no botão.</p>
+<p>Em Preparadas (Ctrl+2), confira que a ajuda anuncia Tab para Ações e Alt+O para a mensagem. Abra Ações e confira Remover da preparação, Remover todas da preparação, Ver diferenças, Abrir arquivo e Descartar alterações. Escape volta ao botão. A partir dele, Tab deve passar por amend, mensagem, desativar verificação e botões de commit/envio. Shift+Tab deve percorrer o caminho inverso.</p>
+<p>Digite um rascunho, volte à lista e pressione Alt+O: deve chegar diretamente à mensagem sem apagar o texto. Repita com a lista vazia. Confirme também que Enter, Espaço, Shift+Enter e Delete continuam operando na lista, com as confirmações habituais. Com lista vazia ou operação em andamento, confira se o aviso correspondente é ouvido ao escolher uma ação. Com o menu aberto, experimente Ctrl+1, Ctrl+2 e Alt+2 e registre o destino do foco; não experimente Ctrl+Z se houver um descarte que não deseja desfazer. Registre as falas do NVDA e qualquer perda de foco.</p>
 </fieldset>
 
 </form>
