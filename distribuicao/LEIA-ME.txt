@@ -7,60 +7,20 @@ Git no PATH, para cadastrar repositórios.
 OneDrive configurado na conta, para sincronizar o ContextPath no destino automático. Um repositório configurado com ContextPath existente não precisa do OneDrive.
 JDK 11 ou superior com o módulo jdk.jdi, usando JAVA_HOME ou o java no PATH, para depurar. Não é preciso instalar o JDK 11 se já houver um JDK posterior compatível. Java não é necessário para abrir o FADDA.
 
-Pasta padrão
+Instalação
 
-A FADDA em uso deve ficar sempre na mesma pasta: %LOCALAPPDATA%\Programs\FADDA. Ela fica fora das pastas sincronizadas pelo OneDrive, e o atualizar.cmd a usa quando você só pressiona Enter. O FADDA.exe fica diretamente nessa pasta, e não em uma subpasta dela.
+Esta é a versão portátil, usada para testes. Para o uso diário, instale pelo FADDA-win-Setup.exe da página de versões: https://github.com/guiper43/FADDA/releases. A versão instalada se atualiza sozinha e guarda o cadastro em %LOCALAPPDATA%\FADDA-dados.
 
-Para criar a pasta padrão:
+Na primeira abertura da versão instalada, o cadastro e o script de sincronização da instalação anterior em %LOCALAPPDATA%\Programs\FADDA são copiados para %LOCALAPPDATA%\FADDA-dados. A pasta antiga não é apagada. Antes de removê-la, confira se nenhum repositório em uso e nenhum ContextPath fica dentro dela, porque eles continuam lá.
 
-1. Pressione Windows+R, digite %LOCALAPPDATA% e pressione Enter.
-2. Se não houver a pasta Programs, crie-a com Ctrl+Shift+N e digite o nome Programs.
-3. Abra a pasta Programs e, se não houver a pasta FADDA, crie-a do mesmo jeito.
+Versão portátil
 
-Depois de criada, a pasta padrão abre com Windows+R, digitando %LOCALAPPDATA%\Programs\FADDA e pressionando Enter.
+1. Feche a FADDA, se estiver aberta.
+2. Extraia o arquivo zip em uma pasta fora do OneDrive.
+3. Abra o FADDA.exe. O cadastro fica na pasta dados e o script de sincronização na pasta scripts, ao lado do executável.
 
-Primeira instalação
-
-Use esta seção só quando a pasta padrão não existir ou estiver vazia. Se ela já tiver a FADDA, siga a seção Atualização.
-
-1. Extraia o arquivo zip.
-2. Crie a pasta padrão, como explicado acima, e copie para ela o conteúdo da pasta extraída. Se o Windows perguntar se deseja substituir arquivos, cancele a cópia e siga a seção Atualização.
-3. Se todo o conteúdo foi copiado, abra o FADDA.exe da pasta padrão.
-4. O cadastro de repositórios fica na pasta dados, criada ao lado do executável.
-
-Mudar uma instalação existente para a pasta padrão
-
-Faça isto uma única vez, se a FADDA em uso estiver em outra pasta, como Documentos.
-
-1. Feche a FADDA.
-2. Crie a pasta padrão, como explicado acima, e copie para ela o conteúdo da pasta em uso, inclusive as pastas dados e scripts. A pasta padrão precisa estar vazia. Se ela já tiver arquivos, ou se o Windows perguntar se deseja substituir arquivos, cancele a cópia e peça orientação, porque a substituição pode apagar o cadastro que já está nela. Só siga para os próximos passos se todo o conteúdo tiver sido copiado. Se a cópia for cancelada ou falhar por qualquer motivo, não abra a FADDA da pasta padrão e continue usando a pasta antiga.
-3. Abra da pasta padrão o FADDA.exe, ou o AuxiliarDesenvolvimento.App.exe se a versão em uso for anterior à mudança de nome, e confira se os repositórios aparecem na lista.
-4. Abra cada repositório que você usa e execute Sincronizar codebase uma vez. Se a sincronização recusar um ContextPath porque ele pertence a outra pasta, o repositório estava dentro da pasta antiga da FADDA e foi copiado junto. Nesse caso, use Localizar repositório para apontar a pasta original, ou configure outro ContextPath para a cópia.
-5. Depois de conferir, a pasta antiga pode ser apagada, desde que nenhum repositório em uso e nenhum ContextPath existente configurado esteja dentro dela. A situação da aba Sincronização mostra o caminho do ContextPath de cada repositório. Se algum estiver dentro da pasta antiga, mantenha-a, ou configure antes outro ContextPath e confirme a sincronização. Até lá, não abra as duas, porque cada uma tem o seu próprio cadastro.
-
-Atualização
-
-1. Feche a FADDA.
-2. Extraia o zip da nova versão em uma pasta diferente da pasta em uso.
-3. Na pasta extraída, abra o atualizar.cmd.
-4. Pressione Enter para atualizar a pasta padrão, ou digite o caminho de outra pasta em uso e pressione Enter.
-5. Leia o resultado e pressione qualquer tecla para fechar a janela.
-6. Abra o FADDA.exe a partir da pasta em uso. A pasta extraída pode ser apagada.
-
-A atualização preserva a pasta dados. O script de sincronização do pacote só substitui o instalado quando é mais novo, e nesse caso o instalado fica guardado em scripts\build-copilot-context.anterior.ps1. Quando o instalado é igual, mais novo ou não pode ser comparado, ele é mantido, e o do pacote fica guardado em scripts\build-copilot-context.pacote.ps1. A mensagem final informa o que aconteceu.
-
-Se a atualização for interrompida, a pasta dados não é alterada. Corrija o problema informado e execute a atualização de novo.
-
-Até a versão anterior, o executável se chamava AuxiliarDesenvolvimento.App.exe. O atualizar.cmd reconhece a pasta com esse nome, instala o FADDA.exe e remove o executável antigo. Atalhos para o executável antigo precisam ser refeitos.
+Para trocar a versão portátil por uma mais nova, feche a FADDA, extraia o zip novo em outra pasta e copie o conteúdo da pasta FADDA-<versão> extraída para a pasta em uso, substituindo os arquivos. A pasta dados não vem no zip e é mantida. Se você instalou outro script de sincronização pela FADDA, não substitua a pasta scripts.
 
 Voltar a uma versão anterior
 
-A partir do incremento 3, o cadastro usa o formato 2, com o ContextPath existente de cada repositório. Na primeira gravação no formato 2, o aplicativo guarda o cadastro anterior em dados\repositorios.v1.json, que não é substituído depois.
-
-As versões dos incrementos 3 e 4 já leem o formato 2, mas usam o nome antigo AuxiliarDesenvolvimento.App.exe, e o atualizar.cmd delas não reconhece a pasta com o FADDA.exe. Para voltar a uma delas, feche a FADDA, copie o conteúdo da pasta extraída da versão anterior para a pasta em uso sem substituir as pastas dados e scripts, apague o FADDA.exe, para não abrir o executável errado, e abra o AuxiliarDesenvolvimento.App.exe. O cadastro continua como está.
-
-As versões anteriores ao incremento 3 só leem o formato 1. Para voltar a uma delas, siga os mesmos passos e, antes de abrir o AuxiliarDesenvolvimento.App.exe, substitua dados\repositorios.json por uma cópia de dados\repositorios.v1.json. Os repositórios cadastrados e as configurações feitas depois da primeira gravação no formato 2, como o ContextPath existente, são perdidos. Se não houver dados\repositorios.v1.json, abra dados\repositorios.json no Bloco de Notas: se a linha "versao" tiver o valor 2, o cadastro foi criado já no formato 2 e essas versões não conseguem abri-lo; se tiver o valor 1, ele ainda está no formato 1 e pode ser usado como está.
-
-O atualizar.cmd desta versão avisa e pede confirmação antes de instalar um pacote que não lê o formato do cadastro em uso. Atualizadores de versões anteriores não fazem esse aviso.
-
-Se a política do computador impedir a execução do atualizar.cmd, por exemplo exigindo scripts assinados, peça ao suporte uma cópia autorizada do atualizar.ps1. Se preferir atualizar manualmente, feche a FADDA e copie o conteúdo da pasta extraída para a pasta em uso, sem substituir as pastas dados e scripts. Se a pasta em uso tinha o AuxiliarDesenvolvimento.App.exe, abra o FADDA.exe, confira se os repositórios aparecem na lista, apague os arquivos AuxiliarDesenvolvimento.App.exe, AuxiliarDesenvolvimento.App.dll, AuxiliarDesenvolvimento.App.pdb, AuxiliarDesenvolvimento.App.deps.json e AuxiliarDesenvolvimento.App.runtimeconfig.json e refaça os atalhos apontando para o FADDA.exe. Peça ao suporte a troca do script de sincronização, se necessária.
+O cadastro usa o formato 3 quando há pacotes de repositórios e o formato 2 nos demais casos. Na primeira gravação no formato 2, o aplicativo guarda o cadastro anterior em dados\repositorios.v1.json, que não é substituído depois. Versões anteriores ao incremento 3 só leem o formato 1: para voltar a uma delas, substitua dados\repositorios.json por uma cópia de dados\repositorios.v1.json, perdendo as configurações feitas depois.

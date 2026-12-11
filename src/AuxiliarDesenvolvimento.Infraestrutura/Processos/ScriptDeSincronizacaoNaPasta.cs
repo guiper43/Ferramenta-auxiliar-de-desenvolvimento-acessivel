@@ -8,10 +8,11 @@ using AuxiliarDesenvolvimento.Aplicacao.Repositorios;
 
 namespace AuxiliarDesenvolvimento.Infraestrutura.Processos;
 
-public sealed partial class ScriptDeSincronizacaoNaPasta(string pastaDoAplicativo) : IScriptDeSincronizacao
+public sealed partial class ScriptDeSincronizacaoNaPasta(string pastaDosScripts) : IScriptDeSincronizacao
 {
     public const string NomeDoArquivo = "build-copilot-context.ps1";
     public const string NomeDaVersaoAnterior = "build-copilot-context.anterior.ps1";
+    public const string NomeDoPacoteConsiderado = "build-copilot-context.pacote.ps1";
 
     private const string VersaoNaoIdentificada = "não identificada";
     private const string ValidacaoDoContrato = """
@@ -25,12 +26,13 @@ public sealed partial class ScriptDeSincronizacaoNaPasta(string pastaDoAplicativ
         exit 0
         """;
 
-    private readonly string pastaDosScripts = Path.Combine(pastaDoAplicativo, "scripts");
     private readonly Lock instalacao = new();
 
     public string Caminho => Path.Combine(pastaDosScripts, NomeDoArquivo);
 
     private string CaminhoDaVersaoAnterior => Path.Combine(pastaDosScripts, NomeDaVersaoAnterior);
+
+    private string CaminhoDoPacoteConsiderado => Path.Combine(pastaDosScripts, NomeDoPacoteConsiderado);
 
     public string Descrever()
     {
@@ -57,6 +59,62 @@ public sealed partial class ScriptDeSincronizacaoNaPasta(string pastaDoAplicativ
         {
             return Instalar(arquivo);
         }
+    }
+
+    public string? AtualizarPeloPacote(string scriptDoPacote)
+    {
+        lock (instalacao)
+        {
+            try
+            {
+                if (!File.Exists(scriptDoPacote)
+                    || Caminhos.SaoIguais(scriptDoPacote, Caminho)
+                    || (File.Exists(Caminho) && File.Exists(CaminhoDoPacoteConsiderado) && File.ReadAllBytes(scriptDoPacote).AsSpan().SequenceEqual(File.ReadAllBytes(CaminhoDoPacoteConsiderado))))
+                {
+                    return null;
+                }
+
+                var aviso = AdotarSeForMaisNovo(scriptDoPacote);
+                File.Copy(scriptDoPacote, CaminhoDoPacoteConsiderado, overwrite: true);
+                return aviso;
+            }
+            catch (Exception erro) when (erro is IOException or UnauthorizedAccessException)
+            {
+                return $"Não foi possível atualizar o script de sincronização: {erro.Message}";
+            }
+        }
+    }
+
+    private string? AdotarSeForMaisNovo(string scriptDoPacote)
+    {
+        Directory.CreateDirectory(pastaDosScripts);
+        if (!File.Exists(Caminho))
+        {
+            File.Copy(scriptDoPacote, Caminho);
+            return null;
+        }
+
+        var versaoDoPacote = LerVersao(File.ReadAllText(scriptDoPacote));
+        var versaoInstalada = LerVersao(File.ReadAllText(Caminho));
+        if (!Version.TryParse(versaoDoPacote, out var doPacote)
+            || !Version.TryParse(versaoInstalada, out var instalada)
+            || doPacote <= instalada)
+        {
+            return null;
+        }
+
+        var temporario = Path.Combine(pastaDosScripts, $".{Guid.NewGuid():N}.ps1");
+        try
+        {
+            File.Copy(scriptDoPacote, temporario);
+            File.Replace(temporario, Caminho, CaminhoDaVersaoAnterior);
+        }
+        finally
+        {
+            File.Delete(temporario);
+        }
+
+        return $"Script de sincronização atualizado da versão {versaoInstalada} para a versão {versaoDoPacote}. A anterior foi guardada em {CaminhoDaVersaoAnterior}.";
     }
 
     private Resultado Instalar(string arquivo)

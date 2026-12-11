@@ -9,6 +9,8 @@ using System.Windows.Threading;
 using AuxiliarDesenvolvimento.App;
 using AuxiliarDesenvolvimento.App.Servicos;
 using AuxiliarDesenvolvimento.App.ViewModels;
+using AuxiliarDesenvolvimento.Infraestrutura.Instalacao;
+using AuxiliarDesenvolvimento.Infraestrutura.Processos;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -29,7 +31,7 @@ public sealed class AcoesDoGitWpfTests
         {
             var pasta = Path.Combine(Path.GetTempPath(), "fadda-menu-" + Guid.NewGuid().ToString("N"));
             var registrar = typeof(App.App).GetMethod("RegistrarServicos", BindingFlags.NonPublic | BindingFlags.Static)!;
-            var servicos = (ServiceCollection)registrar.Invoke(null, [pasta])!;
+            var servicos = (ServiceCollection)registrar.Invoke(null, [pasta, new PastasDoUsuario(pasta, false), new ScriptDeSincronizacaoNaPasta(Path.Combine(pasta, "scripts"))])!;
             servicos.AddSingleton<IAnunciador, AnunciadorSilencioso>();
             using var provedor = servicos.BuildServiceProvider();
             var janela = provedor.GetRequiredService<MainWindow>();
