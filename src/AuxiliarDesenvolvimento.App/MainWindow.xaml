@@ -215,7 +215,7 @@
                                      HorizontalContentAlignment="Stretch"
                                      PreviewKeyDown="AoPressionarTeclaNaListaDoGit"
                                      AutomationProperties.Name="{Binding NomeDasNaoPreparadas}"
-                                     AutomationProperties.HelpText="Enter mostra as diferenças, Espaço prepara para o commit, Shift+Enter abre o arquivo e Delete descarta as alterações depois de confirmar. Ctrl+2 vai às preparadas.">
+                                     AutomationProperties.HelpText="Enter mostra as diferenças, Espaço prepara para o commit, Shift+Enter abre o arquivo e Delete descarta as alterações depois de confirmar. Tab vai ao botão Ações. Ctrl+2 vai às preparadas.">
                                 <ListBox.ContextMenu>
                                     <ContextMenu>
                                         <MenuItem Header="Ver _diferenças" InputGestureText="Enter" Command="{Binding VerDiferencasCommand}" CommandParameter="{Binding NaoPreparadaSelecionada}" />
@@ -239,14 +239,21 @@
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>
                             </ListBox>
-                            <WrapPanel Grid.Row="3" Margin="0,8,0,0">
-                                <Button Content="_Preparar" Command="{Binding PrepararCommand}" CommandParameter="{Binding NaoPreparadaSelecionada}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Espaço na lista. Prepara o arquivo selecionado para o commit." />
-                                <Button Content="Preparar _todas" Command="{Binding PrepararTodasCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" />
-                                <Button Content="Ver _diferenças" Command="{Binding VerDiferencasCommand}" CommandParameter="{Binding NaoPreparadaSelecionada}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Enter na lista." />
-                                <Button Content="A_brir arquivo" Command="{Binding AbrirArquivoCommand}" CommandParameter="{Binding NaoPreparadaSelecionada}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Shift+Enter na lista." />
-                                <Button Content="D_escartar alterações..." Command="{Binding DescartarCommand}" CommandParameter="{Binding NaoPreparadaSelecionada}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Delete na lista. Volta o arquivo selecionado ao último commit, depois de confirmar." />
-                                <Button Content="Atuali_zar" Command="{Binding AtualizarCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" />
-                            </WrapPanel>
+                            <Button x:Name="AcoesDasAlteracoes" Grid.Row="3" Content="Ações" HorizontalAlignment="Left"
+                                    Style="{StaticResource BotaoDeAcao}" Margin="0,8,0,8" Click="AoAbrirAcoesDoGit"
+                                    AutomationProperties.HelpText="Enter ou Espaço abre as ações. Use as setas para escolher e Escape para voltar ao botão.">
+                                <Button.ContextMenu>
+                                    <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}"
+                                                 MenuItem.Click="AoEscolherAcaoDoGit" Closed="AoFecharAcoesDoGit">
+                                        <MenuItem Header="_Preparar" Command="{Binding PrepararCommand}" CommandParameter="{Binding NaoPreparadaSelecionada}" AutomationProperties.HelpText="Espaço na lista. Prepara o arquivo selecionado para o commit." />
+                                        <MenuItem Header="Preparar _todas" Command="{Binding PrepararTodasCommand}" />
+                                        <MenuItem Header="Ver _diferenças" Command="{Binding VerDiferencasCommand}" CommandParameter="{Binding NaoPreparadaSelecionada}" AutomationProperties.HelpText="Enter na lista." />
+                                        <MenuItem Header="A_brir arquivo" Command="{Binding AbrirArquivoCommand}" CommandParameter="{Binding NaoPreparadaSelecionada}" AutomationProperties.HelpText="Shift+Enter na lista." />
+                                        <MenuItem Header="D_escartar alterações..." Command="{Binding DescartarCommand}" CommandParameter="{Binding NaoPreparadaSelecionada}" AutomationProperties.HelpText="Delete na lista. Volta o arquivo selecionado ao último commit, depois de confirmar." />
+                                        <MenuItem Header="Atuali_zar" Command="{Binding AtualizarCommand}" />
+                                    </ContextMenu>
+                                </Button.ContextMenu>
+                            </Button>
                         </Grid>
 
                         <Grid x:Name="SecaoPreparadas" Grid.Row="2" Visibility="{Binding EmPreparadas, Converter={StaticResource VisivelSeVerdadeiro}}">
@@ -269,7 +276,7 @@
                                      HorizontalContentAlignment="Stretch"
                                      PreviewKeyDown="AoPressionarTeclaNaListaDoGit"
                                      AutomationProperties.Name="{Binding NomeDasPreparadas}"
-                                     AutomationProperties.HelpText="Enter mostra as diferenças, Espaço remove da preparação, Shift+Enter abre o arquivo e Delete descarta as alterações depois de confirmar. Tab vai à mensagem do commit.">
+                                     AutomationProperties.HelpText="Enter mostra as diferenças, Espaço remove da preparação, Shift+Enter abre o arquivo e Delete descarta as alterações depois de confirmar. Tab vai ao botão Ações. Alt+O vai diretamente à mensagem do commit.">
                                 <ListBox.ContextMenu>
                                     <ContextMenu>
                                         <MenuItem Header="Ver _diferenças" InputGestureText="Enter" Command="{Binding VerDiferencasCommand}" CommandParameter="{Binding PreparadaSelecionada}" />
@@ -293,13 +300,20 @@
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>
                             </ListBox>
-                            <WrapPanel Grid.Row="3" Margin="0,8,0,0">
-                                <Button Content="_Remover da preparação" Command="{Binding RemoverDaPreparacaoCommand}" CommandParameter="{Binding PreparadaSelecionada}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Espaço na lista." />
-                                <Button Content="Remover _todas da preparação" Command="{Binding RemoverTodasDaPreparacaoCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" />
-                                <Button Content="Ver _diferenças" Command="{Binding VerDiferencasCommand}" CommandParameter="{Binding PreparadaSelecionada}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Enter na lista." />
-                                <Button Content="A_brir arquivo" Command="{Binding AbrirArquivoCommand}" CommandParameter="{Binding PreparadaSelecionada}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Shift+Enter na lista." />
-                                <Button Content="D_escartar alterações..." Command="{Binding DescartarCommand}" CommandParameter="{Binding PreparadaSelecionada}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Delete na lista. Volta o arquivo selecionado ao último commit, inclusive o que está preparado, depois de confirmar." />
-                            </WrapPanel>
+                            <Button x:Name="AcoesDasPreparadas" Grid.Row="3" Content="Ações" HorizontalAlignment="Left"
+                                    Style="{StaticResource BotaoDeAcao}" Margin="0,8,0,8" Click="AoAbrirAcoesDoGit"
+                                    AutomationProperties.HelpText="Enter ou Espaço abre as ações. Use as setas para escolher e Escape para voltar ao botão.">
+                                <Button.ContextMenu>
+                                    <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}"
+                                                 MenuItem.Click="AoEscolherAcaoDoGit" Closed="AoFecharAcoesDoGit">
+                                        <MenuItem Header="_Remover da preparação" Command="{Binding RemoverDaPreparacaoCommand}" CommandParameter="{Binding PreparadaSelecionada}" AutomationProperties.HelpText="Espaço na lista." />
+                                        <MenuItem Header="Remover _todas da preparação" Command="{Binding RemoverTodasDaPreparacaoCommand}" />
+                                        <MenuItem Header="Ver _diferenças" Command="{Binding VerDiferencasCommand}" CommandParameter="{Binding PreparadaSelecionada}" AutomationProperties.HelpText="Enter na lista." />
+                                        <MenuItem Header="A_brir arquivo" Command="{Binding AbrirArquivoCommand}" CommandParameter="{Binding PreparadaSelecionada}" AutomationProperties.HelpText="Shift+Enter na lista." />
+                                        <MenuItem Header="D_escartar alterações..." Command="{Binding DescartarCommand}" CommandParameter="{Binding PreparadaSelecionada}" AutomationProperties.HelpText="Delete na lista. Volta o arquivo selecionado ao último commit, inclusive o que está preparado, depois de confirmar." />
+                                    </ContextMenu>
+                                </Button.ContextMenu>
+                            </Button>
                             <CheckBox Grid.Row="4" Content="Alterar o ú_ltimo commit (amend)" IsChecked="{Binding AlterarUltimoCommit}" Margin="0,4,0,8" AutomationProperties.HelpText="Substitui o último commit pelo novo, com a mensagem do campo e as alterações preparadas. Com o campo vazio, carrega a mensagem do último commit para editar." />
                             <Label Grid.Row="5" Content="Mensagem do c_ommit:" Target="{Binding ElementName=CampoMensagemDoCommit}" Padding="0,0,0,4" />
                             <TextBox x:Name="CampoMensagemDoCommit"
@@ -313,7 +327,7 @@
                                      VerticalScrollBarVisibility="Auto"
                                      PreviewKeyDown="AoPressionarTeclaNaMensagem"
                                      AutomationProperties.Name="Mensagem do commit"
-                                     AutomationProperties.HelpText="A primeira linha é o resumo do commit. Enter quebra a linha, Ctrl+Enter faz o commit e Ctrl+Shift+Enter faz o commit e envia." />
+                                     AutomationProperties.HelpText="Alt+O vai diretamente a este campo. A primeira linha é o resumo do commit. Enter quebra a linha, Ctrl+Enter faz o commit e Ctrl+Shift+Enter faz o commit e envia." />
                             <WrapPanel Grid.Row="7" Margin="0,8,0,0">
                                 <CheckBox Content="Desativar _verificação (--no-verify)" IsChecked="{Binding SemVerificacao}" VerticalAlignment="Center" Margin="0,0,12,8" AutomationProperties.HelpText="O próximo commit e o envio feito nesta seção não executam os hooks do Git, como pre-commit e pre-push. Desmarca sozinha depois do commit ou do envio." />
                                 <Button Content="_Fazer commit" Command="{Binding FazerCommitCommand}" Style="{StaticResource BotaoDeAcao}" Margin="0,0,8,8" AutomationProperties.HelpText="Ctrl+Enter na mensagem. Sem alterações preparadas, pergunta se deve preparar todas." />
