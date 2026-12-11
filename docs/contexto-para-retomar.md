@@ -38,7 +38,7 @@ O registro completo de cada fase, com decisões, achados de revisão e validaç�
 
 ## Requisitos da máquina
 
-- Windows com o SDK .NET 10 e um JDK 21 com `JAVA_HOME` configurado. O Maven do auxiliar Java vem pelo Maven Wrapper.
+- Windows com o SDK .NET 10 e um JDK 11 ou superior indicado por `JAVA_HOME` ou disponível no `PATH`. O Maven do auxiliar Java vem pelo Maven Wrapper.
 - Git e o OneDrive configurado na conta, para o cadastro e a sincronização.
 - Para a revisão: o Claude Code com o plugin `codex@openai-codex` e a CLI `codex` autenticada.
 

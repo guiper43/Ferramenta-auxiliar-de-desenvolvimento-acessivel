@@ -61,7 +61,7 @@ public sealed class DepuradorJavaPorProcesso : IJavaDebugger
         }
         catch (Win32Exception)
         {
-            throw new FalhaDeOperacaoException($"O Java não foi encontrado em {java}. Instale um JDK 21 e configure a variável JAVA_HOME.");
+            throw new FalhaDeOperacaoException($"O Java não foi encontrado em {java}. Configure JAVA_HOME ou o PATH para um JDK 11 ou superior com o módulo jdk.jdi.");
         }
     }
 

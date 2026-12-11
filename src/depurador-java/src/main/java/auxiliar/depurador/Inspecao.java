@@ -98,7 +98,8 @@ final class Inspecao {
 
         List<Map<String, Object>> campos = new ArrayList<>();
         Mensagem mensagem = new Mensagem("objeto").com("objetoId", objetoId).com("tipo", objeto.referenceType().name());
-        if (objeto instanceof ArrayReference vetor) {
+        if (objeto instanceof ArrayReference) {
+            ArrayReference vetor = (ArrayReference) objeto;
             int exibidos = Math.min(vetor.length(), MAXIMO_DE_ELEMENTOS);
             List<Value> valores = vetor.getValues(0, exibidos);
             for (int indice = 0; indice < exibidos; indice++) {
@@ -129,28 +130,33 @@ final class Inspecao {
     }
 
     private static boolean expansivel(Value valor) {
-        if (valor instanceof ArrayReference vetor) {
+        if (valor instanceof ArrayReference) {
+            ArrayReference vetor = (ArrayReference) valor;
             return vetor.length() > 0;
         }
-        return valor instanceof ObjectReference objeto
+        return valor instanceof ObjectReference
                 && !(valor instanceof StringReference)
-                && !TIPOS_EMBRULHADOS.contains(objeto.referenceType().name());
+                && !TIPOS_EMBRULHADOS.contains(((ObjectReference) valor).referenceType().name());
     }
 
     private static String resumir(Value valor) {
         if (valor == null) {
             return "null";
         }
-        if (valor instanceof StringReference texto) {
+        if (valor instanceof StringReference) {
+            StringReference texto = (StringReference) valor;
             return resumirTexto(texto);
         }
-        if (valor instanceof CharValue caractere) {
+        if (valor instanceof CharValue) {
+            CharValue caractere = (CharValue) valor;
             return "'" + comSubstitutosIsoladosVisiveis(String.valueOf(caractere.value())) + "'";
         }
-        if (valor instanceof PrimitiveValue primitivo) {
+        if (valor instanceof PrimitiveValue) {
+            PrimitiveValue primitivo = (PrimitiveValue) valor;
             return primitivo.toString();
         }
-        if (valor instanceof ArrayReference vetor) {
+        if (valor instanceof ArrayReference) {
+            ArrayReference vetor = (ArrayReference) valor;
             String tipo = vetor.referenceType().name();
             return tipo.substring(0, tipo.length() - 1) + vetor.length() + "]";
         }
@@ -160,10 +166,11 @@ final class Inspecao {
         if (TIPOS_EMBRULHADOS.contains(tipo)) {
             return resumir(objeto.getValue(objeto.referenceType().fieldByName("value")));
         }
-        if (objeto.referenceType() instanceof ClassType classe && ehEnum(classe)) {
-            Field nome = classe.fieldByName("name");
-            if (nome != null && objeto.getValue(nome) instanceof StringReference constante) {
-                return constante.value();
+        if (objeto.referenceType() instanceof ClassType && ehEnum((ClassType) objeto.referenceType())) {
+            Field nome = objeto.referenceType().fieldByName("name");
+            Value constante = nome == null ? null : objeto.getValue(nome);
+            if (constante instanceof StringReference) {
+                return ((StringReference) constante).value();
             }
         }
         return tipo.substring(tipo.lastIndexOf('.') + 1) + " (id " + objeto.uniqueID() + ")";

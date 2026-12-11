@@ -33,7 +33,28 @@ class Calculadora {
     }
 }
 
-record Apolice(String numero, int valor, Situacao situacao) {
+final class Apolice {
+    private final String numero;
+    private final int valor;
+    private final Situacao situacao;
+
+    Apolice(String numero, int valor, Situacao situacao) {
+        this.numero = numero;
+        this.valor = valor;
+        this.situacao = situacao;
+    }
+
+    String numero() {
+        return numero;
+    }
+
+    int valor() {
+        return valor;
+    }
+
+    Situacao situacao() {
+        return situacao;
+    }
 }
 
 enum Situacao {

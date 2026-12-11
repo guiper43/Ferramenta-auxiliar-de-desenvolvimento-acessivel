@@ -50,7 +50,9 @@ final class AplicacaoDeExemplo implements AutoCloseable {
             processo.destroyForcibly();
             throw new IllegalStateException("A aplicação de exemplo não anunciou a porta JDWP: " + linha);
         }
-        Thread.ofVirtual().start(() -> descartar(saida));
+        Thread leitor = new Thread(() -> descartar(saida), "saida-da-aplicacao-de-exemplo");
+        leitor.setDaemon(true);
+        leitor.start();
         return new AplicacaoDeExemplo(processo, Integer.parseInt(porta.group(1)), gatilho);
     }
 

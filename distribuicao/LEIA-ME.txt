@@ -5,7 +5,7 @@ Requisitos
 Windows 10 ou 11 de 64 bits. O .NET já vem incluído na pasta.
 Git no PATH, para cadastrar repositórios.
 OneDrive configurado na conta, para sincronizar o ContextPath no destino automático. Um repositório configurado com ContextPath existente não precisa do OneDrive.
-JDK 21 com a variável JAVA_HOME apontando para ele, ou o java no PATH, para depurar.
+JDK 11 ou superior com o módulo jdk.jdi, usando JAVA_HOME ou o java no PATH, para depurar. Não é preciso instalar o JDK 11 se já houver um JDK posterior compatível. Java não é necessário para abrir o FADDA.
 
 Pasta padrão
 

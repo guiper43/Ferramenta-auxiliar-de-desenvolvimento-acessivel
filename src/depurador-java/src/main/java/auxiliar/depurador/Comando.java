@@ -5,7 +5,28 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.math.BigDecimal;
 
-record Comando(String nome, String id, JsonObject dados) {
+final class Comando {
+    private final String nome;
+    private final String id;
+    private final JsonObject dados;
+
+    Comando(String nome, String id, JsonObject dados) {
+        this.nome = nome;
+        this.id = id;
+        this.dados = dados;
+    }
+
+    String nome() {
+        return nome;
+    }
+
+    String id() {
+        return id;
+    }
+
+    JsonObject dados() {
+        return dados;
+    }
 
     static Comando interpretar(String linha) {
         JsonObject dados = JsonParser.parseString(linha).getAsJsonObject();

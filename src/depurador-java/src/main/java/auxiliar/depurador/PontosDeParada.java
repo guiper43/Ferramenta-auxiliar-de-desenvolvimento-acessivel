@@ -16,13 +16,46 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 final class PontosDeParada {
 
     private enum Estado { PENDENTE, ATIVO, INDISPONIVEL }
 
-    private record Chave(String arquivo, int linha) {
+    private static final class Chave {
+        private final String arquivo;
+        private final int linha;
+
+        Chave(String arquivo, int linha) {
+            this.arquivo = arquivo;
+            this.linha = linha;
+        }
+
+        String arquivo() {
+            return arquivo;
+        }
+
+        int linha() {
+            return linha;
+        }
+
+        @Override
+        public boolean equals(Object outro) {
+            if (this == outro) {
+                return true;
+            }
+            if (!(outro instanceof Chave)) {
+                return false;
+            }
+            Chave chave = (Chave) outro;
+            return linha == chave.linha && Objects.equals(arquivo, chave.arquivo);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(arquivo, linha);
+        }
     }
 
     private static final class PontoDeParada {
@@ -160,11 +193,20 @@ final class PontosDeParada {
     }
 
     private void anunciar(PontoDeParada ponto, String id) {
-        String evento = switch (ponto.estado) {
-            case PENDENTE -> "breakpointPendente";
-            case ATIVO -> "breakpointAtivo";
-            case INDISPONIVEL -> "breakpointIndisponivel";
-        };
+        String evento;
+        switch (ponto.estado) {
+            case PENDENTE:
+                evento = "breakpointPendente";
+                break;
+            case ATIVO:
+                evento = "breakpointAtivo";
+                break;
+            case INDISPONIVEL:
+                evento = "breakpointIndisponivel";
+                break;
+            default:
+                throw new IllegalStateException("Estado de breakpoint desconhecido: " + ponto.estado);
+        }
         Mensagem mensagem = new Mensagem(evento)
                 .com("id", id)
                 .com("arquivo", ponto.chave.arquivo())

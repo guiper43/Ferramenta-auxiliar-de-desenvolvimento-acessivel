@@ -15,7 +15,7 @@ A primeira versão está implementada e em fase de distribuição. A interface u
 
 ## Publicação
 
-Com o SDK .NET 10 e um JDK 21 instalados, gere a pasta portátil e o zip em `artefatos`:
+Com o SDK .NET 10 e um JDK 11 ou superior instalados, gere a pasta portátil e o zip em `artefatos`:
 
 ```powershell
 .\distribuicao\publicar.ps1

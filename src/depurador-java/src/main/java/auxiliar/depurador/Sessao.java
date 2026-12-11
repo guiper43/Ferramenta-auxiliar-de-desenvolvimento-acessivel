@@ -29,13 +29,47 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 final class Sessao {
 
     private static final int TEMPO_DE_CONEXAO_MS = 5000;
     private static final List<String> CLASSES_IGNORADAS_NO_PASSO = List.of("java.*", "javax.*", "jdk.*", "sun.*", "com.sun.*");
 
-    private record Pausa(ThreadReference thread, EventSet eventos, String motivo, BreakpointRequest breakpoint, Inspecao inspecao) {
+    private static final class Pausa {
+        private final ThreadReference thread;
+        private final EventSet eventos;
+        private final String motivo;
+        private final BreakpointRequest breakpoint;
+        private final Inspecao inspecao;
+
+        Pausa(ThreadReference thread, EventSet eventos, String motivo, BreakpointRequest breakpoint, Inspecao inspecao) {
+            this.thread = thread;
+            this.eventos = eventos;
+            this.motivo = motivo;
+            this.breakpoint = breakpoint;
+            this.inspecao = inspecao;
+        }
+
+        ThreadReference thread() {
+            return thread;
+        }
+
+        EventSet eventos() {
+            return eventos;
+        }
+
+        String motivo() {
+            return motivo;
+        }
+
+        BreakpointRequest breakpoint() {
+            return breakpoint;
+        }
+
+        Inspecao inspecao() {
+            return inspecao;
+        }
 
         Pausa(ThreadReference thread, EventSet eventos, String motivo, BreakpointRequest breakpoint) {
             this(thread, eventos, motivo, breakpoint, new Inspecao(thread));
@@ -96,23 +130,46 @@ final class Sessao {
         }
 
         switch (nome) {
-            case "conectar" -> conectar(comando);
-            case "definirBreakpoint" -> pontosDeParada.definir(comando.texto("arquivo"), comando.inteiro("linha"), id);
-            case "removerBreakpoint" -> pontosDeParada.remover(comando.texto("arquivo"), comando.inteiro("linha"), id);
-            case "liberarInicio" -> liberarInicio(id);
-            case "continuar" -> retomar(exigirPausa(), "continuar", id);
-            case "pausar" -> pausar(id);
-            case "passarPor" -> passo(StepRequest.STEP_OVER, id);
-            case "entrar" -> passo(StepRequest.STEP_INTO, id);
-            case "sair" -> passo(StepRequest.STEP_OUT, id);
-            case "obterPilha" -> canal.enviar(new Mensagem("pilha").com("id", id).com("quadros", exigirPausa().inspecao().pilha()));
-            case "obterVariaveis" -> canal.enviar(exigirPausa().inspecao().variaveis(comando.inteiro("quadro")).com("id", id));
-            case "expandirObjeto" -> canal.enviar(exigirPausa().inspecao().expandir(comando.longo("objetoId")).com("id", id));
-            case "desconectar" -> {
+            case "conectar":
+                conectar(comando);
+                break;
+            case "definirBreakpoint":
+                pontosDeParada.definir(comando.texto("arquivo"), comando.inteiro("linha"), id);
+                break;
+            case "removerBreakpoint":
+                pontosDeParada.remover(comando.texto("arquivo"), comando.inteiro("linha"), id);
+                break;
+            case "liberarInicio":
+                liberarInicio(id);
+                break;
+            case "continuar":
+                retomar(exigirPausa(), "continuar", id);
+                break;
+            case "pausar":
+                pausar(id);
+                break;
+            case "passarPor":
+                passo(StepRequest.STEP_OVER, id);
+                break;
+            case "entrar":
+                passo(StepRequest.STEP_INTO, id);
+                break;
+            case "sair":
+                passo(StepRequest.STEP_OUT, id);
+                break;
+            case "obterPilha":
+                canal.enviar(new Mensagem("pilha").com("id", id).com("quadros", exigirPausa().inspecao().pilha()));
+                break;
+            case "obterVariaveis":
+                canal.enviar(exigirPausa().inspecao().variaveis(comando.inteiro("quadro")).com("id", id));
+                break;
+            case "expandirObjeto":
+                canal.enviar(exigirPausa().inspecao().expandir(comando.longo("objetoId")).com("id", id));
+                break;
+            case "desconectar":
                 desconectar(id);
                 return false;
-            }
-            default -> throw new ComandoInvalidoException("Comando desconhecido: " + nome + ".");
+            default: throw new ComandoInvalidoException("Comando desconhecido: " + nome + ".");
         }
         return true;
     }
@@ -189,11 +246,14 @@ final class Sessao {
             if (evento instanceof VMStartEvent && !inicioLiberado) {
                 inicioRetido = eventos;
                 return;
-            } else if (evento instanceof ClassPrepareEvent preparacao) {
+            } else if (evento instanceof ClassPrepareEvent) {
+                ClassPrepareEvent preparacao = (ClassPrepareEvent) evento;
                 pontosDeParada.classePreparada(preparacao.referenceType());
-            } else if (evento instanceof BreakpointEvent parada && !foiRemovido((BreakpointRequest) parada.request())) {
+            } else if (evento instanceof BreakpointEvent && !foiRemovido((BreakpointRequest) ((BreakpointEvent) evento).request())) {
+                BreakpointEvent parada = (BreakpointEvent) evento;
                 nova = new Pausa(parada.thread(), eventos, "breakpoint", (BreakpointRequest) parada.request());
-            } else if (evento instanceof StepEvent passo) {
+            } else if (evento instanceof StepEvent) {
+                StepEvent passo = (StepEvent) evento;
                 maquina.eventRequestManager().deleteEventRequest(passo.request());
                 if (passo.request().equals(passoAtivo)) {
                     passoAtivo = null;
@@ -297,7 +357,7 @@ final class Sessao {
         EventRequestManager requisicoes = maquina.eventRequestManager();
         requisicoes.deleteEventRequests(requisicoes.stepRequests().stream()
                 .filter(requisicao -> requisicao.thread().equals(thread))
-                .toList());
+                .collect(Collectors.toList()));
     }
 
     private void retomar(Pausa atual, String motivoAnunciado, String id) {

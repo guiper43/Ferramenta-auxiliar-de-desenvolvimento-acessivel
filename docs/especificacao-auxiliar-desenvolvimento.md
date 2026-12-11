@@ -58,7 +58,7 @@ A interface usa controles nativos WPF e expõe nomes, estados e notificações p
 
 O usuário seleciona um repositório e conecta o app a uma JVM local, como uma aplicação Spring Boot já iniciada em modo debug. O endereço fica restrito ao loopback. A interface expõe conexão, execução, pausa e desconexão. Os atalhos de passo e inspeção ficam disponíveis nos estados em que a JVM aceita essas ações.
 
-Um processo auxiliar Java conecta à JVM via JDWP usando a JDI do JDK. O WPF recebe eventos de parada e envia comandos por um canal local. A JDI fornece controle da execução, pontos de parada, pilha e variáveis disponíveis na thread suspensa. [<u>Referência da JDI no JDK 21</u>](https://docs.oracle.com/en/java/javase/21/docs/api/jdk.jdi/module-summary.html)
+Um processo auxiliar Java, compatível com JDK 11 ou superior, conecta à JVM via JDWP usando a JDI do JDK. Usa o Java instalado indicado por `JAVA_HOME` ou, na ausência de um executável nesse caminho, o `java` do `PATH`. O JDK precisa incluir o módulo `jdk.jdi`; Java não é necessário para abrir o FADDA, cujo runtime .NET acompanha o pacote. A aplicação depurada e sua ferramenta de build continuam sujeitas aos requisitos do próprio projeto. O WPF recebe eventos de parada e envia comandos por um canal local. A JDI fornece controle da execução, pontos de parada, pilha e variáveis disponíveis na thread suspensa. [<u>Referência da JDI no JDK 11</u>](https://docs.oracle.com/en/java/javase/11/docs/api/jdk.jdi/module-summary.html)
 
 - **Sessão.** O usuário marca ou remove breakpoints, avança, entra ou sai de um método, continua a execução e encerra a conexão. A interface diferencia breakpoint ativo, pendente de carregamento da classe e indisponível na linha escolhida.
 
