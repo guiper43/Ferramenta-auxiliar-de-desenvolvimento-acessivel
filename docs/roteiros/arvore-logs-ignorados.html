@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Teste dos logs de evidência na árvore de arquivos</title>
+<style>
+body { font-family: Segoe UI, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+fieldset { margin: 1.5rem 0; padding: 1rem; }
+legend { font-weight: bold; }
+textarea { width: 100%; min-height: 4rem; }
+code { background: #eee; padding: 0 .2rem; }
+</style>
+</head>
+<body>
+<main>
+<h1>Teste dos logs de evidência na árvore de arquivos</h1>
+<p>Versão de teste v0.2.0-7-g8118a87: a publicação atual em <code>artefatos\FADDA</code> do repositório, substituída por esta versão mantendo a sua pasta <code>dados</code>. Para testar em outra máquina, como a do Sicredi, leve o <code>artefatos\FADDA.zip</code> e atualize a instalação de lá. Feche o FADDA aberto antes. Para cada passo, marque o resultado e escreva o que o NVDA leu ou o que quer mudar. No fim, use Copiar resultado e cole no chat.</p>
+<p>O que mudou nesta versão: a árvore de arquivos e a busca de arquivos só mostravam o que o Git não ignora. Quando o <code>.gitignore</code> do repositório, o <code>.git\info\exclude</code> ou o gitignore global da máquina ignoravam <code>copilot-build-evidence</code> ou arquivos <code>.txt</code>, o log <code>copilot-build-evidence\latest-gradle-build.txt</code> gravado ao fim de cada build não aparecia. Agora esse log e o <code>gradle-logs\latest.txt</code> aparecem sempre que existem no disco, como o script de sincronização já fazia. O restante do que o Git ignora continua fora da árvore.</p>
+<p>Antes do passo 1, no repositório em que o problema apareceu, rode no terminal <code>git check-ignore -v copilot-build-evidence/latest-gradle-build.txt</code> e anote no passo 1 a linha que aparecer: ela diz qual arquivo e qual regra ignoram o log.</p>
+<form id="roteiro">
+<fieldset>
+<legend>Passo 1: Log aparece na árvore</legend>
+<p>Abra o repositório em que o log não aparecia e faça um build até o fim. Volte à árvore de arquivos (Alt+1). Esperado: a pasta <code>copilot-build-evidence</code> aparece na árvore, com o arquivo <code>latest-gradle-build.txt</code>, mesmo com a regra que o Git usa para ignorá-lo.</p>
+</fieldset>
+<fieldset>
+<legend>Passo 2: Abrir o log pelo teclado</legend>
+<p>Na árvore, chegue ao <code>latest-gradle-build.txt</code> com as setas e abra com Enter. Esperado: o log abre no editor com o resultado do último build, e o NVDA anuncia o nome do arquivo e o total de linhas.</p>
+</fieldset>
+<fieldset>
+<legend>Passo 3: Busca de arquivos</legend>
+<p>Na busca de arquivos do editor, digite <code>latest-gradle</code>. Esperado: o log aparece uma única vez nos resultados e abre ao ser escolhido.</p>
+</fieldset>
+<fieldset>
+<legend>Passo 4: Demais arquivos ignorados</legend>
+<p>Confira que pastas ignoradas pelo Git, como <code>build</code> ou <code>target</code>, continuam fora da árvore. Esperado: só os logs de evidência passaram a aparecer.</p>
+</fieldset>
+</form>
+<p><button type="button" id="copiar">Copiar resultado</button></p>
+<p id="situacao" role="status" aria-live="polite"></p>
+</main>
+
+<script>
+const formulario = document.getElementById('roteiro');
+formulario.querySelectorAll('fieldset').forEach((grupo, indice) => {
+  const numero = indice + 1;
+  const resultado = document.createElement('div');
+  resultado.setAttribute('role', 'radiogroup');
+  resultado.setAttribute('aria-label', `Resultado do passo ${numero}`);
+  ['Funcionou', 'Falhou', 'Não testado'].forEach((texto, posicao) => {
+    const rotulo = document.createElement('label');
+    const opcao = document.createElement('input');
+    opcao.type = 'radio';
+    opcao.name = `resultado${numero}`;
+    opcao.value = texto;
+    if (posicao === 2) opcao.checked = true;
+    rotulo.append(opcao, ` ${texto} `);
+    resultado.append(rotulo);
+  });
+  const rotuloDaObservacao = document.createElement('label');
+  rotuloDaObservacao.htmlFor = `observacao${numero}`;
+  rotuloDaObservacao.textContent = `Observação do passo ${numero}`;
+  const observacao = document.createElement('textarea');
+  observacao.id = `observacao${numero}`;
+  grupo.append(resultado, rotuloDaObservacao, observacao);
+});
+
+let copiando = false;
+
+async function copiarResultado() {
+  const linhas = ['Teste dos logs de evidência na árvore'];
+  formulario.querySelectorAll('fieldset').forEach((grupo, indice) => {
+    const titulo = grupo.querySelector('legend').textContent;
+    const marcado = grupo.querySelector('input:checked').value;
+    const observacao = grupo.querySelector('textarea').value.trim();
+    linhas.push(`${titulo}: ${marcado}${observacao ? '. ' + observacao : ''}`);
+  });
+  const texto = linhas.join('\n');
+  const situacao = document.getElementById('situacao');
+  document.getElementById('resultado-para-copiar')?.remove();
+  try {
+    await navigator.clipboard.writeText(texto);
+    situacao.textContent = 'Resultado copiado. Cole no chat.';
+    return;
+  } catch {
+  }
+  const area = document.createElement('textarea');
+  area.id = 'resultado-para-copiar';
+  area.value = texto;
+  area.setAttribute('aria-label', 'Resultado para copiar');
+  document.getElementById('copiar').after(area);
+  area.focus();
+  area.select();
+  let copiado = false;
+  try {
+    copiado = document.execCommand('copy');
+  } catch {
+  }
+  if (copiado) {
+    area.remove();
+    document.getElementById('copiar').focus();
+    situacao.textContent = 'Resultado copiado. Cole no chat.';
+  } else {
+    situacao.textContent = 'Não foi possível copiar automaticamente. O resultado está selecionado no campo Resultado para copiar. Pressione Ctrl+C e cole no chat.';
+  }
+}
+
+document.getElementById('copiar').addEventListener('click', async () => {
+  if (copiando) return;
+  copiando = true;
+  try {
+    await copiarResultado();
+  } finally {
+    copiando = false;
+  }
+});
+</script>
+</body>
+</html>
