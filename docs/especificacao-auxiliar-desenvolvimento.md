@@ -18,6 +18,14 @@ Aplicativo nativo e portátil para Windows, operável com teclado e NVDA. A prim
 
 - **Repositórios salvos.** O cadastro aparece na lista da tela inicial logo após ser salvo. Enter ou Abrir repositório abre o ambiente do repositório, com as funções Código, Build, Debug e Sincronização, sem escolher a pasta novamente.
 
+### Clonar ao adicionar repositório
+
+Na tela inicial, Adicionar repositório oferece Usar pasta existente e Clonar via Git. A opção existente mantém o cadastro atual. Clonar abre um diálogo com endereço HTTPS/SSH ou caminho completo de outro repositório local, nova pasta de destino, Procurar pasta, situação consultável, Clonar e Cancelar. Procurar escolhe a pasta pai e sugere uma subpasta a partir do nome do remoto; o caminho pode ser editado antes de iniciar.
+
+A clonagem usa o Git instalado e suas credenciais, sem pedir senhas no terminal nem aceitar senha/token embutidos no endereço HTTPS. Um gerenciador de credenciais pode abrir sua própria janela. O destino deve ser novo e sua pasta pai deve existir; um destino existente, mesmo vazio, é recusado. O processo não bloqueia a interface, tem limite de 30 minutos e pode ser cancelado. Enquanto executa, os campos e uma segunda clonagem ficam indisponíveis. Cancelar ou fechar pede o encerramento do Git; o diálogo permanece até a conclusão, com a situação e o botão Fechar. Arquivos parciais não são apagados pelo FADDA e a mensagem informa o destino para recuperação. Se o Git não puder ser encerrado, a mensagem identifica o impedimento e uma nova tentativa no diálogo fica bloqueada.
+
+Só uma clonagem concluída segue para a confirmação de nome e ContextPath do cadastro. Depois de salvar, a lista seleciona o novo repositório. Cancelar essa confirmação ou falhar o cadastro mantém a cópia clonada no disco, que pode ser adicionada posteriormente pela opção de pasta existente. Clonar não cria commit, não envia alterações nem abre o projeto automaticamente. A escuta com NVDA deve conferir rótulos, foco, progresso, cancelamento e retorno ao cadastro separadamente dos testes automatizados.
+
 ## 2. Portabilidade e persistência
 
 O aplicativo é distribuído em uma pasta extraível. A proposta é publicar o WPF com o runtime .NET incluído, usando os executáveis de Git, PowerShell e JDK disponíveis conforme a ação. As operações usam as permissões da conta atual.

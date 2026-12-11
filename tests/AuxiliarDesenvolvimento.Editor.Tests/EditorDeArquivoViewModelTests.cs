@@ -967,6 +967,8 @@ public sealed class EditorDeArquivoViewModelTests : IDisposable
             return ArquivoEscolhido;
         }
 
+        public string? ClonarRepositorio() => throw new NotSupportedException();
+
         public string? EscolherPasta(string titulo) => throw new NotSupportedException();
 
         public string? EscolherScript(string titulo) => throw new NotSupportedException();

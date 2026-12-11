@@ -48,6 +48,7 @@ public partial class App : Application
         colecao.AddSingleton<IRepositorioStore>(provedor => new RepositorioStoreJson(
             pastaDeDados, provedor.GetRequiredService<CaminhosPortateis>(), provedor.GetRequiredService<IProtecaoDeSegredos>()));
         colecao.AddSingleton<GitCli>();
+        colecao.AddSingleton<IClonadorDeRepositorio>(provedor => provedor.GetRequiredService<GitCli>());
         colecao.AddSingleton<IGitRepositoryInfo>(provedor => provedor.GetRequiredService<GitCli>());
         colecao.AddSingleton<IControleDeVersao>(provedor => provedor.GetRequiredService<GitCli>());
         colecao.AddSingleton<ICaminhosFisicos, CaminhosFisicosDoWindows>();

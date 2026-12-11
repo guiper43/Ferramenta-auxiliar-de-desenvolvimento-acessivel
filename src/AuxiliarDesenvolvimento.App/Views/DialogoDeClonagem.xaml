@@ -1,0 +1,27 @@
+<Window x:Class="AuxiliarDesenvolvimento.App.Views.DialogoDeClonagem"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Clonar repositório Git" Width="640" SizeToContent="Height" ResizeMode="NoResize"
+        ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
+        FocusManager.FocusedElement="{Binding ElementName=CampoEndereco}" Closing="AoFechar">
+    <StackPanel Margin="12">
+        <TextBlock Text="Informe o endereço de clonagem e uma pasta nova para o projeto. Depois da clonagem, você poderá confirmar o cadastro no FADDA."
+                   TextWrapping="Wrap" Margin="0,0,0,12" />
+        <StackPanel x:Name="Campos">
+            <Label Content="_Endereço do repositório:" Target="{Binding ElementName=CampoEndereco}" />
+            <TextBox x:Name="CampoEndereco" AutomationProperties.Name="Endereço do repositório"
+                     AutomationProperties.HelpText="Endereço HTTPS ou SSH. A autenticação usa as credenciais do Git; não inclua senhas nem tokens no endereço." />
+            <Label Content="_Pasta de destino:" Target="{Binding ElementName=CampoDestino}" Margin="0,8,0,0" />
+            <TextBox x:Name="CampoDestino" AutomationProperties.Name="Pasta de destino"
+                     AutomationProperties.HelpText="Caminho completo de uma pasta que ainda não existe. Procurar escolhe a pasta que receberá o projeto e sugere uma subpasta." />
+            <Button Content="P_rocurar pasta..." HorizontalAlignment="Left" Margin="0,8,0,8" Padding="10,4" Click="ProcurarPasta" />
+        </StackPanel>
+        <Label Content="_Situação:" Target="{Binding ElementName=CampoSituacao}" />
+        <TextBox x:Name="CampoSituacao" IsReadOnly="True" IsReadOnlyCaretVisible="True" TextWrapping="Wrap"
+                 Text="Pronto para clonar." AutomationProperties.Name="Situação da clonagem" MinHeight="48" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+            <Button x:Name="BotaoClonar" Content="C_lonar" IsDefault="True" MinWidth="90" Padding="10,4" Margin="0,0,8,0" Click="Clonar" />
+            <Button x:Name="BotaoCancelar" Content="Cancelar" IsCancel="True" MinWidth="90" Padding="10,4" Click="Cancelar" />
+        </StackPanel>
+    </StackPanel>
+</Window>
